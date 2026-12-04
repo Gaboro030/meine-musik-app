@@ -252,7 +252,9 @@ pub(crate) fn read_track_meta(path: &Path) -> TrackMeta {
     // der Downloader legt stattdessen ein "<name>.jpg" daneben. Scheitert
     // yt-dlps --embed-thumbnail, bleibt das Thumbnail als .webp liegen.
     if meta.cover.is_none() {
-        for (ext, mime) in [("jpg", "image/jpeg"), ("webp", "image/webp"), ("png", "image/png")] {
+        // cover_cache.jpg zuletzt: nach dem Handy-Sync kann er das einzige
+        // Bild sein, wenn der Absender eine aeltere Version ohne .webp hatte.
+        for (ext, mime) in [("jpg", "image/jpeg"), ("webp", "image/webp"), ("png", "image/png"), ("cover_cache.jpg", "image/jpeg")] {
             if let Ok(bytes) = std::fs::read(path.with_extension(ext)) {
                 meta.cover = compressed_cover(path, &bytes, mime);
                 break;

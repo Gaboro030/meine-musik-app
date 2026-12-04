@@ -8303,7 +8303,7 @@ function renderTrash(entries) {
       tr.className = "track-row";
 
       const tdTitle = document.createElement("td");
-      tdTitle.textContent = entry.filename;
+      tdTitle.textContent = entry.filename.replace(/\.[^.]+$/, ""); // Endung ist nur Technik
 
       const tdPlaylist = document.createElement("td");
       tdPlaylist.textContent = entry.playlist;

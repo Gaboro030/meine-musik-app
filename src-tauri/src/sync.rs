@@ -675,7 +675,7 @@ mod tests {
         for name in [
             "Song.mp3", "Song.M4A", "Video.mp4", "Song.opus", "Song.flac",
             "Song.jpg", "Song.cover_cache.jpg", "Song.artist.txt", "Song.album.txt",
-            "Song.lyrics.json",
+            "Song.lyrics.json", "Song.webp",
         ] {
             assert!(erlaubte_endung(name), "{name} sollte erlaubt sein");
         }
@@ -851,7 +851,7 @@ fn erlaubte_endung(filename: &str) -> bool {
         // Musik/Video
         ".mp3", ".m4a", ".mp4", ".opus", ".webm", ".flac", ".wav", ".ogg", ".aac",
         // Beidateien (siehe commands.rs/lyrics.rs: with_extension(...))
-        ".jpg", ".jpeg", ".png", ".artist.txt", ".album.txt", ".lyrics.json",
+        ".jpg", ".jpeg", ".png", ".webp", ".artist.txt", ".album.txt", ".lyrics.json",
         ".cover_cache.jpg", ".loudness.json",
     ];
     let lower = filename.to_ascii_lowercase();
