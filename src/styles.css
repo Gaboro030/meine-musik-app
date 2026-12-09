@@ -15,20 +15,20 @@
   /* Standard = Reson (dunkel). themes.js setzt beim Start dieselben Werte
      inline - hier stehen sie, damit schon das allererste Bild stimmt. */
   color-scheme: dark;
-  --sp-black: #0a0a0b;
-  --sp-bg: #0f0f11;
-  --sp-elevated: #17171a;
-  --sp-elevated-hover: #202024;
-  --sp-border: color-mix(in srgb, var(--sp-text) 7%, transparent);
-  --sp-text: #ececef;
-  --sp-muted: #a3a3ab;
-  --sp-muted-2: #6f6f78;
-  --sp-green: #d9a866;
-  --sp-green-hover: #e6bb82;
+  --sp-black: #000000;
+  --sp-bg: #121212;
+  --sp-elevated: #1f1f1f;
+  --sp-elevated-hover: #2a2a2a;
+  --sp-border: color-mix(in srgb, var(--sp-text) 10%, transparent);
+  --sp-text: #ffffff;
+  --sp-muted: #b3b3b3;
+  --sp-muted-2: #8a8a8a;
+  --sp-green: #f2a93b;
+  --sp-green-hover: #f7bd63;
   --sp-on-accent: #111111;
-  --sp-gradient-top: #1c1b1e;
-  --sp-surface: color-mix(in srgb, var(--sp-text) 4.5%, transparent);
-  --sp-scrollbar: #2c2c31;
+  --sp-gradient-top: #1f1f1f;
+  --sp-surface: color-mix(in srgb, var(--sp-text) 7%, transparent);
+  --sp-scrollbar: #3a3a3a;
   --radius-lg: 14px;
   --radius-md: 10px;
   --radius-sm: 6px;
@@ -5258,4 +5258,676 @@ th .ic { width: 15px; height: 15px; }
   .player-bar-center { grid-area: center; }
   .player-bar-right { grid-area: right; }
   .app-shell { height: calc(100dvh - 185px - var(--safe-bottom)); }
+}
+
+/* ========= LAYOUT IM STIL GROSSER STREAMING-PLAYER (v0.5) =========
+   Wunsch: Aufbau wie bei Spotify - schwarzer Grund, zwei ruhige Flaechen
+   (Seitenleiste, Inhalt) mit 8px Abstand und 8px Ecken, Player-Leiste
+   buendig unten ohne Rahmen, Karten ohne Rahmen mit Hover-Flaeche, runde
+   Play-Knoepfe in der Akzentfarbe, Pillen-Knoepfe. Bewusst ohne fremdes
+   Logo und ohne fremde Schrift - nur die Anordnung und Ruhe.
+   "Musik hinzufuegen" oeffnet rechts als dritte Flaeche.
+   Gilt nur fuer Maus/grosse Fenster; das Handy-Layout bleibt eigenstaendig.
+   Als letzter Block in der Datei gewinnt er gegen die aelteren Schichten. */
+@media (pointer: fine), (min-width: 901px) and (min-height: 501px) {
+  :root { --shell-gap: 8px; --panel-radius: 8px; --pb-height: 76px; }
+  body { background: var(--sp-black); }
+
+  .app-shell {
+    gap: var(--shell-gap);
+    padding: max(var(--shell-gap), var(--safe-top)) max(var(--shell-gap), var(--safe-right)) 0 max(var(--shell-gap), var(--safe-left));
+    height: calc(100dvh - var(--pb-height) - var(--safe-bottom));
+  }
+  body:has(.player-bar-anchor.player-hidden) .app-shell {
+    height: calc(100dvh - var(--safe-bottom));
+    padding-bottom: var(--shell-gap);
+  }
+
+  /* --- Seitenleiste --- */
+  .sidebar {
+    width: 280px;
+    background: var(--sp-bg);
+    border: 0;
+    border-radius: var(--panel-radius);
+    box-shadow: none;
+    padding: 16px 8px 12px;
+  }
+  .brand { padding: 4px 12px 18px; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+  .brand-icon-img { width: 30px; height: 30px; border-radius: 8px; }
+  .nav-item {
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    gap: 16px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--sp-muted);
+    background: transparent;
+  }
+  .nav-item:hover { background: transparent; color: var(--sp-text); }
+  .nav-item.active { background: transparent; color: var(--sp-text); font-weight: 700; }
+  .nav-item.active::before { display: none; }
+  .nav-item .nav-icon .ic { width: 24px; height: 24px; }
+  .sidebar-divider { margin: 10px 12px; background: var(--sp-border); }
+  .sidebar-section-title {
+    padding: 4px 12px 8px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--sp-text);
+  }
+  .playlist-item {
+    border-radius: var(--radius-sm);
+    padding: 8px;
+    gap: 12px;
+    transition: background-color var(--dur-fast) var(--ease-out);
+  }
+  .playlist-item:hover { background: var(--sp-surface); }
+  .playlist-item.active { background: color-mix(in srgb, var(--sp-text) 10%, transparent); box-shadow: none; }
+  .playlist-item-cover { width: 48px; height: 48px; border-radius: 4px; }
+  .playlist-item-name { font-weight: 500; }
+  .playlist-item.active .playlist-item-name { color: var(--sp-green); }
+  .playlist-item-count { font-size: 0.8rem; color: var(--sp-muted); }
+
+  .sidebar-tools { padding: 8px 4px; gap: 2px; border-top: 1px solid var(--sp-border); }
+  .sidebar-tool-btn { border-radius: 50%; aspect-ratio: 1; width: 40px; padding: 0; margin: 0 auto; display: grid; place-items: center; background: transparent; color: var(--sp-muted); }
+  .sidebar-tool-btn:hover { background: var(--sp-surface); color: var(--sp-text); transform: none; }
+  .sidebar-tool-btn.active { background: color-mix(in srgb, var(--sp-green) 16%, transparent); color: var(--sp-green); }
+
+  /* "Musik hinzufuegen": eine klare Pille statt einer losen Zeile mit
+     Trennlinie, die unten links abgeschnitten wirkte. */
+  .sidebar-footer { margin-top: 4px; padding: 0 4px; }
+  .sidebar-footer .nav-external {
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid color-mix(in srgb, var(--sp-text) 28%, transparent);
+    border-radius: 999px;
+    padding: 9px 16px;
+    margin: 0;
+    color: var(--sp-text);
+    font-size: 0.875rem;
+    transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+  }
+  .sidebar-footer .nav-external:hover { border-color: var(--sp-text); transform: scale(1.02); }
+  .sidebar-footer .nav-external.active { background: var(--sp-text); color: var(--sp-black); border-color: var(--sp-text); }
+  .sidebar-footer .nav-external .nav-icon .ic { width: 18px; height: 18px; }
+
+  /* --- Inhalt --- */
+  .main-content {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--sp-green) 9%, var(--sp-bg)) 0%, var(--sp-bg) 260px);
+    border-radius: var(--panel-radius);
+  }
+  .main-header { padding: 12px 24px; gap: 16px; }
+  .search-bar {
+    max-width: 440px;
+    margin: 0 auto 0 0;
+    padding: 11px 18px;
+    background: var(--sp-elevated);
+    border: 1px solid transparent;
+  }
+  .search-bar:hover { background: var(--sp-elevated-hover); border-color: var(--sp-border); }
+  .search-bar:focus-within { background: var(--sp-elevated-hover); border-color: var(--sp-text); }
+  .header-downloader-btn {
+    background: var(--sp-text);
+    color: var(--sp-black);
+    border: 0;
+    padding: 9px 18px;
+    font-weight: 700;
+    transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+  }
+  .header-downloader-btn:hover { background: var(--sp-text); transform: scale(1.04); }
+  .header-downloader-btn.active { background: var(--sp-green); color: var(--sp-on-accent); }
+
+  .home-greeting, .library-heading { font-weight: 800; letter-spacing: -0.03em; }
+  .home-section-title { font-size: 1.4rem; font-weight: 700; letter-spacing: -0.02em; }
+
+  /* Karten: ohne Rahmen, Flaeche erst beim Hovern, Play-Knopf gleitet rein */
+  .card {
+    background: transparent;
+    border: 0;
+    border-radius: var(--panel-radius);
+    padding: 12px;
+    box-shadow: none;
+    transition: background-color var(--dur-base) var(--ease-out);
+  }
+  .card:hover { background: var(--sp-elevated-hover); transform: none; box-shadow: none; border-color: transparent; }
+  .card-cover-wrap { border-radius: 6px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+  .card:hover .card-cover { transform: none; }
+  .card-cover-wrap::after { display: none; }
+  .card-play-btn, .card-download-btn {
+    width: 48px;
+    height: 48px;
+    background: var(--sp-green);
+    color: var(--sp-on-accent);
+    box-shadow: 0 8px 8px rgba(0, 0, 0, 0.3);
+  }
+  .card-title { font-weight: 700; }
+  .card-sub { color: var(--sp-muted); }
+
+  .btn-primary, .btn-primary-sm {
+    border-radius: 999px;
+    font-weight: 700;
+    background: var(--sp-green);
+    color: var(--sp-on-accent);
+    transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+  }
+  .btn-primary:hover, .btn-primary-sm:hover { transform: scale(1.04); background: var(--sp-green-hover); }
+  .btn-secondary {
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--sp-text) 30%, transparent);
+    font-weight: 700;
+  }
+  .btn-secondary:hover { border-color: var(--sp-text); background: transparent; transform: scale(1.02); }
+
+  /* Songliste: ruhige Zeilen wie in einer Playlist-Ansicht */
+  .track-row:hover { background: color-mix(in srgb, var(--sp-text) 7%, transparent); }
+  .track-row.playing .track-title { color: var(--sp-green); }
+
+  /* --- Player-Leiste: buendig unten, kein Rahmen --- */
+  .player-bar {
+    height: var(--pb-height);
+    min-height: var(--pb-height);
+    margin: 0;
+    padding: 0 16px var(--safe-bottom);
+    background: var(--sp-black);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .pb-cover { width: 56px; height: 56px; border-radius: 4px; box-shadow: none; }
+  .pb-title { font-weight: 600; }
+  .pb-artist { color: var(--sp-muted); }
+  .pb-play {
+    width: 34px;
+    height: 34px;
+    background: var(--sp-text);
+    color: var(--sp-black);
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+  .pb-play:hover { transform: scale(1.06); }
+
+  /* --- "Musik hinzufuegen" als Ansicht im Inhaltsbereich ---
+     Ersetzt Home/Bibliothek & Co. an genau derselben Stelle (unter der
+     Suchleiste), statt ein eigenes Fenster darueberzulegen. */
+  body.downloader-open .content-scroll { display: none; }
+  .downloader-overlay.downloader-view {
+    position: relative;
+    inset: auto;
+    bottom: auto;
+    z-index: auto;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: transparent;
+    animation: view-in-end var(--dur-base) var(--ease-out);
+  }
+  .downloader-overlay.downloader-view.hidden { display: none; }
+  .downloader-view .right-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 24px 0;
+    flex-shrink: 0;
+  }
+  .downloader-view .downloader-title { display: block; font-weight: 800; font-size: 2rem; letter-spacing: -0.03em; }
+  .downloader-view .downloader-close {
+    position: static;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    background: transparent;
+    color: var(--sp-muted);
+  }
+  .downloader-view .downloader-close:hover { background: var(--sp-surface); color: var(--sp-text); }
+  .downloader-view .downloader-frame { flex: 1; min-height: 0; height: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .downloader-overlay.downloader-view { animation: none; }
+  .header-downloader-btn:hover, .btn-primary:hover, .btn-secondary:hover,
+  .sidebar-footer .nav-external:hover, .pb-play:hover { transform: none; }
+}
+
+/* Ergebnis eines Imports in den Einstellungen */
+.settings-import-result {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--sp-green) 12%, transparent);
+  color: var(--sp-text);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.settings-import-result.is-error { background: color-mix(in srgb, #e5484d 14%, transparent); }
+.settings-import-result.hidden { display: none; }
+.btn-secondary[aria-busy="true"] { cursor: progress; opacity: 0.75; }
+/* Zurueck-Pfeil ist entfernt; der versteckte Ausloeser darf nie auftauchen
+   (.nav-arrow setzt sonst display:flex und schlaegt das hidden-Attribut). */
+#navBackBtn[hidden] { display: none !important; }
+
+/* ========= FREUNDE ========= */
+.friends-lead { margin: 6px 0 0; color: var(--sp-muted); max-width: 62ch; line-height: 1.5; }
+.friends-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+  gap: 16px;
+  align-items: start;
+  margin-top: 20px;
+}
+.friends-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.friends-card {
+  background: var(--sp-elevated);
+  border-radius: var(--panel-radius, 8px);
+  padding: 20px;
+  min-width: 0;
+}
+.friends-card-title { margin: 0 0 12px; font-size: 1.1rem; font-weight: 700; letter-spacing: -0.01em; }
+.friends-card-desc { margin: 0 0 14px; color: var(--sp-muted); font-size: 0.875rem; line-height: 1.5; }
+.friends-sub { margin: 20px 0 8px; font-size: 0.8rem; font-weight: 700; color: var(--sp-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.friends-profile-head { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.friends-profile-head .friend-avatar { width: 64px; height: 64px; font-size: 1.4rem; }
+.friends-name-wrap { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 0; }
+.friends-field-label { font-size: 0.8rem; color: var(--sp-muted); font-weight: 600; }
+.friends-input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--sp-border);
+  background: var(--sp-bg);
+  color: var(--sp-text);
+  font: inherit;
+  font-size: 0.95rem;
+}
+.friends-input:hover { border-color: color-mix(in srgb, var(--sp-text) 30%, transparent); }
+.friends-input:focus-visible { outline: none; border-color: var(--sp-text); box-shadow: 0 0 0 3px var(--ring); }
+.friends-code { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; border-radius: var(--radius-sm); background: var(--sp-bg); }
+.friends-code-text { flex: 1 1 160px; min-width: 0; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 0.82rem; color: var(--sp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.friends-copy-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; }
+.friends-copy-btn .ic, .friend-action .ic { width: 16px; height: 16px; }
+.friends-setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--sp-border); }
+.friends-add-form { display: flex; gap: 8px; }
+.friends-add-form .btn-primary { display: inline-flex; align-items: center; gap: 8px; padding: 0 20px; min-height: 44px; flex-shrink: 0; }
+.friends-error { margin: 8px 0 0; color: #ff8a80; font-size: 0.85rem; }
+.friends-error.hidden { display: none; }
+
+.friend-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 8px;
+  margin: 0 -8px;
+  border-radius: var(--radius-sm);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.friend-row:hover { background: var(--sp-surface); }
+.friend-avatar {
+  --avatar-h: 30;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: hsl(var(--avatar-h) 40% 12%);
+  background: hsl(var(--avatar-h) 55% 72%);
+  position: relative;
+}
+.friend-row.is-live .friend-avatar::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--sp-green);
+  box-shadow: 0 0 0 3px var(--sp-elevated);
+}
+.friend-info { flex: 1; min-width: 0; }
+.friend-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.friend-meta { display: flex; align-items: center; gap: 6px; color: var(--sp-muted); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.friend-when { color: var(--sp-muted-2); font-size: 0.75rem; margin-top: 2px; }
+.friend-live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sp-green); flex-shrink: 0; animation: friend-pulse 2s ease-in-out infinite; }
+@keyframes friend-pulse { 50% { opacity: 0.35; } }
+.friend-action { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; font-size: 0.82rem; flex-shrink: 0; }
+.friend-remove { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--sp-muted); flex-shrink: 0; }
+.friend-remove:hover { color: var(--sp-text); background: var(--sp-surface); }
+.friend-remove.armed { color: #ff8a80; background: color-mix(in srgb, #ff8a80 14%, transparent); }
+.friends-empty { padding: 8px 0; }
+.friends-empty-title { margin: 0 0 4px; font-weight: 700; }
+.friends-lan { text-align: center; }
+.friends-lan .friends-card-title, .friends-lan .friends-card-desc { text-align: left; }
+.friends-lan .qr-image { width: 180px; height: 180px; margin: 4px auto 12px; display: block; border-radius: 8px; background: #fff; padding: 8px; }
+.friends-lan .qr-hint { font-size: 0.82rem; color: var(--sp-muted); word-break: break-all; }
+.friends-lan .internet-link-btn { margin-top: 14px; width: 100%; }
+.nav-badge {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--sp-green);
+  color: var(--sp-on-accent);
+  font-size: 0.72rem;
+  font-weight: 800;
+  display: inline-grid;
+  place-items: center;
+}
+.nav-badge.hidden { display: none; }
+@media (max-width: 1100px) {
+  .friends-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .friend-row { flex-wrap: wrap; }
+  .friend-action { order: 3; margin-left: 56px; }
+  .friends-add-form { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) { .friend-live-dot { animation: none; } }
+
+/* ========= GERAETE-SYNC ========= */
+.sync-hero-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.sync-hero-text { flex: 1 1 220px; min-width: 0; }
+.sync-hero-text .friends-card-desc { margin: 0; }
+.sync-radar {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--sp-surface);
+  color: var(--sp-muted);
+}
+.sync-radar .ic { width: 26px; height: 26px; }
+.sync-hero.is-on .sync-radar { background: color-mix(in srgb, var(--sp-green) 18%, transparent); color: var(--sp-green); }
+.sync-hero.is-on .sync-radar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--sp-green);
+  animation: sync-ping 1.8s var(--ease-out) infinite;
+}
+@keyframes sync-ping { from { transform: scale(1); opacity: 0.7; } to { transform: scale(1.6); opacity: 0; } }
+.sync-mode-btn { min-height: 44px; padding: 0 22px; }
+.sync-mode-btn.active { background: transparent; color: var(--sp-text); border: 1px solid color-mix(in srgb, var(--sp-text) 30%, transparent); }
+.sync-device-list { display: flex; flex-direction: column; max-height: none; }
+.sync-device-icon { width: 44px; height: 44px; border-radius: var(--radius-sm); display: grid; place-items: center; background: var(--sp-surface); color: var(--sp-text); flex-shrink: 0; }
+.sync-device-icon .ic { width: 22px; height: 22px; }
+.sync-empty { padding: 4px 0; }
+.sync-empty.is-searching .friends-empty-title::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: var(--sp-green); animation: friend-pulse 1.4s ease-in-out infinite; }
+#devicesView .sync-remote-actions { display: flex; flex-direction: column; gap: 8px; }
+#devicesView .sync-remote-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; width: 100%; }
+.sync-log { display: flex; flex-direction: column; gap: 10px; }
+.sync-log-row { display: flex; justify-content: space-between; gap: 12px; font-size: 0.875rem; }
+.sync-log-row time { flex-shrink: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .sync-hero.is-on .sync-radar::after, .sync-empty.is-searching .friends-empty-title::after { animation: none; }
+}
+
+/* Handy: der Downloader bleibt eine eigene Seite. Seit v0.5 stecken Titel
+   und X in einem gemeinsamen Kopf (.right-panel-head) - X links, Titel
+   daneben, wie bisher. */
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  .downloader-overlay:not(.hidden) { grid-template-columns: minmax(0, 1fr); }
+  .right-panel-head { grid-column: 1 / -1; display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; }
+  .friends-grid { grid-template-columns: minmax(0, 1fr); margin-top: 12px; }
+  .friends-card { padding: 16px; }
+  .friend-action { min-height: 44px; }
+  .friend-remove { width: 44px; height: 44px; }
+  .sync-mode-btn { width: 100%; }
+}
+
+/* ========= AUS EINEM GUSS (v0.5.1) =========
+   - Jede Funktion hat genau EINEN Ort: Freunde, Geraete-Sync und "Musik
+     hinzufuegen" stehen in der Navigation, nicht zusaetzlich als Symbol
+     unten bzw. als Knopf oben rechts.
+   - Die Navigation markiert die aktive Seite wie die Einstellungen: eine
+     gleitende Flaeche hinter dem Eintrag, Symbol in Akzentfarbe.
+   - Player-Leiste: ruhig wie der Rest - Song links, Steuerung mittig,
+     alle Werkzeuge rechts als gleich grosse runde Symbolknoepfe. */
+
+/* Doppelte Ausloeser ausblenden (die Elemente bleiben fuer die Logik da). */
+@media (pointer: fine), (min-width: 901px) and (min-height: 501px) {
+  /* Am PC stehen Freunde/Sync/Musik hinzufuegen in der Navigation, der
+     Equalizer in der Player-Leiste. Am Handy ist die obere Leiste dagegen
+     der einzige Zugang - dort bleiben die Symbole. */
+  .sidebar-tool-wrap:has(#qrToggleBtn),
+  .sidebar-tool-wrap:has(#syncToggleBtn),
+  .sidebar-tool-wrap:has(#eqDockBtn),
+  .dock-downloader-link { display: none !important; }
+  .sidebar-tools { justify-content: flex-start; gap: 4px; padding: 10px 8px 2px; }
+  .sidebar-tool-wrap { flex: 0 0 auto; }
+
+  /* --- Navigation mit gleitender Markierung --- */
+  .nav-main { position: relative; gap: 2px; }
+  .nav-ind {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    border-radius: var(--radius-md);
+    background: color-mix(in srgb, var(--sp-text) 9%, transparent);
+    transition: transform var(--dur-slow) var(--ease-out), width var(--dur-slow) var(--ease-out),
+      height var(--dur-slow) var(--ease-out), opacity var(--dur-base) var(--ease-out);
+    pointer-events: none;
+    opacity: 0;
+  }
+  .nav-main .nav-item {
+    position: relative;
+    z-index: 1;
+    border-radius: var(--radius-md);
+    min-height: 42px;
+    padding: 0 12px;
+    gap: 14px;
+    font-weight: 600;
+    font-size: 0.92rem;
+    color: var(--sp-muted);
+    text-decoration: none;
+    transition: color var(--dur-base) var(--ease-out);
+  }
+  .nav-main .nav-item:hover { color: var(--sp-text); background: transparent; }
+  .nav-main .nav-item.active { color: var(--sp-text); font-weight: 700; background: transparent; }
+  .nav-main .nav-item.active .nav-icon { color: var(--sp-green); }
+  .nav-main .nav-item .nav-icon .ic { width: 20px; height: 20px; }
+
+  /* --- Player-Leiste --- */
+  :root { --pb-height: 80px; }
+  .player-bar {
+    grid-template-columns: minmax(min(200px, 24%), 1fr) minmax(min-content, 42%) minmax(min(200px, 24%), 1fr);
+    gap: 16px;
+    padding: 0 16px var(--safe-bottom);
+    background: var(--sp-black);
+  }
+  .player-bar-left { gap: 14px; min-width: 0; }
+  .pb-cover { width: 56px; height: 56px; border-radius: 6px; }
+  .pb-info { display: flex; flex-direction: column; gap: 2px; }
+  .pb-title { font-size: 0.88rem; font-weight: 600; color: var(--sp-text); }
+  .pb-artist { font-size: 0.78rem; color: var(--sp-muted); }
+  .pb-next-up { display: none !important; } /* steht in der Warteschlange */
+
+  .player-bar-center { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .pb-controls { gap: 18px; }
+  .pb-btn { color: var(--sp-muted); transition: color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+  .pb-btn:hover { color: var(--sp-text); }
+  .pb-play { width: 36px; height: 36px; background: var(--sp-text); color: var(--sp-black); }
+  .pb-play:hover { transform: scale(1.06); color: var(--sp-black); }
+  .pb-scrubber { width: 100%; gap: 10px; }
+  .pb-time { font-size: 0.72rem; color: var(--sp-muted); font-variant-numeric: tabular-nums; min-width: 36px; }
+  .pb-progress-track { height: 18px; }
+
+  /* Alle Werkzeuge rechts: gleiche Groesse, gleiche Form, gleicher Hover */
+  .player-bar-right { gap: 2px; justify-content: flex-end; min-width: 0; }
+  .player-bar-right > button,
+  .player-bar-right .eq-wrap > button,
+  .player-bar-left .pb-like {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    background: transparent;
+    color: var(--sp-muted);
+    flex-shrink: 0;
+    transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+  }
+  .player-bar-right > button:hover,
+  .player-bar-right .eq-wrap > button:hover,
+  .player-bar-left .pb-like:hover { color: var(--sp-text); background: var(--sp-surface); }
+  .player-bar-right > button.active,
+  .player-bar-right .eq-wrap > button.active,
+  .player-bar-left .pb-like.active { color: var(--sp-green); }
+  .player-bar-right .ic, .player-bar-left .pb-like .ic { width: 18px; height: 18px; }
+  .player-bar-right .pb-video.hidden { display: none; }
+  .pb-queue::before { width: 18px; height: 18px; }
+  .pb-volume-wrap { width: 100px; margin-left: 4px; }
+  .pb-volume-percent { min-width: 34px; font-size: 0.72rem; color: var(--sp-muted); text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* Popover "Geschwindigkeit & A-B-Loop": wie die anderen Fenster */
+  .pbtools-popover {
+    width: 260px;
+    bottom: 48px;
+    right: -40px;
+    padding: 16px;
+    background: var(--sp-elevated);
+    border: 1px solid var(--sp-border);
+    border-radius: var(--radius-md);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+    text-align: left;
+  }
+  .pbtools-popover .eq-popover-title {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--sp-text);
+    text-align: left;
+    margin-bottom: 10px;
+  }
+  .pbtools-popover .pbtools-section-title { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--sp-border); }
+  .pbtools-popover .btn-secondary { min-height: 34px; font-size: 0.8rem; }
+  .pbtools-abloop-status { text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-ind { transition: none; }
+  .pb-play:hover { transform: none; }
+}
+
+/* Party-Karte auf der Freunde-Seite (vorher Stern-Popover) */
+#qrPopover.friends-card, #partyPopover.friends-card { min-width: 0; max-height: none; overflow: visible; }
+.party-card .party-popover-status { margin: 0 0 14px; color: var(--sp-muted); font-size: 0.875rem; line-height: 1.5; }
+.party-card .party-toggle-switch {
+  width: auto;
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.party-card .party-toggle-switch:hover { transform: scale(1.03); }
+.party-card .party-toggle-switch.active {
+  background: transparent;
+  color: var(--sp-text);
+  border: 1px solid color-mix(in srgb, var(--sp-text) 30%, transparent);
+}
+.party-card .party-chat-section { margin-top: 16px; padding-top: 14px; }
+.party-card .party-chat-messages { max-height: 220px; }
+.friends-lan .internet-link-btn { border-radius: 999px; min-height: 44px; }
+@media (prefers-reduced-motion: reduce) { .party-card .party-toggle-switch:hover { transform: none; } }
+
+/* Handy: keine obere Leiste mehr. Was dort stand, liegt jetzt unten:
+   "Hinzufuegen" in der Tab-Leiste, Freunde/Geraete-Sync/Verlauf/Design/
+   Einstellungen im "Mehr"-Blatt. Die Seitenleiste bleibt als leerer
+   Traeger im DOM, weil die Design-Auswahl als Blatt von unten darin
+   steckt - sichtbar ist von ihr nichts mehr. */
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  .sidebar {
+    padding: 0;
+    margin: 0;
+    height: 0;
+    min-height: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .sidebar > :not(.sidebar-tools) { display: none !important; }
+  .sidebar .sidebar-tools { padding: 0; margin: 0; height: 0; border: 0; }
+  .sidebar .sidebar-tool-btn, .sidebar .dock-downloader-link { display: none !important; }
+  .app-shell { gap: 0; }
+  .main-content { margin-top: 0; }
+  .mobile-tabbar a.tabbar-item { text-decoration: none; }
+  .mobile-tabbar .tabbar-add.active { color: var(--sp-text); }
+  .mobile-tabbar .tabbar-add.active .nav-icon { color: var(--sp-green); }
+}
+
+/* Ruhemodus: Fenster versteckt/minimiert (player.js applyHiddenState).
+   Endlos-Animationen anhalten - unsichtbar kosten sie nur Strom. */
+html.app-hidden *,
+html.app-hidden *::before,
+html.app-hidden *::after { animation-play-state: paused !important; }
+
+/* Theme-Auswahl in Einstellungen > Darstellung (vorher Popover) */
+#themePopover .theme-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 6px;
+  max-height: none;
+  overflow: visible;
+  padding: 4px 0 0;
+}
+#themePopover .theme-option {
+  min-height: 42px;
+  border: 1px solid var(--sp-border);
+  border-radius: var(--radius-md);
+  font-size: 0.86rem;
+  font-weight: 500;
+}
+#themePopover .theme-option.active { border-color: var(--sp-green); color: var(--sp-text); }
+#themePopover .theme-option-custom { margin-top: 0; padding-top: 8px; border-top: 1px solid var(--sp-border); }
+#themePopover .theme-popover-hint { margin-top: 10px; text-align: left; }
+#themePopover .theme-swatch { width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0; }
+
+/* Theme-Auswahl: eingeklappt nur das aktuelle Theme, Pfeil klappt aus */
+.theme-collapse-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.theme-collapse-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.theme-collapse-current { color: var(--sp-green); font-weight: 600; }
+.theme-collapse-chev {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--sp-muted);
+  transition: transform var(--dur-base) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.theme-collapse-head:hover .theme-collapse-chev { background: var(--sp-surface); color: var(--sp-text); }
+.theme-collapse.is-open .theme-collapse-chev { transform: rotate(180deg); }
+.theme-collapse-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--dur-slow) var(--ease-out); }
+.theme-collapse-inner { overflow: hidden; min-height: 0; transition: visibility 0s linear var(--dur-slow); }
+.theme-collapse.is-open .theme-collapse-inner { transition-delay: 0s; }
+.theme-collapse.is-open .theme-collapse-body { grid-template-rows: 1fr; }
+.theme-collapse:not(.is-open) .theme-collapse-inner { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .theme-collapse-body, .theme-collapse-chev { transition: none; }
 }

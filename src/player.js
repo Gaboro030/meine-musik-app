@@ -72,6 +72,8 @@ const silenceList = document.getElementById("silenceList");
 const statsView = document.getElementById("statsView");
 const healthView = document.getElementById("healthView");
 const historyView = document.getElementById("historyView");
+const friendsView = document.getElementById("friendsView");
+const devicesView = document.getElementById("devicesView");
 const historyList = document.getElementById("historyList");
 const historyEmpty = document.getElementById("historyEmpty");
 const historyClearBtn = document.getElementById("historyClearBtn");
@@ -81,12 +83,10 @@ const qrToggleBtn = document.getElementById("qrToggleBtn");
 const qrPopover = document.getElementById("qrPopover");
 const qrImage = document.getElementById("qrImage");
 
-const partyPopoverToggleBtn = document.getElementById("partyPopoverToggleBtn");
 const partyPopover = document.getElementById("partyPopover");
 const partyStatusText = document.getElementById("partyStatusText");
 const partyModeBtn = document.getElementById("partyModeBtn");
 
-const themeToggleBtn = document.getElementById("themeToggleBtn");
 const themePopover = document.getElementById("themePopover");
 const themeOptionBtns = document.querySelectorAll(".theme-option");
 
@@ -538,20 +538,32 @@ audioEl.addEventListener("timeupdate", () => {
    Delta > 2s (Seek/Trackwechsel) wird verworfen statt mitgezählt. */
 const LISTEN_TIME_KEY = "totalListenSeconds";
 let lastListenTick = null;
+/* Gesammelt statt bei jedem timeupdate (4x pro Sekunde) in localStorage:
+   jeder setItem landet auf der Platte. Jetzt hoechstens alle 30 Sekunden,
+   dazu bei Pause, beim Verstecken des Fensters und beim Beenden. */
+let pendingListenSeconds = 0;
+let lastListenFlushAt = 0;
+function flushListenTime() {
+  if (pendingListenSeconds <= 0) return;
+  const total = Number(localStorage.getItem(LISTEN_TIME_KEY)) || 0;
+  try {
+    localStorage.setItem(LISTEN_TIME_KEY, String(total + pendingListenSeconds));
+  } catch (_) { /* Speicher voll - Statistik ist verzichtbar */ }
+  pendingListenSeconds = 0;
+  lastListenFlushAt = performance.now();
+}
 audioEl.addEventListener("timeupdate", () => {
   if (audioEl.paused) return;
   if (lastListenTick !== null) {
     const delta = audioEl.currentTime - lastListenTick;
-    if (delta > 0 && delta < 2) {
-      const total = Number(localStorage.getItem(LISTEN_TIME_KEY)) || 0;
-      try {
-        localStorage.setItem(LISTEN_TIME_KEY, String(total + delta));
-      } catch (_) { /* Speicher voll - Statistik ist verzichtbar */ }
-    }
+    if (delta > 0 && delta < 2) pendingListenSeconds += delta;
   }
   lastListenTick = audioEl.currentTime;
+  if (performance.now() - lastListenFlushAt > 30000) flushListenTime();
 });
-audioEl.addEventListener("pause", () => { lastListenTick = null; });
+audioEl.addEventListener("pause", () => { lastListenTick = null; flushListenTime(); });
+window.addEventListener("pagehide", flushListenTime);
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushListenTime(); });
 audioEl.addEventListener("seeked", () => { lastListenTick = audioEl.currentTime; });
 
 /* ===== Weiter hören =====
@@ -730,6 +742,15 @@ async function loadLibrary() {
 
 /* ===== View Switching ===== */
 function showView(view) {
+  // "Musik hinzufuegen" ist eine Ansicht im Inhaltsbereich wie Home.
+  if (view === "downloader") {
+    openDownloaderOverlay();
+    return;
+  }
+  // getElementById statt der Konstante weiter unten: showView kann laufen,
+  // bevor die definiert ist.
+  const dlView = document.getElementById("downloaderOverlay");
+  if (dlView && !dlView.classList.contains("hidden")) closeDownloaderOverlay({ silent: true });
   // Richtung fuer die Einblend-Animation (styles.css, BEWEGUNG): in eine
   // Playlist hinein kommt der Inhalt von rechts, zurueck von links.
   document.documentElement.dataset.nav =
@@ -741,7 +762,7 @@ function showView(view) {
   // sollen einfach "nichts da" anzeigen statt hinter dem Empty-State
   // verschwinden).
   const alwaysReachable =
-    view === "trash" || view === "duplicates" || view === "stats" || view === "health" || view === "history";
+    view === "trash" || view === "duplicates" || view === "stats" || view === "health" || view === "history" || view === "friends" || view === "devices";
   if (!library.length && !alwaysReachable) {
     emptyState.classList.remove("hidden");
     homeView.classList.add("hidden");
@@ -752,6 +773,8 @@ function showView(view) {
     statsView.classList.add("hidden");
     healthView.classList.add("hidden");
     historyView.classList.add("hidden");
+    friendsView.classList.add("hidden");
+    devicesView.classList.add("hidden");
     navBackBtn.disabled = true;
     return;
   }
@@ -765,6 +788,8 @@ function showView(view) {
   statsView.classList.toggle("hidden", view !== "stats");
   healthView.classList.toggle("hidden", view !== "health");
   historyView.classList.toggle("hidden", view !== "history");
+  friendsView.classList.toggle("hidden", view !== "friends");
+  devicesView.classList.toggle("hidden", view !== "devices");
 
   document.querySelectorAll(".nav-item[data-view]").forEach((el) => {
     el.classList.toggle("active", el.dataset.view === view);
@@ -780,6 +805,10 @@ function showView(view) {
   if (view === "stats") renderStats();
   if (view === "health") loadHealthCheck();
   if (view === "history") renderHistory();
+  if (view === "friends" && typeof window.refreshPartyQr === "function") window.refreshPartyQr();
+  qrToggleBtn.classList.toggle("active", view === "friends");
+  const syncBtn = document.getElementById("syncToggleBtn");
+  if (syncBtn) syncBtn.classList.toggle("active", view === "devices");
   // Die virtualisierte Titelliste rechnet mit echten Massen. Solange die
   // Ansicht ausgeblendet war, ist alles 0 gewesen - jetzt, wo sie steht,
   // Zeilenhoehe nachmessen und das sichtbare Fenster neu bestimmen.
@@ -789,9 +818,109 @@ function showView(view) {
   }
 
   currentView = view;
+  recordNav(view);
+  placeNavIndicator();
 }
 
+/* Gleitende Markierung hinter dem aktiven Navigationspunkt - dieselbe
+   Bauart wie in den Einstellungen (settings-ui.js), damit beides wie aus
+   einem Guss wirkt. Sitzt hinter den Knoepfen und gleitet per transform. */
+function placeNavIndicator() {
+  const nav = document.getElementById("navMain");
+  const ind = nav && nav.querySelector(".nav-ind");
+  if (!ind) return;
+  const on = nav.querySelector(".nav-item.active");
+  if (!on || !on.offsetHeight) {
+    ind.style.opacity = "0";
+    return;
+  }
+  ind.style.opacity = "1";
+  ind.style.width = on.offsetWidth + "px";
+  ind.style.height = on.offsetHeight + "px";
+  ind.style.transform = `translate(${on.offsetLeft}px, ${on.offsetTop}px)`;
+}
+window.addEventListener("resize", () => placeNavIndicator());
+if (document.fonts) document.fonts.ready.then(() => placeNavIndicator());
+
 navBackBtn.addEventListener("click", () => showView(previousView));
+
+/* ===== Verlauf: Maus-Zurueck/-Vor, Alt+Pfeil =====
+   Der Zurueck-Pfeil oben links ist weg (er ging nur aus einer Playlist
+   zurueck). Stattdessen merkt sich die App jede Ansicht wie ein Browser:
+   die seitlichen Maustasten (XButton1/2) und Alt+Links/Rechts gehen durch
+   diesen Verlauf - vor UND zurueck. Ist eine Ebene offen (Einstellungen,
+   Songtext, Downloader ...), schliesst Zurueck zuerst die. */
+// var statt const: showView() kann schon laufen, bevor diese Zeilen dran
+// waren (sonst ReferenceError in der "temporal dead zone").
+var navHistory = [{ view: "home", pl: null }];
+var navIndex = 0;
+var navReplaying = false;
+
+function recordNav(view) {
+  if (navReplaying || !navHistory) return;
+  const pl = view === "playlist" && currentPlaylist ? currentPlaylist.name : null;
+  const cur = navHistory[navIndex];
+  if (cur && cur.view === view && cur.pl === pl) return;
+  navHistory.splice(navIndex + 1);
+  navHistory.push({ view, pl });
+  if (navHistory.length > 60) navHistory.shift();
+  navIndex = navHistory.length - 1;
+}
+
+function goNav(delta) {
+  let i = navIndex + delta;
+  while (i >= 0 && i < navHistory.length) {
+    const entry = navHistory[i];
+    const plIdx = entry.view === "playlist" ? library.findIndex((p) => p.name === entry.pl) : -1;
+    // Playlist inzwischen geloescht/umbenannt: Eintrag ueberspringen.
+    if (entry.view === "playlist" && plIdx < 0) {
+      navHistory.splice(i, 1);
+      if (i <= navIndex) navIndex--;
+      if (delta < 0) i--;
+      continue;
+    }
+    navIndex = i;
+    navReplaying = true;
+    try {
+      if (entry.view === "playlist") selectPlaylist(plIdx);
+      else showView(entry.view);
+    } finally {
+      navReplaying = false;
+    }
+    return true;
+  }
+  return false;
+}
+
+function navBack() {
+  // Offene Ebene zuerst schliessen (back-nav.js kennt sie alle).
+  if (window.ResonLayers && window.ResonLayers.closeTop()) return;
+  goNav(-1);
+}
+function navForward() {
+  goNav(1);
+}
+window.ResonNav = { back: navBack, forward: navForward };
+
+// Seitliche Maustasten. preventDefault auf allen drei Ereignissen: sonst
+// fuehrt WebView2 zusaetzlich seine eigene Seiten-Navigation aus.
+["mousedown", "mouseup", "auxclick"].forEach((type) => {
+  document.addEventListener(type, (e) => {
+    if (e.button !== 3 && e.button !== 4) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (type !== "mouseup") return;
+    if (e.button === 3) navBack();
+    else navForward();
+  }, true);
+});
+document.addEventListener("keydown", (e) => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.key === "ArrowLeft") navBack();
+  else if (e.key === "ArrowRight") navForward();
+  else return;
+  e.preventDefault();
+});
 
 document.querySelectorAll(".nav-item[data-view]").forEach((el) => {
   el.addEventListener("click", () => showView(el.dataset.view));
@@ -1643,7 +1772,7 @@ deletePlaylistBtn.addEventListener("click", () => {
         if (!res.ok) throw new Error(data.error || t("Löschen fehlgeschlagen."));
         if (nowPlayingMeta) stopIfNowPlaying(name, nowPlayingMeta.file);
         document.dispatchEvent(new CustomEvent("reson-playlist-renamed", { detail: { oldName: name, newName: null } }));
-        showToast(t("🗑 Playlist gelöscht"));
+        showToast(t("Playlist gelöscht"));
         await refreshLibrary();
         showView("library");
       } catch (err) {
@@ -1665,7 +1794,7 @@ renamePlaylistBtn.addEventListener("click", () => {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || t("Umbenennen fehlgeschlagen."));
-      showToast(t("✏️ Playlist umbenannt"));
+      showToast(t("Playlist umbenannt"));
       migratePlaylistName(oldName, data.name);
       await refreshLibrary();
       const idx = library.findIndex((p) => p.name === data.name);
@@ -1707,9 +1836,9 @@ async function deleteTrack(index) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || t("Löschen fehlgeschlagen."));
     if (data.trash_id) {
-      showUndoToast(t('🗑 „{title}" entfernt', { title: track.title }), () => undoDelete(data.trash_id));
+      showUndoToast(t('„{title}" entfernt', { title: track.title }), () => undoDelete(data.trash_id));
     } else {
-      showToast(t('🗑 „{title}" entfernt', { title: track.title }));
+      showToast(t('„{title}" entfernt', { title: track.title }));
     }
     stopIfNowPlaying(playlistName, track.file);
     // Neu zeichnen und den Index des weiterlaufenden Titels nachziehen
@@ -1913,7 +2042,7 @@ async function submitBulkUpdate(payload) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || t("Bulk-Bearbeitung fehlgeschlagen."));
     const failedNote = data.failed ? t(", {count} fehlgeschlagen", { count: data.failed }) : "";
-    showToast(t("✅ {count} Titel aktualisiert{failedNote}", { count: data.updated, failedNote }));
+    showToast(t("{count} Titel aktualisiert{failedNote}", { count: data.updated, failedNote }));
     setBulkSelectMode(false);
     await refreshLibrary();
     const idx = library.findIndex((p) => p.name === playlistName);
@@ -2548,7 +2677,7 @@ function playQueuedEntry(entry, source = "guest", opts = {}) {
 
   if (source === "guest") {
     fetch(`/api/queue/${entry.id}`, { method: "DELETE" }).catch(() => {});
-    showToast(t('👥 Aus der Warteschlange: „{title}"', { title: entry.title }));
+    showToast(t('Aus der Warteschlange: „{title}"', { title: entry.title }));
   }
   updateVideoButtonVisibility();
   resetSilenceSkipState();
@@ -2764,7 +2893,7 @@ function reshuffleNow(btn) {
   const pl = btn === pbShuffle ? playingPlaylist || currentPlaylist : currentPlaylist;
   if (!pl || !pl.tracks.length) return;
   startShuffledPlayback(pl);
-  showToast(t("🔀 Neu gemischt!"));
+  showToast(t("Neu gemischt!"));
   if (btn) {
     btn.classList.remove("shuffle-pulse");
     // Force reflow so the animation restarts on rapid repeat clicks.
@@ -2813,7 +2942,7 @@ let suppressShuffleClick = false;
 
 /* ===== Toast ===== */
 let toastTimer = null;
-// Meldungstexte beginnen oft mit einem Emoji ("🗑 Playlist gelöscht") - die
+// Meldungstexte beginnen oft mit einem Emoji ("Playlist gelöscht") - die
 // kommen je nach System bunt und unterschiedlich gross. Zentral hier weg
 // statt in jedem Uebersetzungsschluessel.
 const LEADING_EMOJI = /^(?:[\p{Extended_Pictographic}\u2190-\u21ff\u2300-\u23ff\u2600-\u27bf\u2b00-\u2bff]\ufe0f?\u200d?)+\s*/u;
@@ -2953,12 +3082,19 @@ audioEl.addEventListener("timeupdate", () => {
   // Nur die ANZEIGE aussetzen, solange gezogen wird - maybeStartFadeOut()
   // und der Medien-Sitzungs-Stand müssen weiterlaufen, sonst verpasst ein
   // langes Ziehen kurz vor Songende den Crossfade-Einsatz.
-  if (!isSeeking) {
+  // Fenster versteckt (Infobereich/minimiert): nichts zeichnen, was
+  // niemand sieht. Beim Zurueckkommen holt visibilitychange das nach.
+  if (!isSeeking && !document.hidden) {
     renderProgress(audioEl.currentTime / audioEl.duration);
     pbTimeCurrent.textContent = fmtTime(audioEl.currentTime);
   }
   maybeStartFadeOut();
 
+  // Das Betriebssystem rechnet die Position selbst hoch - alle 5 s
+  // nachfuehren reicht (vorher 4x pro Sekunde ein Systemaufruf).
+  const nowMs = performance.now();
+  if (nowMs - lastPositionStateAt < 5000) return;
+  lastPositionStateAt = nowMs;
   if ("mediaSession" in navigator && "setPositionState" in navigator.mediaSession) {
     try {
       navigator.mediaSession.setPositionState({
@@ -2972,6 +3108,11 @@ audioEl.addEventListener("timeupdate", () => {
   }
 });
 
+let lastPositionStateAt = 0;
+// Sprung oder neuer Titel: Position sofort melden, nicht erst nach 5 s.
+["seeked", "loadedmetadata", "ratechange", "play", "pause"].forEach((ev) =>
+  audioEl.addEventListener(ev, () => { lastPositionStateAt = 0; })
+);
 audioEl.addEventListener("loadedmetadata", () => {
   pbTimeTotal.textContent = fmtTime(audioEl.duration);
 });
@@ -2980,15 +3121,21 @@ audioEl.addEventListener("loadedmetadata", () => {
    nahe des Endes stattdessen löschen (gilt als durchgelaufen - sonst
    würde ein erneutes Abspielen kurz vor Schluss wieder fortsetzen). */
 let lastResumeSaveAt = 0;
-audioEl.addEventListener("timeupdate", () => {
+// Seltener speichern (alle 15 s), dafuer sofort bei Pause und beim
+// Verstecken/Beenden - so geht trotzdem keine Position verloren.
+function saveResume(force) {
   if (!nowPlayingMeta || !audioEl.duration || audioEl.duration <= RESUME_THRESHOLD_SECONDS) return;
   const now = performance.now();
-  if (now - lastResumeSaveAt < 5000) return;
+  if (!force && now - lastResumeSaveAt < 15000) return;
   lastResumeSaveAt = now;
   const remaining = audioEl.duration - audioEl.currentTime;
   if (remaining < 15) clearResumePosition(nowPlayingMeta.playlist, nowPlayingMeta.file);
   else setResumePosition(nowPlayingMeta.playlist, nowPlayingMeta.file, audioEl.currentTime);
-});
+}
+audioEl.addEventListener("timeupdate", () => saveResume(false));
+audioEl.addEventListener("pause", () => saveResume(true));
+window.addEventListener("pagehide", () => saveResume(true));
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveResume(true); });
 
 audioEl.addEventListener("ended", () => {
   if (repeatMode === "one") {
@@ -3066,7 +3213,7 @@ audioEl.addEventListener("error", () => {
   const src = audioEl.getAttribute("src");
   if (retriedForSrc !== src) {
     retriedForSrc = src;
-    showToast(t("⚠️ Aussetzer im Stream – versuche es erneut …"));
+    showToast(t("Aussetzer im Stream – versuche es erneut …"));
     reloadAtPosition();
     return;
   }
@@ -3074,10 +3221,10 @@ audioEl.addEventListener("error", () => {
   consecutiveAudioErrors += 1;
   updatePlayButton(false);
   if (consecutiveAudioErrors >= MAX_CONSECUTIVE_AUDIO_ERRORS) {
-    showToast(t("⚠️ Mehrere Titel nicht ladbar – Wiedergabe gestoppt"));
+    showToast(t("Mehrere Titel nicht ladbar – Wiedergabe gestoppt"));
     return;
   }
-  showToast(t("⚠️ Fehler beim Laden des Titels – nächster Song in 3s …"));
+  showToast(t("Fehler beim Laden des Titels – nächster Song in 3s …"));
   clearTimeout(audioErrorRetryTimer);
   audioErrorRetryTimer = setTimeout(() => nextTrack(), 3000);
 });
@@ -3091,7 +3238,7 @@ function armStallWatchdog() {
   clearTimeout(stallTimer);
   stallTimer = setTimeout(() => {
     if (audioEl.paused || !audioEl.getAttribute("src")) return;
-    showToast(t("⚠️ Stream hängt – lade neu …"));
+    showToast(t("Stream hängt – lade neu …"));
     reloadAtPosition();
   }, 10000);
 }
@@ -3536,8 +3683,12 @@ function waveformPalette() {
   if (waveformColors) return waveformColors;
   const style = getComputedStyle(document.documentElement);
   const bright = style.getPropertyValue("--sp-text").trim() || "#fff";
+  // Canvas versteht color-mix() nicht ueberall - die Grundfarbe darum
+  // selbst abschwaechen statt --sp-border zu nehmen.
+  const dimBase = bright.startsWith("#") && bright.length === 7 ? bright : "#ffffff";
+  const rgb = [1, 3, 5].map((i) => parseInt(dimBase.slice(i, i + 2), 16));
   waveformColors = {
-    dim: style.getPropertyValue("--sp-border").trim() || "rgba(255,255,255,0.3)",
+    dim: `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.22)`,
     played: style.getPropertyValue("--sp-green").trim() || bright,
   };
   return waveformColors;
@@ -3595,7 +3746,13 @@ function drawWaveform(force) {
     const x = i * (barWidth + gap);
     const y = (h - barH) / 2;
     waveformCtx.fillStyle = i < playedBars ? playedColor : dimColor;
-    waveformCtx.fillRect(x, y, barWidth, barH);
+    if (waveformCtx.roundRect) {
+      waveformCtx.beginPath();
+      waveformCtx.roundRect(x, y, barWidth, barH, Math.min(barWidth / 2, 2));
+      waveformCtx.fill();
+    } else {
+      waveformCtx.fillRect(x, y, barWidth, barH);
+    }
   }
 }
 
@@ -4068,14 +4225,26 @@ pbProgressWrap.addEventListener("keydown", (e) => {
       gleich viel lauter, 50 % klingt halb so laut wie 100 % (-10 dB),
       80 % = -3,2 dB, 1 % = -66 dB (wirklich leise, aber nicht stumm). */
 const VOLUME_KEY = "playerVolume";
-const VOLUME_CURVE = 1.67;
 const VOLUME_DEFAULT = 0.8;
 let volumePos = VOLUME_DEFAULT;
 let volumeBeforeMute = VOLUME_DEFAULT;
 let userVolumeGain = null; // entsteht in initAudioGraph()
 let volumeSaveTimer = 0;
 
-const volumeToGain = (pos) => (pos <= 0 ? 0 : Math.pow(pos, VOLUME_CURVE));
+/* Lautstaerke-Kurve (Regler 0..1 -> Pegel), in Dezibel gedacht:
+   - 10..100 %: jeder Prozentpunkt gleich viel leiser (0 bis -30 dB),
+     50 % = -16,7 dB (klingt etwa "halb so laut")
+   - 0..10 %: weich linear bis zur Stille. Kein harter Schnitt beim
+     letzten Schritt, und jeder Prozentpunkt unten ist hoerbar leiser
+     als der davor - vorher lagen die untersten Prozente fast gleich auf. */
+const VOLUME_RANGE_DB = 30;
+const VOLUME_KNEE = 0.1;
+const volumeDb = (pos) => (-VOLUME_RANGE_DB * (1 - pos)) / (1 - VOLUME_KNEE);
+const volumeToGain = (pos) => {
+  if (pos <= 0) return 0;
+  if (pos >= VOLUME_KNEE) return Math.min(1, Math.pow(10, volumeDb(pos) / 20));
+  return Math.pow(10, volumeDb(VOLUME_KNEE) / 20) * (pos / VOLUME_KNEE);
+};
 // Ganze Prozent: Anzeige und Wert stimmen immer überein, 0 % und 1 % sind exakt treffbar.
 const clampVolume = (pos) => Math.round(Math.min(1, Math.max(0, Number(pos) || 0)) * 100) / 100;
 
@@ -4196,6 +4365,25 @@ pbVolIcon.addEventListener("click", toggleMute);
 measureSliderTracks();
 renderVolume(volumePos);
 
+/* ===== Player-Leiste: Songtext/Warteschlange/Video am PC rechts =====
+   Am PC gehoeren sie zu den Werkzeugen rechts (neben Lautstaerke, EQ),
+   links steht nur der Song mit Herz. Am Handy ist die rechte Spalte
+   ausgeblendet - dort bleiben sie links. Nur verschoben, IDs bleiben. */
+(function arrangePlayerBar() {
+  const left = document.querySelector(".player-bar-left");
+  const right = document.querySelector(".player-bar-right");
+  const tools = right && right.querySelector(".eq-wrap");
+  const btns = ["pbLyrics", "pbQueue", "pbVideo"].map((id) => document.getElementById(id)).filter(Boolean);
+  if (!left || !right || !tools || !btns.length) return;
+  const mq = window.matchMedia("(max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse)");
+  const apply = () => {
+    if (mq.matches) btns.forEach((b) => left.appendChild(b));
+    else btns.forEach((b) => right.insertBefore(b, tools));
+  };
+  apply();
+  mq.addEventListener("change", apply);
+})();
+
 /* ===== Drag & Drop: add a playlist / add tracks by dropping a folder ===== */
 
 // A dropped folder gives us FileSystemDirectoryEntry objects, not File
@@ -4277,7 +4465,7 @@ async function uploadFiles(playlistName, files, onDone) {
     if (!res.ok) throw new Error(data.error || t("Hochladen fehlgeschlagen."));
     const skippedNote = data.skipped ? t(", {count} übersprungen", { count: data.skipped }) : "";
     showUploadToast(
-      t('✅ {count} Titel zu „{name}" hinzugefügt{skipped}', {
+      t('{count} Titel zu „{name}" hinzugefügt{skipped}', {
         count: data.saved,
         name: data.playlist,
         skipped: skippedNote,
@@ -4286,7 +4474,7 @@ async function uploadFiles(playlistName, files, onDone) {
     await refreshLibrary();
     if (onDone) onDone(data.playlist);
   } catch (err) {
-    showUploadToast(`❌ ${err.message || t("Hochladen fehlgeschlagen.")}`);
+    showUploadToast(`${err.message || t("Hochladen fehlgeschlagen.")}`);
   } finally {
     setTimeout(() => uploadToast.classList.add("hidden"), 3000);
   }
@@ -6356,6 +6544,20 @@ document.addEventListener("visibilitychange", () => {
   else if (document.visibilityState === "visible") closeMiniPlayer();
 });
 
+/* ===== Ruhemodus bei verstecktem Fenster =====
+   Im Infobereich oder minimiert: CSS-Animationen (Theme-Effekte, Puls,
+   Ladeanimationen) anhalten - die liefen sonst unsichtbar weiter und
+   kosteten dauerhaft CPU/GPU. Die Musik laeuft unberuehrt weiter. */
+function applyHiddenState() {
+  document.documentElement.classList.toggle("app-hidden", document.hidden);
+  if (!document.hidden && audioEl.duration) {
+    renderProgress(audioEl.currentTime / audioEl.duration);
+    pbTimeCurrent.textContent = fmtTime(audioEl.currentTime);
+  }
+}
+document.addEventListener("visibilitychange", applyHiddenState);
+applyHiddenState();
+
 /* ===== Settings: Handy-Sync beim Start ===== */
 const SYNC_AUTO_START_KEY = "syncAutoStart";
 let syncAutoStart = localStorage.getItem(SYNC_AUTO_START_KEY) === "1";
@@ -6380,7 +6582,7 @@ clearLyricsCacheBtn.addEventListener("click", async () => {
   try {
     const res = await fetch("/api/settings/clear-lyrics-cache", { method: "POST" });
     const data = await res.json();
-    showToast(t("🧹 {count} zwischengespeicherte Songtexte gelöscht", { count: data.removed || 0 }));
+    showToast(t("{count} zwischengespeicherte Songtexte gelöscht", { count: data.removed || 0 }));
   } catch (_) {
     showToast(t("Cache konnte nicht geleert werden."));
   } finally {
@@ -6560,7 +6762,7 @@ document.addEventListener("keydown", (e) => {
     (a) => a.id !== recordingActionId && hotkeysEqual(hotkeyBindings[a.id], combo)
   );
   if (clash) {
-    showToast(t('⚠️ Kombination schon vergeben für „{label}"', { label: t(clash.label) }));
+    showToast(t('Kombination schon vergeben für „{label}"', { label: t(clash.label) }));
     recordingActionId = null;
     renderHotkeyList();
     return;
@@ -6612,7 +6814,7 @@ async function addTrackToPlaylist(targetPlaylist, trackData) {
     });
     const data = await res.json();
     if (!res.ok || data.error) throw new Error(data.error || t("Hinzufügen fehlgeschlagen."));
-    showToast(t('➕ Zu „{playlist}" hinzugefügt', { playlist: targetPlaylist }));
+    showToast(t('Zu „{playlist}" hinzugefügt', { playlist: targetPlaylist }));
     await refreshLibrary();
   } catch (err) {
     showToast(err.message || t("Hinzufügen fehlgeschlagen."));
@@ -6950,7 +7152,7 @@ function performSearch() {
   searchOnlineSection.classList.remove("hidden");
   const loading = document.createElement("div");
   loading.className = "card-sub";
-  loading.textContent = t("🌐 Suche online …");
+  loading.textContent = t("Suche online …");
   searchOnlineGrid.appendChild(loading);
   updateSearchNothingState();
   clearTimeout(onlineSearchTimer);
@@ -7005,8 +7207,8 @@ async function downloadPlaylistOffline() {
   const okCount = tracks.length - failed;
   showToast(
     failed
-      ? t("✅ {ok} Titel offline gespeichert, {failed} fehlgeschlagen", { ok: okCount, failed })
-      : t("✅ Alle {ok} Titel offline gespeichert", { ok: okCount })
+      ? t("{ok} Titel offline gespeichert, {failed} fehlgeschlagen", { ok: okCount, failed })
+      : t("Alle {ok} Titel offline gespeichert", { ok: okCount })
   );
 }
 
@@ -7485,7 +7687,7 @@ function renderStaticLyrics(text, onRetry) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "lyrics-retry-btn";
-    btn.textContent = t("🔄 Erneut versuchen");
+    btn.textContent = t("Erneut versuchen");
     btn.addEventListener("click", onRetry);
     lyricsBody.appendChild(btn);
   }
@@ -7814,13 +8016,38 @@ function openDownloaderOverlay() {
   // gar nicht brauchen.
   if (!downloaderFrame.getAttribute("src")) downloaderFrame.src = "downloader.html";
   downloaderOverlay.classList.remove("hidden");
-  document.body.classList.add("modal-scroll-lock");
+  // Am PC ersetzt es den Inhalt (Home/Bibliothek ...), die Seitenleiste
+  // bleibt bedienbar. Am Handy fuellt es den Schirm.
+  document.body.classList.add("downloader-open");
+  document.querySelectorAll(".nav-item[data-view]").forEach((el) => el.classList.remove("active"));
+  recordNav("downloader");
+  if (isMobileLayout()) document.body.classList.add("modal-scroll-lock");
+  setDownloaderTriggersActive(true);
+  // Erst jetzt ist der Navigationseintrag "aktiv" - vorher fand die
+  // Markierung nichts und blieb unsichtbar.
+  placeNavIndicator();
 }
 
-function closeDownloaderOverlay() {
+function isMobileLayout() {
+  return window.matchMedia("(max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse)").matches;
+}
+function setDownloaderTriggersActive(on) {
+  document.querySelectorAll('a[href="downloader.html"]').forEach((a) => {
+    a.classList.toggle("active", on);
+    if (on) a.setAttribute("aria-expanded", "true");
+    else a.removeAttribute("aria-expanded");
+  });
+}
+
+function closeDownloaderOverlay(opts) {
   if (!downloaderOverlay) return;
+  // Per X geschlossen: zurueck zur vorigen Ansicht zaehlt im Verlauf.
+  if (!(opts && opts.silent)) setTimeout(() => recordNav(currentView), 0);
   downloaderOverlay.classList.add("hidden");
-  document.body.classList.remove("modal-scroll-lock");
+  document.body.classList.remove("modal-scroll-lock", "downloader-open");
+  document.querySelectorAll(".nav-item[data-view]").forEach((el) => el.classList.toggle("active", el.dataset.view === currentView));
+  setDownloaderTriggersActive(false);
+  placeNavIndicator();
   // Der Rahmen bleibt geladen (Suchergebnisse und laufende Downloads
   // ueberstehen das Schliessen), aber seine Ereignis-Horcher im Backend
   // muessen weg - darum kuemmert sich frame-bridge.js.
@@ -7838,7 +8065,9 @@ if (downloaderOverlay) {
     const link = e.target.closest('a[href="downloader.html"]');
     if (!link) return;
     e.preventDefault();
-    openDownloaderOverlay();
+    // Zweiter Klick auf denselben Knopf schliesst das Panel wieder.
+    if (!downloaderOverlay.classList.contains("hidden")) closeDownloaderOverlay();
+    else openDownloaderOverlay();
   });
   if (downloaderCloseBtn) downloaderCloseBtn.addEventListener("click", closeDownloaderOverlay);
   document.addEventListener("keydown", (e) => {
@@ -7909,10 +8138,14 @@ lyricsSyncReadout.addEventListener("click", () => {
    pattern three more times. */
 const sidebarPopovers = [
   // QR beim Oeffnen frisch holen (LAN-IP kann wechseln) - tauri-shim.js stellt das bereit.
-  { btn: qrToggleBtn, popover: qrPopover, onOpen: () => { if (typeof window.refreshPartyQr === "function") window.refreshPartyQr(); } },
-  { btn: partyPopoverToggleBtn, popover: partyPopover },
-  { btn: themeToggleBtn, popover: themePopover },
 ];
+
+// "Freunde" ist jetzt eine eigene Seite statt eines Popovers.
+qrToggleBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  closeAllSidebarPopovers();
+  showView("friends");
+});
 
 function closeAllSidebarPopovers() {
   sidebarPopovers.forEach(({ btn, popover }) => {
@@ -8015,7 +8248,7 @@ const partySkipStatus = document.getElementById("partySkipStatus");
 function renderSkipVotes({ count, needed }) {
   if (!partySkipStatus) return;
   partySkipStatus.classList.toggle("hidden", !count);
-  if (count) partySkipStatus.textContent = t("🙋 Skip-Wunsch: {count}/{needed}", { count, needed });
+  if (count) partySkipStatus.textContent = t("Skip-Wunsch: {count}/{needed}", { count, needed });
 }
 
 let partyModeActive = false;
@@ -8061,7 +8294,6 @@ function setPartyMode(active) {
   partyModeActive = active;
   partyModeBtn.classList.toggle("active", active);
   partyModeBtn.textContent = active ? t("Party beenden") : t("Party starten");
-  partyPopoverToggleBtn.classList.toggle("active", active);
   partyStatusText.textContent = active
     ? t("Aktiv – alle Geräte im WLAN hören jetzt synchron mit.")
     : t("Spielt auf allen Geräten im WLAN exakt denselben Song synchron ab.");
@@ -8073,14 +8305,14 @@ function setPartyMode(active) {
     loadPartyChat();
     sendPartyHeartbeat();
     partyHeartbeatTimer = setInterval(sendPartyHeartbeat, 2000);
-    showToast(t("🎉 Party-Modus gestartet"));
+    showToast(t("Party-Modus gestartet"));
   } else {
     fetch("/api/party/state", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ active: false }),
     }).catch(() => {});
-    showToast(t("🎉 Party-Modus beendet"));
+    showToast(t("Party-Modus beendet"));
   }
 }
 
@@ -8172,7 +8404,7 @@ async function writePartyHistoryPlaylist(name) {
     } catch (_) {}
   }
   await refreshLibrary();
-  showToast(t('🎉 {ok} von {total} Songs in „{name}" gespeichert', { ok, total: unique.length, name: cleanName }));
+  showToast(t('{ok} von {total} Songs in „{name}" gespeichert', { ok, total: unique.length, name: cleanName }));
 }
 partySaveHistoryBtn.addEventListener("click", savePartyHistoryAsPlaylist);
 
@@ -8378,7 +8610,7 @@ function renderDuplicates(groups) {
       row.className = "duplicate-track-row";
       const info = document.createElement("div");
       info.className = "duplicate-track-info";
-      info.textContent = `${i === 0 ? "★ " : ""}${track.playlist} — ${track.file}`;
+      info.textContent = `${i === 0 ? "" : ""}${track.playlist} — ${track.file}`;
       const delBtn = document.createElement("button");
       delBtn.className = "trash-delete-btn";
       delBtn.innerHTML = icon("trash");
@@ -8392,9 +8624,9 @@ function renderDuplicates(groups) {
           const data = await res.json();
           if (!res.ok) throw new Error(t("Löschen fehlgeschlagen."));
           if (data.trash_id) {
-            showUndoToast(t("🗑 In den Papierkorb verschoben"), () => undoDelete(data.trash_id));
+            showUndoToast(t("In den Papierkorb verschoben"), () => undoDelete(data.trash_id));
           } else {
-            showToast(t("🗑 In den Papierkorb verschoben"));
+            showToast(t("In den Papierkorb verschoben"));
           }
           // Duplikate-Ansicht ist nicht an currentPlaylist/currentTrackIndex
           // gebunden (kann aus jeder Playlist loeschen) - deshalb hier extra
@@ -8473,7 +8705,7 @@ healthCleanupBtn.addEventListener("click", async () => {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || t("Bereinigen fehlgeschlagen."));
     const total = (data.removed_sidecars || 0) + (data.removed_trash_entries || 0);
-    showToast(total ? t("🧹 {count} Eintrag/Einträge bereinigt", { count: total }) : t("Nichts zu bereinigen."));
+    showToast(total ? t("{count} Eintrag/Einträge bereinigt", { count: total }) : t("Nichts zu bereinigen."));
     await loadHealthCheck();
   } catch (err) {
     showToast(err.message || t("Bereinigen fehlgeschlagen."));
@@ -8516,7 +8748,7 @@ function renderSilenceHits(hits) {
         if (!res.ok) throw new Error(data.error || t("Trimmen fehlgeschlagen."));
         row.remove();
         if (!silenceList.children.length) silenceOk.classList.remove("hidden");
-        showUndoToast(t('🔇 Stille entfernt: „{title}"', { title: hit.title }), async () => {
+        showUndoToast(t('Stille entfernt: „{title}"', { title: hit.title }), async () => {
           try {
             const undoRes = await fetch("/api/health-check/silence/undo", {
               method: "POST",
@@ -8676,7 +8908,7 @@ async function upgradeOneTrack(hit, row, btn) {
       qualityUpgradeAllBtn.classList.add("hidden");
     }
     showUndoToast(
-      t('🎧 {title}: {old} → {new} kbps', { title: hit.title, old: data.old_kbps, new: data.new_kbps }),
+      t('{title}: {old} → {new} kbps', { title: hit.title, old: data.old_kbps, new: data.new_kbps }),
       async () => {
         try {
           const undoRes = await fetch("/api/health-check/quality/undo", {
@@ -8791,7 +9023,7 @@ async function deleteTrashEntryForever(id) {
         const res = await fetch(`/api/trash/${id}`, { method: "DELETE" });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || t("Löschen fehlgeschlagen."));
-        showToast(t("🗑 Endgültig gelöscht"));
+        showToast(t("Endgültig gelöscht"));
         await loadTrash();
       } catch (err) {
         showToast(err.message || t("Löschen fehlgeschlagen."));

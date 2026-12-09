@@ -45,14 +45,14 @@
   const exportBtn = document.getElementById("exportPlaylistBtn");
   if (exportBtn) {
     exportBtn.addEventListener("click", () =>
-      exportPlaylistAs(exportBtn, "export-m3u", "m3u", "M3U-Playlist", '📤 „{name}" als M3U exportiert')
+      exportPlaylistAs(exportBtn, "export-m3u", "m3u", "M3U-Playlist", '„{name}" als M3U exportiert')
     );
   }
 
   const exportCsvBtn = document.getElementById("exportPlaylistCsvBtn");
   if (exportCsvBtn) {
     exportCsvBtn.addEventListener("click", () =>
-      exportPlaylistAs(exportCsvBtn, "export-csv", "csv", "CSV-Playlist", '📤 „{name}" als CSV exportiert')
+      exportPlaylistAs(exportCsvBtn, "export-csv", "csv", "CSV-Playlist", '„{name}" als CSV exportiert')
     );
   }
 })();

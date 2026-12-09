@@ -24,24 +24,28 @@
         <span class="brand-name">Reson</span>
       </div>
 
-      <nav class="nav-main">
+      <nav class="nav-main" id="navMain">
+        <span class="nav-ind" aria-hidden="true"></span>
         <button type="button" class="nav-item active" data-view="home">
           <span class="nav-icon" data-icon="home"></span> <span data-i18n="Home">Home</span>
         </button>
         <button type="button" class="nav-item" data-view="library">
           <span class="nav-icon" data-icon="library"></span> <span data-i18n="Bibliothek">Bibliothek</span>
         </button>
-        <button type="button" class="nav-item" data-view="trash">
-          <span class="nav-icon" data-icon="trash"></span> <span data-i18n="Papierkorb">Papierkorb</span>
-        </button>
+        <a href="downloader.html" class="nav-item" data-nav="downloader">
+          <span class="nav-icon" data-icon="download"></span> <span data-i18n="Musik hinzufügen">Musik hinzufügen</span>
+        </a>
         <button type="button" class="nav-item" data-view="duplicates">
           <span class="nav-icon" data-icon="copy"></span> <span data-i18n="Duplikate">Duplikate</span>
         </button>
         <button type="button" class="nav-item" data-view="stats">
           <span class="nav-icon" data-icon="chart"></span> <span data-i18n="Statistik">Statistik</span>
         </button>
-        <button type="button" class="nav-item" data-view="health">
-          <span class="nav-icon" data-icon="activity"></span> <span data-i18n="Health-Check">Health-Check</span>
+        <button type="button" class="nav-item" data-view="friends">
+          <span class="nav-icon" data-icon="users"></span> <span data-i18n="Freunde">Freunde</span><span class="nav-badge hidden" id="friendsNavBadge"></span>
+        </button>
+        <button type="button" class="nav-item" data-view="devices">
+          <span class="nav-icon" data-icon="phone"></span> <span data-i18n="Geräte-Sync">Geräte-Sync</span>
         </button>
         <button type="button" class="nav-item" data-view="history">
           <span class="nav-icon" data-icon="history"></span> <span data-i18n="Verlauf">Verlauf</span>
@@ -57,49 +61,10 @@
 
       <div class="sidebar-tools mobile-action-dock">
         <div class="sidebar-tool-wrap">
-          <button type="button" id="qrToggleBtn" class="sidebar-tool-btn" data-i18n-title="Freunde einladen" title="Freunde einladen" data-icon="users"></button>
-          <div id="qrPopover" class="sidebar-tool-popover hidden">
-            <div class="sidebar-tool-popover-title" data-i18n="Freunde einladen">Freunde einladen</div>
-            <img id="qrImage" class="qr-image" alt="QR-Code zur Gäste-Seite" data-no-cover-fallback />
-            <div id="qrHint" class="qr-hint" data-i18n="Scannen &amp; Songs zur Warteschlange hinzufügen">Scannen &amp; Songs zur Warteschlange hinzufügen</div>
-            <div id="qrParticipantsTitle" class="qr-participants-title hidden" data-i18n="Hören gerade zu">Hören gerade zu</div>
-            <div id="qrParticipantList" class="qr-participant-list"></div>
-          </div>
+          <button type="button" id="qrToggleBtn" class="sidebar-tool-btn" data-i18n-title="Freunde" title="Freunde" data-icon="users"></button>
         </div>
         <div class="sidebar-tool-wrap">
-          <button type="button" id="partyPopoverToggleBtn" class="sidebar-tool-btn" data-i18n-title="Party-Modus" title="Party-Modus" data-icon="sparkles"></button>
-          <div id="partyPopover" class="sidebar-tool-popover hidden">
-            <div class="sidebar-tool-popover-title" data-i18n="Party-Modus">Party-Modus</div>
-            <div id="partyStatusText" class="party-popover-status" data-i18n="Spielt auf allen Geräten im WLAN exakt denselben Song synchron ab.">
-              Spielt auf allen Geräten im WLAN exakt denselben Song synchron ab.
-            </div>
-            <button type="button" id="partyModeBtn" class="party-toggle-switch" data-i18n="Party starten">Party starten</button>
-            <div id="partySkipStatus" class="party-skip-status hidden"></div>
-            <div id="partyChatSection" class="party-chat-section hidden">
-              <div id="partyChatMessages" class="party-chat-messages"></div>
-              <div class="party-chat-input-row">
-                <input type="text" id="partyChatInput" class="party-chat-input" data-i18n-placeholder="Nachricht an alle…" placeholder="Nachricht an alle…" maxlength="200" />
-                <button type="button" id="partyChatSendBtn" class="party-chat-send-btn" data-i18n-title="Senden" title="Senden" data-icon="send"></button>
-              </div>
-              <button type="button" id="partySaveHistoryBtn" class="btn-secondary party-save-history-btn" data-i18n="Verlauf als Playlist speichern">Verlauf als Playlist speichern</button>
-            </div>
-          </div>
-        </div>
-        <div class="sidebar-tool-wrap">
-          <button type="button" id="syncToggleBtn" class="sidebar-tool-btn" data-i18n-title="Handy-Sync" title="Handy-Sync" data-icon="phone"></button>
-          <div id="syncPopover" class="sidebar-tool-popover hidden">
-            <div class="sidebar-tool-popover-title" data-i18n="Handy-Sync">Handy-Sync</div>
-            <div id="syncStatusText" class="party-popover-status" data-i18n="Findet andere Geräte im selben WLAN, auf denen der Sync-Modus offen ist.">
-              Findet andere Geräte im selben WLAN, auf denen der Sync-Modus offen ist.
-            </div>
-            <button type="button" id="syncModeBtn" class="party-toggle-switch" data-i18n="Sync-Modus starten">Sync-Modus starten</button>
-            <div id="syncPeerList" class="sync-peer-list"></div>
-            <div class="sync-remote-actions">
-              <div class="sync-remote-hint" data-i18n="Nicht im selben WLAN? Dann per Code verbinden:">Nicht im selben WLAN? Dann per Code verbinden:</div>
-              <button type="button" id="syncInviteBtn" class="btn-secondary sync-remote-btn" data-icon="download"><span data-i18n="Code zum Empfangen erstellen">Code zum Empfangen erstellen</span></button>
-              <button type="button" id="syncEnterCodeBtn" class="btn-secondary sync-remote-btn" data-icon="upload"><span data-i18n="Code eingeben und senden">Code eingeben und senden</span></button>
-            </div>
-          </div>
+          <button type="button" id="syncToggleBtn" class="sidebar-tool-btn" data-i18n-title="Geräte-Sync" title="Geräte-Sync" data-icon="phone"></button>
         </div>
         <!-- Zweiter Auslöser für denselben Equalizer. Auf dem Handy der
              einzige: die rechte Player-Leisten-Spalte ist dort ausgeblendet. -->
@@ -107,119 +72,24 @@
           <button type="button" id="eqDockBtn" class="sidebar-tool-btn" data-i18n-title="Equalizer" title="Equalizer" data-icon="sliders"></button>
         </div>
         <div class="sidebar-tool-wrap">
-          <button type="button" id="themeToggleBtn" class="sidebar-tool-btn" data-i18n-title="Design" title="Design" data-icon="palette"></button>
-          <div id="themePopover" class="sidebar-tool-popover hidden">
-            <div class="sidebar-tool-popover-title" data-i18n="Design">Design</div>
-            <div class="theme-options">
-              <button type="button" class="theme-option" data-theme="reson">
-                <span class="theme-swatch theme-swatch-reson"></span> Reson
-              </button>
-              <button type="button" class="theme-option" data-theme="spotify-green">
-                <span class="theme-swatch" style="background:#1db954"></span> Spotify-Green
-              </button>
-              <button type="button" class="theme-option" data-theme="neon-purple">
-                <span class="theme-swatch" style="background:#a855f7"></span> Neon-Purple
-              </button>
-              <button type="button" class="theme-option" data-theme="cyberpunk-cyan">
-                <span class="theme-swatch" style="background:#22e0ff"></span> Cyberpunk-Cyan
-              </button>
-              <button type="button" class="theme-option" data-theme="crimson-red">
-                <span class="theme-swatch" style="background:#e63946"></span> Crimson-Red
-              </button>
-              <button type="button" class="theme-option" data-theme="sunset-orange">
-                <span class="theme-swatch" style="background:#ff8c1a"></span> Sunset-Orange
-              </button>
-              <button type="button" class="theme-option" data-theme="ocean-blue">
-                <span class="theme-swatch" style="background:#2f9dff"></span> Ocean-Blue
-              </button>
-              <button type="button" class="theme-option" data-theme="rose-pink">
-                <span class="theme-swatch" style="background:#ff5ca8"></span> Rose-Pink
-              </button>
-              <button type="button" class="theme-option" data-theme="arctic-white">
-                <span class="theme-swatch" style="background:#f0f1f3;border:1px solid #999"></span> Arctic-White
-              </button>
-              <button type="button" class="theme-option" data-theme="matrix-green">
-                <span class="theme-swatch" style="background:#00ff41"></span> Matrix-Green
-              </button>
-              <button type="button" class="theme-option" data-theme="gold-luxus">
-                <span class="theme-swatch" style="background:#d4af37"></span> Gold-Luxus
-              </button>
-              <button type="button" class="theme-option" data-theme="midnight-blue">
-                <span class="theme-swatch" style="background:#7c9eff"></span> Midnight-Blue
-              </button>
-              <button type="button" class="theme-option" data-theme="rgb-wave">
-                <span class="theme-swatch" style="background:linear-gradient(90deg,#ff004c,#00c3ff,#7b2fff)"></span> RGB-Wave
-              </button>
-              <button type="button" class="theme-option" data-theme="mocha-braun">
-                <span class="theme-swatch" style="background:#c98d4e"></span> Mocha-Braun
-              </button>
-              <button type="button" class="theme-option" data-theme="amoled-schwarz">
-                <span class="theme-swatch" style="background:#000;border:1px solid #444"></span> AMOLED-Schwarz
-              </button>
-              <button type="button" class="theme-option" data-theme="vaporwave">
-                <span class="theme-swatch" style="background:linear-gradient(135deg,#ff71ce,#01cdfe)"></span> Vaporwave
-              </button>
-              <button type="button" class="theme-option" data-theme="retro-terminal">
-                <span class="theme-swatch" style="background:#ffb000"></span> Retro-Terminal
-              </button>
-              <button type="button" class="theme-option" data-theme="lavendel-pastell">
-                <span class="theme-swatch" style="background:#b9a7e8"></span> Lavendel-Pastell
-              </button>
-              <button type="button" class="theme-option" data-theme="mint-frost">
-                <span class="theme-swatch" style="background:#7fe8c3"></span> Mint-Frost
-              </button>
-              <button type="button" class="theme-option" data-theme="deep-forest">
-                <span class="theme-swatch" style="background:#4c9a5f"></span> Deep-Forest
-              </button>
-              <button type="button" class="theme-option" data-theme="amoled-deep-black">
-                <span class="theme-swatch" style="background:#000;border:1px solid #444"></span> Amoled-Deep-Black
-              </button>
-              <button type="button" class="theme-option" data-theme="tokyo-night">
-                <span class="theme-swatch" style="background:#ff3cac"></span> Tokyo Night
-              </button>
-              <button type="button" class="theme-option" data-theme="forest-emerald">
-                <span class="theme-swatch" style="background:#d4af37"></span> Forest Emerald
-              </button>
-              <button type="button" class="theme-option" data-theme="dracula-classic">
-                <span class="theme-swatch" style="background:#bd93f9"></span> Dracula Classic
-              </button>
-              <button type="button" class="theme-option" data-theme="sunset-crimson">
-                <span class="theme-swatch" style="background:#ff5733"></span> Sunset Crimson
-              </button>
-              <button type="button" class="theme-option" data-theme="nordic-frost">
-                <span class="theme-swatch" style="background:#88c0d0"></span> Nordic Frost
-              </button>
-              <button type="button" class="theme-option theme-option-custom" data-theme="custom">
-                <span class="theme-swatch" style="background:conic-gradient(#ff004c,#ffb000,#1db954,#00c3ff,#7b2fff,#ff004c)"></span> Eigenes Theme ✎
-              </button>
-            </div>
-            <div class="theme-popover-hint" data-i18n="Rechtsklick auf ein Theme = anpassen, was es ändert">Rechtsklick auf ein Theme = anpassen, was es ändert</div>
-          </div>
-        </div>
-        <div class="sidebar-tool-wrap">
           <button type="button" id="settingsToggleBtn" class="sidebar-tool-btn" data-i18n-title="Einstellungen" title="Einstellungen" data-icon="settings"></button>
         </div>
         <a href="downloader.html" class="dock-downloader-link" data-i18n-title="Downloader" title="Downloader" data-icon="download"></a>
       </div>
 
-      <div class="sidebar-footer">
-        <a href="downloader.html" class="nav-item nav-external">
-          <span class="nav-icon" data-icon="download"></span> <span data-i18n="Musik hinzufügen">Musik hinzufügen</span>
-        </a>
-      </div>
     </aside>
 
     <main class="main-content">
       <header class="main-header">
-        <div class="header-nav-arrows">
-          <button class="nav-arrow" id="navBackBtn" disabled data-icon="chevron-left" data-i18n-title="Zurück" title="Zurück"></button>
-        </div>
+        <!-- Zurueck-Pfeil entfernt (Maus-Zurueck/-Vor und Alt+Pfeil navigieren
+             jetzt durch den Verlauf). Der Knopf bleibt unsichtbar im DOM,
+             weil player.js und back-nav.js ihn als Ausloeser nutzen. -->
+        <button class="nav-arrow" id="navBackBtn" hidden disabled tabindex="-1" aria-hidden="true"></button>
         <div class="search-bar">
           <span class="search-icon" data-icon="search"></span>
           <input type="text" id="searchInput" class="search-input" data-i18n-placeholder="Songs, Playlists, Interpreten suchen…" placeholder="Songs, Playlists, Interpreten suchen…" autocomplete="off" />
           <div id="searchHistoryDropdown" class="search-history-dropdown hidden"></div>
         </div>
-        <a href="downloader.html" class="header-downloader-btn" data-icon="download"><span data-i18n="Downloader">Downloader</span></a>
       </header>
 
       <div class="content-scroll">
@@ -489,8 +359,116 @@
           <div id="historyEmpty" class="card-sub hidden" style="padding: 20px 0;" data-i18n="Noch keine Wiedergaben.">Noch keine Wiedergaben.</div>
           <div id="historyList"></div>
         </div>
+
+        <!-- Geraete-Sync: eigene Seite statt Popover. IDs wie vorher, die
+             Logik bleibt in sync.js. -->
+        <div id="devicesView" class="view-section hidden">
+          <div class="library-heading-row">
+            <div>
+              <h1 class="library-heading" data-i18n="Geräte-Sync">Geräte-Sync</h1>
+              <p class="friends-lead" data-i18n="Playlists samt Songs zwischen PC und Handy übertragen. Schon vorhandene Titel werden übersprungen.">Playlists samt Songs zwischen PC und Handy übertragen. Schon vorhandene Titel werden übersprungen.</p>
+            </div>
+          </div>
+          <div class="friends-grid">
+            <div class="friends-col">
+              <section class="friends-card sync-hero" id="syncPopover" aria-labelledby="syncHeroTitle">
+                <div class="sync-hero-row">
+                  <span class="sync-radar" aria-hidden="true"><span data-icon="wifi"></span></span>
+                  <div class="sync-hero-text">
+                    <h2 class="friends-card-title" id="syncHeroTitle" data-i18n="Im WLAN sichtbar sein">Im WLAN sichtbar sein</h2>
+                    <div id="syncStatusText" class="friends-card-desc" data-i18n="Findet andere Geräte im selben WLAN, auf denen der Sync-Modus offen ist.">Findet andere Geräte im selben WLAN, auf denen der Sync-Modus offen ist.</div>
+                  </div>
+                  <button type="button" id="syncModeBtn" class="btn-primary sync-mode-btn" data-i18n="Sync-Modus starten">Sync-Modus starten</button>
+                </div>
+                <div class="friends-setting">
+                  <div>
+                    <div class="settings-row-label" data-i18n="Beim Start sichtbar">Beim Start sichtbar</div>
+                    <div class="settings-row-desc" data-i18n="Reson ist nach jedem Start sofort im WLAN auffindbar.">Reson ist nach jedem Start sofort im WLAN auffindbar.</div>
+                  </div>
+                  <button type="button" id="syncAutoStartMirror" class="toggle-switch" role="switch" aria-checked="false" data-i18n-aria-label="Beim Start sichtbar" aria-label="Beim Start sichtbar"></button>
+                </div>
+              </section>
+              <section class="friends-card" aria-labelledby="syncPeersTitle">
+                <h2 class="friends-card-title" id="syncPeersTitle" data-i18n="Geräte">Geräte</h2>
+                <div id="syncPeerList" class="sync-peer-list sync-device-list"></div>
+              </section>
+            </div>
+            <div class="friends-col">
+              <section class="friends-card" aria-labelledby="syncRemoteTitle">
+                <h2 class="friends-card-title" id="syncRemoteTitle" data-i18n="Nicht im selben WLAN?">Nicht im selben WLAN?</h2>
+                <p class="friends-card-desc" data-i18n="Das empfangende Gerät erstellt einen Code, das sendende gibt ihn ein. Danach steht das Gerät dauerhaft in deiner Liste.">Das empfangende Gerät erstellt einen Code, das sendende gibt ihn ein. Danach steht das Gerät dauerhaft in deiner Liste.</p>
+                <div class="sync-remote-actions">
+                  <button type="button" id="syncInviteBtn" class="btn-secondary sync-remote-btn" data-icon="download"><span data-i18n="Code zum Empfangen erstellen">Code zum Empfangen erstellen</span></button>
+                  <button type="button" id="syncEnterCodeBtn" class="btn-secondary sync-remote-btn" data-icon="upload"><span data-i18n="Code eingeben und senden">Code eingeben und senden</span></button>
+                </div>
+              </section>
+              <section class="friends-card" aria-labelledby="syncLogTitle">
+                <h2 class="friends-card-title" id="syncLogTitle" data-i18n="Zuletzt">Zuletzt</h2>
+                <div id="syncLog" class="sync-log"><p class="friends-card-desc" data-i18n="Noch nichts übertragen.">Noch nichts übertragen.</p></div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <!-- Freunde: eigene Seite statt kleinem Popover. Inhalt baut
+             friends.js; der WLAN-Bereich (QR fuer Gaeste) bleibt mit seinen
+             IDs erhalten, damit tauri-shim.js ihn weiter befuellt. -->
+        <div id="friendsView" class="view-section hidden">
+          <div class="library-heading-row">
+            <div>
+              <h1 class="library-heading" data-i18n="Freunde">Freunde</h1>
+              <p class="friends-lead" data-i18n="Tauscht eure Codes, seht, was eure Freunde hören, und ladet sie zur Party ein – auch übers Internet.">Tauscht eure Codes, seht, was eure Freunde hören, und ladet sie zur Party ein – auch übers Internet.</p>
+            </div>
+          </div>
+          <div class="friends-grid">
+            <div class="friends-col">
+              <section class="friends-card" id="friendsProfileCard" aria-labelledby="friendsProfileTitle"></section>
+              <section class="friends-card" id="friendsAddCard" aria-labelledby="friendsAddTitle"></section>
+              <section class="friends-card" id="friendsListCard" aria-labelledby="friendsListTitle"></section>
+            </div>
+            <div class="friends-col">
+              <!-- Party: frueher ein Stern-Symbol in der Seitenleiste, jetzt hier
+                   neben den Gaesten - gehoert zusammen. IDs unveraendert. -->
+              <section class="friends-card party-card" id="partyPopover" aria-labelledby="partyCardTitle">
+                <h2 class="friends-card-title" id="partyCardTitle" data-i18n="Party-Modus">Party-Modus</h2>
+                <div id="partyStatusText" class="party-popover-status" data-i18n="Spielt auf allen Geräten im WLAN exakt denselben Song synchron ab.">
+                  Spielt auf allen Geräten im WLAN exakt denselben Song synchron ab.
+                </div>
+                <button type="button" id="partyModeBtn" class="party-toggle-switch" data-i18n="Party starten">Party starten</button>
+                <div id="partySkipStatus" class="party-skip-status hidden"></div>
+                <div id="partyChatSection" class="party-chat-section hidden">
+                  <div id="partyChatMessages" class="party-chat-messages"></div>
+                  <div class="party-chat-input-row">
+                    <input type="text" id="partyChatInput" class="party-chat-input" data-i18n-placeholder="Nachricht an alle…" placeholder="Nachricht an alle…" maxlength="200" />
+                    <button type="button" id="partyChatSendBtn" class="party-chat-send-btn" data-i18n-title="Senden" title="Senden" data-icon="send"></button>
+                  </div>
+                  <button type="button" id="partySaveHistoryBtn" class="btn-secondary party-save-history-btn" data-i18n="Verlauf als Playlist speichern">Verlauf als Playlist speichern</button>
+                </div>
+              </section>
+              <section class="friends-card friends-lan" id="qrPopover" aria-labelledby="friendsLanTitle">
+                <h2 class="friends-card-title" id="friendsLanTitle" data-i18n="Gäste im selben WLAN">Gäste im selben WLAN</h2>
+                <p class="friends-card-desc" data-i18n="Freunde ohne Reson scannen den Code mit dem Handy und können Songs zur Warteschlange hinzufügen.">Freunde ohne Reson scannen den Code mit dem Handy und können Songs zur Warteschlange hinzufügen.</p>
+                <img id="qrImage" class="qr-image" alt="QR-Code zur Gäste-Seite" data-no-cover-fallback />
+                <div id="qrHint" class="qr-hint" data-i18n="Scannen &amp; Songs zur Warteschlange hinzufügen">Scannen &amp; Songs zur Warteschlange hinzufügen</div>
+                <div id="qrParticipantsTitle" class="qr-participants-title hidden" data-i18n="Hören gerade zu">Hören gerade zu</div>
+                <div id="qrParticipantList" class="qr-participant-list"></div>
+              </section>
+            </div>
+          </div>
+        </div>
       </div>
+      <!-- "Musik hinzufuegen" erscheint im Inhaltsbereich - genau dort, wo
+           sonst Home/Bibliothek stehen - statt als eigenes Fenster. Der
+           Rahmen bekommt seine Adresse erst beim ersten Oeffnen. -->
+      <section id="downloaderOverlay" class="downloader-overlay downloader-view hidden" aria-labelledby="downloaderPanelTitle">
+        <div class="right-panel-head">
+          <span id="downloaderPanelTitle" class="downloader-title" data-i18n="Musik hinzufügen">Musik hinzufügen</span>
+          <button type="button" id="downloaderCloseBtn" class="downloader-close" data-i18n-title="Schließen" title="Schließen" data-icon="x"></button>
+        </div>
+        <iframe id="downloaderFrame" class="downloader-frame" title="Musik hinzufügen"></iframe>
+      </section>
     </main>
+
   </div>
 
   <div id="settingsModal" class="modal-overlay settings-modal hidden">
@@ -511,12 +489,113 @@
           <button type="button" role="tab" data-cat="voice" data-icon="mic" data-desktop-only><span data-i18n="Discord &amp; Sprachchat">Discord &amp; Sprachchat</span></button>
           <button type="button" role="tab" data-cat="sync" data-icon="refresh"><span data-i18n="Konten &amp; Sync">Konten &amp; Sync</span></button>
           <button type="button" role="tab" data-cat="keys" data-icon="keyboard" data-desktop-only><span data-i18n="Hotkeys">Hotkeys</span></button>
+          <button type="button" role="tab" data-cat="library" data-icon="library"><span data-i18n="Bibliothek">Bibliothek</span></button>
+          <button type="button" role="tab" data-cat="system" data-icon="monitor" data-desktop-only><span data-i18n="System">System</span></button>
           <button type="button" role="tab" data-cat="data" data-icon="folder"><span data-i18n="Daten &amp; Backup">Daten &amp; Backup</span></button>
           <button type="button" role="tab" data-cat="about" data-icon="info"><span data-i18n="Über Reson">Über Reson</span></button>
         </nav>
         <div class="modal-body settings-panes" id="settingsPanes">
         <section class="settings-section" data-cat="look">
           <h4 class="settings-section-title" data-i18n="Darstellung">Darstellung</h4>
+          <!-- Themes: frueher hinter einem Paletten-Symbol in der Seitenleiste,
+               jetzt hier bei den anderen Darstellungs-Optionen. -->
+          <div class="settings-group theme-collapse" id="themePopover">
+            <button type="button" class="theme-collapse-head" id="themeCollapseBtn" aria-expanded="false" aria-controls="themeOptionsList">
+              <span class="theme-collapse-text">
+                <span class="settings-row-label" data-i18n="Theme">Theme</span>
+                <span class="settings-row-desc theme-collapse-current" id="themeCurrentName">Reson</span>
+              </span>
+              <span class="theme-collapse-chev" data-icon="chevron-down" aria-hidden="true"></span>
+            </button>
+            <div class="theme-collapse-body" id="themeOptionsList">
+            <div class="theme-collapse-inner">
+            <div class="theme-options">
+                <button type="button" class="theme-option" data-theme="reson">
+                  <span class="theme-swatch theme-swatch-reson"></span> Reson
+                </button>
+                <button type="button" class="theme-option" data-theme="spotify-green">
+                  <span class="theme-swatch" style="background:#1db954"></span> Spotify-Green
+                </button>
+                <button type="button" class="theme-option" data-theme="neon-purple">
+                  <span class="theme-swatch" style="background:#a855f7"></span> Neon-Purple
+                </button>
+                <button type="button" class="theme-option" data-theme="cyberpunk-cyan">
+                  <span class="theme-swatch" style="background:#22e0ff"></span> Cyberpunk-Cyan
+                </button>
+                <button type="button" class="theme-option" data-theme="crimson-red">
+                  <span class="theme-swatch" style="background:#e63946"></span> Crimson-Red
+                </button>
+                <button type="button" class="theme-option" data-theme="sunset-orange">
+                  <span class="theme-swatch" style="background:#ff8c1a"></span> Sunset-Orange
+                </button>
+                <button type="button" class="theme-option" data-theme="ocean-blue">
+                  <span class="theme-swatch" style="background:#2f9dff"></span> Ocean-Blue
+                </button>
+                <button type="button" class="theme-option" data-theme="rose-pink">
+                  <span class="theme-swatch" style="background:#ff5ca8"></span> Rose-Pink
+                </button>
+                <button type="button" class="theme-option" data-theme="arctic-white">
+                  <span class="theme-swatch" style="background:#f0f1f3;border:1px solid #999"></span> Arctic-White
+                </button>
+                <button type="button" class="theme-option" data-theme="matrix-green">
+                  <span class="theme-swatch" style="background:#00ff41"></span> Matrix-Green
+                </button>
+                <button type="button" class="theme-option" data-theme="gold-luxus">
+                  <span class="theme-swatch" style="background:#d4af37"></span> Gold-Luxus
+                </button>
+                <button type="button" class="theme-option" data-theme="midnight-blue">
+                  <span class="theme-swatch" style="background:#7c9eff"></span> Midnight-Blue
+                </button>
+                <button type="button" class="theme-option" data-theme="rgb-wave">
+                  <span class="theme-swatch" style="background:linear-gradient(90deg,#ff004c,#00c3ff,#7b2fff)"></span> RGB-Wave
+                </button>
+                <button type="button" class="theme-option" data-theme="mocha-braun">
+                  <span class="theme-swatch" style="background:#c98d4e"></span> Mocha-Braun
+                </button>
+                <button type="button" class="theme-option" data-theme="amoled-schwarz">
+                  <span class="theme-swatch" style="background:#000;border:1px solid #444"></span> AMOLED-Schwarz
+                </button>
+                <button type="button" class="theme-option" data-theme="vaporwave">
+                  <span class="theme-swatch" style="background:linear-gradient(135deg,#ff71ce,#01cdfe)"></span> Vaporwave
+                </button>
+                <button type="button" class="theme-option" data-theme="retro-terminal">
+                  <span class="theme-swatch" style="background:#ffb000"></span> Retro-Terminal
+                </button>
+                <button type="button" class="theme-option" data-theme="lavendel-pastell">
+                  <span class="theme-swatch" style="background:#b9a7e8"></span> Lavendel-Pastell
+                </button>
+                <button type="button" class="theme-option" data-theme="mint-frost">
+                  <span class="theme-swatch" style="background:#7fe8c3"></span> Mint-Frost
+                </button>
+                <button type="button" class="theme-option" data-theme="deep-forest">
+                  <span class="theme-swatch" style="background:#4c9a5f"></span> Deep-Forest
+                </button>
+                <button type="button" class="theme-option" data-theme="amoled-deep-black">
+                  <span class="theme-swatch" style="background:#000;border:1px solid #444"></span> Amoled-Deep-Black
+                </button>
+                <button type="button" class="theme-option" data-theme="tokyo-night">
+                  <span class="theme-swatch" style="background:#ff3cac"></span> Tokyo Night
+                </button>
+                <button type="button" class="theme-option" data-theme="forest-emerald">
+                  <span class="theme-swatch" style="background:#d4af37"></span> Forest Emerald
+                </button>
+                <button type="button" class="theme-option" data-theme="dracula-classic">
+                  <span class="theme-swatch" style="background:#bd93f9"></span> Dracula Classic
+                </button>
+                <button type="button" class="theme-option" data-theme="sunset-crimson">
+                  <span class="theme-swatch" style="background:#ff5733"></span> Sunset Crimson
+                </button>
+                <button type="button" class="theme-option" data-theme="nordic-frost">
+                  <span class="theme-swatch" style="background:#88c0d0"></span> Nordic Frost
+                </button>
+                <button type="button" class="theme-option theme-option-custom" data-theme="custom">
+                  <span class="theme-swatch" style="background:conic-gradient(#ff004c,#ffb000,#1db954,#00c3ff,#7b2fff,#ff004c)"></span> Eigenes Theme
+                </button>
+              </div>
+            <div class="theme-popover-hint" data-i18n="Rechtsklick auf ein Theme = anpassen, was es ändert">Rechtsklick auf ein Theme = anpassen, was es ändert</div>
+            </div>
+            </div>
+          </div>
           <div class="settings-group">
             <div class="settings-row">
               <div>
@@ -801,6 +880,79 @@
             <div class="settings-row-desc" style="margin-top:8px;" data-i18n="Klick auf eine Taste, dann gewünschte Kombination drücken. Esc bricht ab.">Klick auf eine Taste, dann gewünschte Kombination drücken. Esc bricht ab.</div>
           </div>
         </section>
+        <section class="settings-section" data-cat="library">
+          <h4 class="settings-section-title" data-i18n="Bibliothek">Bibliothek</h4>
+          <div class="settings-group">
+            <div class="settings-group-title" data-i18n="Musik importieren">Musik importieren</div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Ordner importieren">Ordner importieren</div>
+                <div class="settings-row-desc" data-i18n="Einen Ordner mit Songs wählen. Unterordner werden zu Playlists, das Original bleibt unverändert.">Einen Ordner mit Songs wählen. Unterordner werden zu Playlists, das Original bleibt unverändert.</div>
+              </div>
+              <button type="button" id="importFolderBtn" class="btn-secondary" data-icon="folder"><span data-i18n="Ordner wählen">Ordner wählen</span></button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="ZIP importieren">ZIP importieren</div>
+                <div class="settings-row-desc" data-i18n="Ein ZIP-Backup oder ein ZIP mit Songs. Vorhandene Titel werden nicht überschrieben.">Ein ZIP-Backup oder ein ZIP mit Songs. Vorhandene Titel werden nicht überschrieben.</div>
+              </div>
+              <button type="button" id="importZipBtn" class="btn-secondary" data-icon="upload"><span data-i18n="ZIP wählen">ZIP wählen</span></button>
+            </div>
+            <p class="settings-import-result hidden" id="importResult" role="status" aria-live="polite"></p>
+          </div>
+          <div class="settings-group">
+            <div class="settings-group-title" data-i18n="Pflege">Pflege</div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Papierkorb">Papierkorb</div>
+                <div class="settings-row-desc" data-i18n="Gelöschte Titel und Playlists wiederherstellen oder endgültig entfernen.">Gelöschte Titel und Playlists wiederherstellen oder endgültig entfernen.</div>
+              </div>
+              <button type="button" class="btn-secondary" data-open-view="trash" data-icon="trash"><span data-i18n="Öffnen">Öffnen</span></button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Health-Check">Health-Check</div>
+                <div class="settings-row-desc" data-i18n="Kaputte Dateien, fehlende Cover, Stille und schlechte Qualität finden und reparieren.">Kaputte Dateien, fehlende Cover, Stille und schlechte Qualität finden und reparieren.</div>
+              </div>
+              <button type="button" class="btn-secondary" data-open-view="health" data-icon="activity"><span data-i18n="Öffnen">Öffnen</span></button>
+            </div>
+          </div>
+        </section>
+        <section class="settings-section" data-cat="system" data-desktop-only>
+          <h4 class="settings-section-title" data-i18n="System">System</h4>
+          <div class="settings-group">
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Mit dem System starten">Mit dem System starten</div>
+                <div class="settings-row-desc" data-i18n="Reson startet automatisch, wenn du dich am Computer anmeldest.">Reson startet automatisch, wenn du dich am Computer anmeldest.</div>
+              </div>
+              <button type="button" id="autostartToggle" class="toggle-switch" role="switch" aria-checked="false" data-i18n-aria-label="Mit dem System starten" aria-label="Mit dem System starten"></button>
+            </div>
+            <div class="settings-sub" data-depends="autostartToggle"><div class="settings-sub-in">
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Im Infobereich starten">Im Infobereich starten</div>
+                <div class="settings-row-desc" data-i18n="Beim automatischen Start kein Fenster öffnen, nur das Symbol neben der Uhr.">Beim automatischen Start kein Fenster öffnen, nur das Symbol neben der Uhr.</div>
+              </div>
+              <button type="button" id="startHiddenToggle" class="toggle-switch" role="switch" aria-checked="false" data-i18n-aria-label="Im Infobereich starten" aria-label="Im Infobereich starten"></button>
+            </div>
+            </div></div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Beim Schließen weiterlaufen">Beim Schließen weiterlaufen</div>
+                <div class="settings-row-desc" data-i18n="Das X versteckt Reson nur im Infobereich, die Musik spielt weiter. Beenden über das Symbol neben der Uhr.">Das X versteckt Reson nur im Infobereich, die Musik spielt weiter. Beenden über das Symbol neben der Uhr.</div>
+              </div>
+              <button type="button" id="closeToTrayToggle" class="toggle-switch" role="switch" aria-checked="true" data-i18n-aria-label="Beim Schließen weiterlaufen" aria-label="Beim Schließen weiterlaufen"></button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Reson beenden">Reson beenden</div>
+                <div class="settings-row-desc" data-i18n="Schließt die App komplett, auch im Infobereich.">Schließt die App komplett, auch im Infobereich.</div>
+              </div>
+              <button type="button" id="quitAppBtn" class="btn-secondary" data-icon="power"><span data-i18n="Beenden">Beenden</span></button>
+            </div>
+          </div>
+        </section>
         <section class="settings-section" data-cat="data">
           <h4 class="settings-section-title" data-i18n="Daten & Backup">Daten &amp; Backup</h4>
           <div class="settings-group">
@@ -825,13 +977,6 @@
                 <div class="settings-row-desc" data-i18n="Alle Playlists inkl. Musikdateien als ZIP-Archiv sichern">Alle Playlists inkl. Musikdateien als ZIP-Archiv sichern</div>
               </div>
               <button type="button" id="exportZipBtn" class="btn-secondary" data-i18n="Als ZIP exportieren">Als ZIP exportieren</button>
-            </div>
-            <div class="settings-row">
-              <div>
-                <div class="settings-row-label" data-i18n="Bibliothek aus ZIP wiederherstellen">Bibliothek aus ZIP wiederherstellen</div>
-                <div class="settings-row-desc" data-i18n="Fehlende Titel aus einem ZIP-Backup ergänzen (vorhandene Dateien bleiben unangetastet)">Fehlende Titel aus einem ZIP-Backup ergänzen (vorhandene Dateien bleiben unangetastet)</div>
-              </div>
-              <button type="button" id="importZipBtn" class="btn-secondary" data-i18n="Aus ZIP importieren">Aus ZIP importieren</button>
             </div>
           </div>
           <div class="settings-group">
@@ -1051,18 +1196,6 @@
 
   <div id="uploadToast" class="player-toast upload-toast hidden"></div>
 
-  <!-- Downloader als Ebene UEBER dem Player statt als eigene Seite: so
-       bleibt die Player-Seite geladen und die Musik laeuft weiter. Die
-       Ebene endet ueber der Player-Leiste, die bleibt also sichtbar und
-       bedienbar (Anhalten ohne Umweg). Der Rahmen bekommt seine Adresse
-       erst beim ersten Oeffnen - vorher wird nichts geladen. -->
-  <div id="downloaderOverlay" class="downloader-overlay hidden">
-    <button type="button" id="downloaderCloseBtn" class="downloader-close" data-i18n-title="Schließen" title="Schließen" data-icon="x"></button>
-    <!-- Nur am Handy sichtbar: Titel der Kopfleiste neben dem Schliessen-Knopf -->
-    <span class="downloader-title" data-i18n="Downloader">Downloader</span>
-    <iframe id="downloaderFrame" class="downloader-frame" title="Downloader"></iframe>
-  </div>
-
   <div id="lyricsOverlay" class="lyrics-overlay hidden">
     <div class="lyrics-panel">
       <div class="lyrics-panel-header">
@@ -1090,18 +1223,18 @@
   <nav class="mobile-tabbar" id="mobileTabbar" data-i18n-aria-label="Navigation" aria-label="Navigation">
     <button type="button" class="nav-item tabbar-item" data-view="home"><span class="nav-icon" data-icon="home"></span><span data-i18n="Home">Home</span></button>
     <button type="button" class="nav-item tabbar-item" data-view="library"><span class="nav-icon" data-icon="library"></span><span data-i18n="Bibliothek">Bibliothek</span></button>
-    <button type="button" class="nav-item tabbar-item" data-view="history"><span class="nav-icon" data-icon="history"></span><span data-i18n="Verlauf">Verlauf</span></button>
+    <a href="downloader.html" class="tabbar-item tabbar-add"><span class="nav-icon" data-icon="download"></span><span data-i18n="Hinzufügen">Hinzufügen</span></a>
     <button type="button" class="tabbar-item" id="mobileMoreBtn" aria-haspopup="dialog" aria-controls="mobileMoreSheet"><span class="nav-icon" data-icon="more"></span><span data-i18n="Mehr">Mehr</span></button>
   </nav>
   <div id="mobileMoreSheet" class="mobile-more-sheet hidden" role="dialog" aria-modal="true" data-i18n-aria-label="Mehr" aria-label="Mehr">
     <div class="mobile-more-card">
       <div class="mobile-more-grip" aria-hidden="true"></div>
-      <button type="button" class="nav-item" data-view="trash"><span class="nav-icon" data-icon="trash"></span><span data-i18n="Papierkorb">Papierkorb</span></button>
+      <button type="button" class="nav-item" data-view="friends"><span class="nav-icon" data-icon="users"></span><span data-i18n="Freunde">Freunde</span></button>
+      <button type="button" class="nav-item" data-view="devices"><span class="nav-icon" data-icon="phone"></span><span data-i18n="Geräte-Sync">Geräte-Sync</span></button>
+      <button type="button" class="nav-item" data-view="history"><span class="nav-icon" data-icon="history"></span><span data-i18n="Verlauf">Verlauf</span></button>
       <button type="button" class="nav-item" data-view="duplicates"><span class="nav-icon" data-icon="copy"></span><span data-i18n="Duplikate">Duplikate</span></button>
       <button type="button" class="nav-item" data-view="stats"><span class="nav-icon" data-icon="chart"></span><span data-i18n="Statistik">Statistik</span></button>
-      <button type="button" class="nav-item" data-view="health"><span class="nav-icon" data-icon="activity"></span><span data-i18n="Health-Check">Health-Check</span></button>
       <button type="button" class="nav-item" data-more-click="eqDockBtn"><span class="nav-icon" data-icon="sliders"></span><span data-i18n="Equalizer">Equalizer</span></button>
-      <button type="button" class="nav-item" data-more-click="themeToggleBtn"><span class="nav-icon" data-icon="palette"></span><span data-i18n="Design">Design</span></button>
       <button type="button" class="nav-item" data-more-click="settingsToggleBtn"><span class="nav-icon" data-icon="settings"></span><span data-i18n="Einstellungen">Einstellungen</span></button>
     </div>
   </div>
@@ -1116,7 +1249,7 @@
         <div id="pbNextUp" class="pb-next-up hidden"></div>
       </div>
       <button id="pbLike" class="pb-like" data-i18n-title="Merken" title="Merken" data-icon="heart"></button>
-      <button id="pbLyrics" class="pb-lyrics" data-i18n-title="Songtext anzeigen" title="Songtext anzeigen" data-icon="mic"></button>
+      <button id="pbLyrics" class="pb-lyrics" data-i18n-title="Songtext anzeigen" title="Songtext anzeigen" data-icon="lyrics"></button>
       <button id="pbVideo" class="pb-video hidden" data-i18n-title="Video ansehen" title="Video ansehen" data-icon="video"></button>
       <button id="pbQueue" class="pb-queue" data-i18n-title="Warteschlange anzeigen" title="Warteschlange anzeigen"></button>
     </div>
@@ -1229,6 +1362,7 @@
   <script src="sync.js"></script>
   <script src="m3u-export.js"></script>
   <script src="backup.js"></script>
+  <script src="desktop-settings.js"></script>
   <script src="friends.js"></script>
   <script src="mobile-ui.js"></script>
   <script src="back-stack.js"></script>

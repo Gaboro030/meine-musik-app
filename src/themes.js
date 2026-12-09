@@ -91,8 +91,8 @@
        einziges Theme mit heller Fassung - welche gilt, entscheidet die
        Einstellung System/Hell/Dunkel. */
     reson: {
-      pal: derivePalette({ bg: "#0f0f11", elevated: "#17171a", elevatedHover: "#202024", muted: "#a3a3ab", muted2: "#6f6f78", accent: "#d9a866", accentHover: "#e6bb82", gradTop: "#1c1b1e", text: "#ececef", border: "rgba(255,255,255,0.07)", surface: "rgba(255,255,255,0.045)", scrollbar: "#2c2c31", black: "#0a0a0b" }),
-      light: derivePalette({ bg: "#f5f4f1", elevated: "#ffffff", elevatedHover: "#eeece7", muted: "#5c5a54", muted2: "#8a877f", accent: "#8f5e1f", accentHover: "#a46d27", gradTop: "#e8e5de", text: "#1b1a17", border: "rgba(0,0,0,0.08)", surface: "rgba(0,0,0,0.04)", scrollbar: "#cfccc4", black: "#ebe9e4" }),
+      pal: derivePalette({ bg: "#121212", elevated: "#1f1f1f", elevatedHover: "#2a2a2a", muted: "#b3b3b3", muted2: "#8a8a8a", accent: "#f2a93b", accentHover: "#f7bd63", gradTop: "#1f1f1f", text: "#ffffff", border: "rgba(255,255,255,0.1)", surface: "rgba(255,255,255,0.07)", scrollbar: "#3a3a3a", black: "#000000" }),
+      light: derivePalette({ bg: "#f5f4f1", elevated: "#ffffff", elevatedHover: "#eeece7", muted: "#5c5a54", muted2: "#8a877f", accent: "#9a5f12", accentHover: "#b0701a", gradTop: "#e8e5de", text: "#1b1a17", border: "rgba(0,0,0,0.08)", surface: "rgba(0,0,0,0.04)", scrollbar: "#cfccc4", black: "#ebe9e4" }),
       font: "inter", radius: [14, 10, 6],
     },
     "spotify-green": {
@@ -479,8 +479,8 @@
       const edit = document.createElement("button");
       edit.type = "button";
       edit.className = "theme-ctx-edit";
-      edit.dataset.i18n = "✎ Theme bearbeiten …";
-      edit.textContent = window.t ? window.t("✎ Theme bearbeiten …") : "✎ Theme bearbeiten …";
+      edit.dataset.i18n = "Theme bearbeiten …";
+      edit.textContent = window.t ? window.t("Theme bearbeiten …") : "Theme bearbeiten …";
       edit.addEventListener("click", () => { closeContextMenu(); openCustomEditor(); });
       ctxMenu.appendChild(edit);
     }
@@ -534,8 +534,8 @@
     // konnte ihn also nie erwischt haben).
     modal.innerHTML = `
       <div class="custom-theme-header">
-        <h3 data-i18n="✎ Eigenes Theme">✎ Eigenes Theme</h3>
-        <button type="button" class="custom-theme-close">✕</button>
+        <h3 data-i18n="Eigenes Theme">Eigenes Theme</h3>
+        <button type="button" class="custom-theme-close" aria-label="Schließen" data-icon="x"></button>
       </div>
       <div class="custom-theme-body">
         <label class="ct-row"><span data-i18n="Akzentfarbe">Akzentfarbe</span><input type="color" data-k="accent"></label>
@@ -620,6 +620,7 @@
       close();
     }
     document.addEventListener("keydown", onKey, true);
+    if (window.hydrateIcons) window.hydrateIcons(modal);
     modal.querySelector(".custom-theme-close").addEventListener("click", cancel);
     modal.querySelector(".ct-save").addEventListener("click", () => {
       localStorage.setItem(CUSTOM_KEY, JSON.stringify(collect()));

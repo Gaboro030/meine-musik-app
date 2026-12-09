@@ -390,7 +390,7 @@
           if (m && navigator.clipboard) {
             navigator.clipboard.writeText(m[0]).then(() => {
               const prev = qrHint.textContent;
-              qrHint.textContent = tr("✓ Link kopiert!");
+              qrHint.textContent = tr("Link kopiert!");
               setTimeout(() => { qrHint.textContent = prev; }, 1200);
             }).catch(() => {});
           }

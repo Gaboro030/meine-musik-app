@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="theme-color" content="#0f0f11" />
+  <meta name="theme-color" content="#121212" />
   <title>Downloader – Reson</title>
   <script src="theme-boot.js"></script>
   <link rel="stylesheet" href="downloader.css" />
@@ -22,7 +22,7 @@
       <div class="seg" id="modeSeg" role="tablist" data-i18n-aria="Quelle" aria-label="Quelle">
         <span class="seg-ind" aria-hidden="true"></span>
         <button type="button" role="tab" data-mode="link" aria-selected="true" data-icon="link"><span data-i18n="Link">Link</span></button>
-        <button type="button" role="tab" data-mode="lyrics" aria-selected="false" data-icon="mic"><span data-i18n="Songtext">Songtext</span></button>
+        <button type="button" role="tab" data-mode="lyrics" aria-selected="false" data-icon="lyrics"><span data-i18n="Songtext">Songtext</span></button>
       </div>
 
       <form id="loadForm" class="dl-add" autocomplete="off">
@@ -34,7 +34,7 @@
       </form>
 
       <form id="lyricsForm" class="dl-add hidden" autocomplete="off">
-        <span class="dl-add-ic" data-icon="mic"></span>
+        <span class="dl-add-ic" data-icon="lyrics"></span>
         <input id="lyricsInput" type="text" enterkeyhint="search" spellcheck="false"
                data-i18n-placeholder="Eine Zeile aus dem Songtext eingeben …" placeholder="Eine Zeile aus dem Songtext eingeben …" />
         <button id="lyricsBtn" type="submit" class="btn btn-primary"><span data-i18n="Suchen">Suchen</span></button>

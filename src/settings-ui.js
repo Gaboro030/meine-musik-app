@@ -186,4 +186,25 @@
   addEventListener("resize", placeIndicator);
 
   showCat(currentCat());
+
+  /* ---------- Theme-Auswahl einklappbar ----------
+     Eingeklappt steht nur das aktuelle Theme da, der Pfeil klappt die
+     ganze Liste aus. Der Name folgt jeder Theme-Aenderung (auch aus dem
+     Kontextmenue oder dem Editor). */
+  const themeBtn = document.getElementById("themeCollapseBtn");
+  const themeBox = document.getElementById("themePopover");
+  const themeName = document.getElementById("themeCurrentName");
+  if (themeBtn && themeBox && themeName) {
+    const syncName = () => {
+      const on = themeBox.querySelector(".theme-option.active");
+      themeName.textContent = on ? on.textContent.trim() : "Reson";
+    };
+    themeBtn.addEventListener("click", () => {
+      const open = themeBtn.getAttribute("aria-expanded") !== "true";
+      themeBtn.setAttribute("aria-expanded", String(open));
+      themeBox.classList.toggle("is-open", open);
+    });
+    syncName();
+    new MutationObserver(syncName).observe(themeBox, { subtree: true, attributes: true, attributeFilter: ["class"] });
+  }
 })();

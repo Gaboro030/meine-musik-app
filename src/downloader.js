@@ -14,6 +14,22 @@ const { listen } = window.__TAURI__.event;
 const $ = (id) => document.getElementById(id);
 const isAndroid = /android/i.test(navigator.userAgent);
 const inFrame = window.self !== window.top;
+
+// Maus-Zurueck/-Vor im Panel: an den Player weitergeben (dort liegt der
+// Verlauf), statt den Rahmen selbst zuruecknavigieren zu lassen.
+if (inFrame) {
+  ["mousedown", "mouseup", "auxclick"].forEach((type) => {
+    document.addEventListener(type, (e) => {
+      if (e.button !== 3 && e.button !== 4) return;
+      e.preventDefault();
+      if (type !== "mouseup") return;
+      try {
+        const nav = window.parent.ResonNav;
+        if (nav) (e.button === 3 ? nav.back : nav.forward)();
+      } catch (_) { /* fremder Rahmen */ }
+    }, true);
+  });
+}
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 if (inFrame) document.body.classList.add("in-frame");
 
@@ -646,7 +662,10 @@ async function downloadOne(tr) {
    gleichzeitig, sonst drosselt YouTube. Laeuft auch nach "Abbrechen" zu
    Ende, damit kein Titel auf eine nie erfuellte Suche wartet. */
 function prefetchAlternatives(list) {
-  const queue = list.filter((tr) => tr.uploader).map((tr) => {
+  // Auch ohne Kanalnamen: das Backend liest "Interpret - Titel" selbst aus
+  // dem Titel. Vorher fielen solche Titel hier raus UND im Backend - der
+  // Studio-Audio-Schalter tat bei ihnen schlicht nichts.
+  const queue = list.map((tr) => {
     let done;
     tr.altPromise = new Promise((r) => (done = r));
     return { tr, done };

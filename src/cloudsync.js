@@ -47,7 +47,7 @@
       const an = !!angemeldet[d.name];
       const geheimFehlt = !!d.geheim && !d.geheim.value.trim();
       d.status.textContent = an
-        ? uebersetzt("✅ Angemeldet.")
+        ? uebersetzt("Angemeldet.")
         : !d.eingabe.value.trim()
           ? uebersetzt("Client-ID fehlt noch.")
           : geheimFehlt

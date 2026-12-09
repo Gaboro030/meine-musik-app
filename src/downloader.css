@@ -17,16 +17,16 @@
    (Reson dunkel/hell), damit das erste Bild schon stimmt. */
 :root {
   color-scheme: dark;
-  --sp-black: #0a0a0b;
-  --sp-bg: #0f0f11;
-  --sp-elevated: #17171a;
-  --sp-elevated-hover: #202024;
-  --sp-border: rgba(255, 255, 255, 0.07);
-  --sp-text: #ececef;
-  --sp-muted: #a3a3ab;
-  --sp-muted-2: #6f6f78;
-  --sp-green: #d9a866;
-  --sp-green-hover: #e6bb82;
+  --sp-black: #000000;
+  --sp-bg: #121212;
+  --sp-elevated: #1f1f1f;
+  --sp-elevated-hover: #2a2a2a;
+  --sp-border: rgba(255, 255, 255, 0.1);
+  --sp-text: #ffffff;
+  --sp-muted: #b3b3b3;
+  --sp-muted-2: #8a8a8a;
+  --sp-green: #f2a93b;
+  --sp-green-hover: #f7bd63;
   --sp-on-accent: #111111;
   --sp-scrollbar: #2c2c31;
   --radius-lg: 14px;
@@ -539,3 +539,14 @@ body:not(.in-frame) .dl-dock { bottom: max(16px, calc(var(--safe-bottom) + 8px))
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Als Panel rechts im Player: der Panel-Kopf traegt schon den Titel,
+   die Seiten-Ueberschrift waere doppelt. Etwas weniger Rand, weil das
+   Panel schmaler ist als ein ganzes Fenster. */
+.in-frame .dl-head { display: none; }
+.in-frame .dl-page { padding-top: 4px; padding-inline: 16px; }
+.in-frame .dl-source { margin-top: 0; }
+/* Im Inhaltsbereich des Players: dessen Flaeche (mit Verlauf) scheint
+   durch, statt einer zweiten, abweichenden Hintergrundfarbe. */
+html:has(> body.in-frame), body.in-frame { background: transparent; }
+.in-frame .dl-page { padding-inline: 24px; }

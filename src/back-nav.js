@@ -100,6 +100,25 @@
     setTimeout(() => { queued = false; scan(); }, 16);
   }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
 
+  /* Fuer die Maus-Zurueck-Taste am PC (player.js navBack): oberste offene
+     Ebene schliessen - ausser der Playlist-Ansicht, die ist am PC eine
+     normale Seite im Verlauf. true = es war etwas offen. */
+  window.ResonLayers = {
+    closeTop() {
+      const items = [];
+      LAYERS.forEach(([sel, close]) => {
+        // Playlist und "Musik hinzufuegen" sind am PC normale Ansichten im
+        // Verlauf, keine Ebenen.
+        if (sel.startsWith("#playlistView") || sel.startsWith("#downloaderOverlay")) return;
+        document.querySelectorAll(sel).forEach((el) => items.push([el, close]));
+      });
+      if (!items.length) return false;
+      const [el, close] = items[items.length - 1];
+      close(el);
+      return true;
+    },
+  };
+
   BackStack.init();
   scan();
 })();
