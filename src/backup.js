@@ -49,8 +49,8 @@
         filters: [{ name: "Reson-Backup", extensions: ["json"] }],
       });
       if (!path) return;
-      await window.__TAURI__.fs.writeTextFile(path, json);
-      toast(t("💾 Einstellungen gesichert"));
+      await invoke("write_settings_backup", { path, contents: json });
+      toast(t("Einstellungen gesichert"));
     } catch (err) {
       toast(errMsg(err));
     } finally {
@@ -67,7 +67,7 @@
           filters: [{ name: "Reson-Backup", extensions: ["json"] }],
         });
         if (!path) return;
-        const text = await window.__TAURI__.fs.readTextFile(path);
+        const text = await invoke("read_settings_backup", { path });
         const parsed = JSON.parse(text);
         if (!parsed || parsed.kind !== "settings-backup" || !parsed.localStorage) {
           throw new Error(t("Keine gültige Einstellungs-Backup-Datei."));
@@ -97,7 +97,7 @@
           throw new Error(t("Keine gültige Einstellungs-Backup-Datei."));
         }
         sauber.forEach(([k, v]) => localStorage.setItem(k, v));
-        toast(t("💾 Einstellungen wiederhergestellt – App startet neu …"));
+        toast(t("Einstellungen wiederhergestellt – App startet neu …"));
         setTimeout(() => window.location.reload(), 1200);
       } catch (err) {
         toast(errMsg(err));
@@ -118,7 +118,7 @@
         });
         if (!path) return;
         await invoke("export_library_zip", { destPath: path });
-        toast(t("📦 Bibliothek als ZIP exportiert"));
+        toast(t("Bibliothek als ZIP exportiert"));
       } catch (err) {
         toast(errMsg(err));
       } finally {
@@ -128,26 +128,100 @@
     });
   }
 
-  if (importZipBtn) {
-    importZipBtn.addEventListener("click", async () => {
-      importZipBtn.disabled = true;
-      const orig = importZipBtn.textContent;
-      importZipBtn.textContent = t("Wird entpackt …");
-      try {
-        const path = await window.__TAURI__.dialog.open({
-          multiple: false,
-          filters: [{ name: "ZIP-Archiv", extensions: ["zip"] }],
-        });
-        if (!path) return;
-        const imported = await invoke("import_library_zip", { srcPath: path });
-        toast(t("📦 {count} Datei(en) wiederhergestellt", { count: imported }));
-        if (typeof refreshLibrary === "function") await refreshLibrary();
-      } catch (err) {
-        toast(errMsg(err));
-      } finally {
-        importZipBtn.disabled = false;
-        importZipBtn.textContent = orig;
-      }
-    });
+  /* ---------- Musik importieren: ZIP oder ganzer Ordner ----------
+     Beide laufen in Rust (backup.rs) und melden zurueck, was passiert ist:
+     neu, schon vorhanden, nicht unterstuetztes Format. Der Knopf zeigt
+     waehrenddessen einen Hinweis, ohne sein Symbol zu verlieren (vorher
+     ersetzte textContent den ganzen Inhalt). */
+  const importFolderBtn = document.getElementById("importFolderBtn");
+  const importResult = document.getElementById("importResult");
+
+  function setBusy(btn, busy, label) {
+    const span = btn.querySelector("span[data-i18n]") || btn;
+    if (busy) {
+      btn.dataset.label = span.textContent;
+      span.textContent = label;
+      btn.disabled = true;
+      btn.setAttribute("aria-busy", "true");
+    } else {
+      if (btn.dataset.label) span.textContent = btn.dataset.label;
+      btn.disabled = false;
+      btn.removeAttribute("aria-busy");
+    }
   }
+
+  function describe(sum) {
+    const parts = [];
+    if (sum.imported) parts.push(t("{count} Titel hinzugefügt", { count: sum.imported }));
+    if (sum.existing) parts.push(t("{count} schon vorhanden", { count: sum.existing }));
+    if (sum.unsupported) parts.push(t("{count} in einem nicht unterstützten Format (z. B. FLAC/WAV) übersprungen", { count: sum.unsupported }));
+    if (!parts.length) return t("Keine Songs gefunden. Unterstützt werden MP3, M4A und MP4.");
+    let text = parts.join(" · ");
+    if (sum.playlists && sum.playlists.length) {
+      text += " – " + t("Playlists: {names}", { names: sum.playlists.slice(0, 6).join(", ") + (sum.playlists.length > 6 ? " …" : "") });
+    }
+    return text;
+  }
+
+  function showResult(text, isError) {
+    if (!importResult) return toast(text);
+    importResult.textContent = text;
+    importResult.classList.remove("hidden");
+    importResult.classList.toggle("is-error", !!isError);
+  }
+
+  async function runImport(btn, pick, command, busyLabel) {
+    let path;
+    try {
+      path = await pick();
+    } catch (err) {
+      return showResult(errMsg(err), true);
+    }
+    if (!path) return;
+    if (Array.isArray(path)) path = path[0];
+    setBusy(btn, true, busyLabel);
+    try {
+      const sum = await invoke(command, { srcPath: path });
+      const text = describe(sum);
+      showResult(text, !sum.imported && !sum.existing);
+      toast(text);
+      if (typeof refreshLibrary === "function") await refreshLibrary();
+    } catch (err) {
+      showResult(errMsg(err), true);
+    } finally {
+      setBusy(btn, false);
+    }
+  }
+
+  if (importZipBtn) {
+    importZipBtn.addEventListener("click", () =>
+      runImport(
+        importZipBtn,
+        () => window.__TAURI__.dialog.open({ multiple: false, filters: [{ name: "ZIP-Archiv", extensions: ["zip"] }] }),
+        "import_library_zip",
+        t("Wird entpackt …")
+      )
+    );
+  }
+  if (importFolderBtn) {
+    importFolderBtn.addEventListener("click", () =>
+      runImport(
+        importFolderBtn,
+        () => window.__TAURI__.dialog.open({ directory: true, multiple: false }),
+        "import_music_folder",
+        t("Wird kopiert …")
+      )
+    );
+  }
+
+  // Papierkorb / Health-Check sind von der Seitenleiste in die
+  // Einstellungen gewandert: Knopf schliesst die Einstellungen und oeffnet
+  // die Ansicht.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-open-view]");
+    if (!b) return;
+    const close = document.getElementById("settingsModalClose");
+    if (close) close.click();
+    if (typeof showView === "function") showView(b.dataset.openView);
+  });
 })();
