@@ -53,19 +53,21 @@ und installiert sie auf Wunsch.
 - Nicht verfügbare Titel werden übersprungen, ein Fehlerbericht erklärt, warum
 - **Studio-Audio**: nimmt den reinen Audio-Upload statt des Musikvideo-Tons, wenn es ihn gibt
 - Songs über eine **Zeile aus dem Songtext** finden
+- Öffnet direkt im Inhaltsbereich, die Musik läuft weiter
 
 **Player**
 - Crossfade, DJ-Übergänge im Takt, Lautstärke-Normalisierung, Stille überspringen
 - Equalizer, Songtexte, Visualizer, Mini-Player
 - Hintergrund, der sich der Cover-Farbe anpasst
 - Papierkorb, Duplikate finden, Statistik, Verlauf, Health-Check der Bibliothek
+- Maustasten Zurück/Vor und Alt+Pfeil blättern durch die besuchten Seiten
 - Frei belegbare Hotkeys, auch global im Hintergrund
 
 **Zusammen hören**
 - **Party-Modus**: Alle Geräte im WLAN spielen synchron, Gäste scannen nur einen QR-Code
 - **Internet-Link**: Freunde kommen auch ohne gleiches WLAN rein (Cloudflare-Tunnel, ohne Portfreigabe, ohne Konto)
 - **Wunschliste**: Gäste schicken Songs direkt vom Handy in deine Warteschlange
-- **Freunde**: Freundescode austauschen und sich weltweit einladen, Ende-zu-Ende verschlüsselt
+- **Freunde**: Freundescode austauschen, sehen, was Freunde gerade hören (freiwillig), und sich weltweit zur Party einladen, Ende-zu-Ende verschlüsselt
 - **Sprachchat**: Musik in Discord, WhatsApp oder ins Spiel schicken, deine Stimme bleibt hörbar
 - **Discord-Status**: „Hört … von …“ mit Cover und Fortschritt
 
@@ -73,7 +75,8 @@ und installiert sie auf Wunsch.
 - Reson-Design hell und dunkel, dazu 18 weitere Themes und ein Editor für eigene
 - **Geräte-Sync**: Playlists vom PC aufs Handy und zurück
 - **Playlists abgleichen** mit Spotify und YouTube Music
-- Backup von Einstellungen und kompletter Bibliothek als ZIP
+- Musik aus einem **Ordner** oder ZIP importieren, Backup von Einstellungen und kompletter Bibliothek
+- Mit dem System starten und beim Schließen im Infobereich weiterspielen (Windows/Linux)
 - Deutsch und Englisch
 
 <p align="center">
