@@ -3,6 +3,33 @@ mod backup;
 mod cloudauth;
 mod commands;
 mod cover;
+#[cfg(desktop)]
+mod desktop;
+/// Handy: kein Tray, kein Autostart - dieselben Befehle als leere Huellen,
+/// damit die Befehlsliste unten fuer alle Plattformen gleich bleibt.
+#[cfg(mobile)]
+mod desktop {
+    #[derive(serde::Serialize)]
+    pub struct DesktopSettings {
+        pub close_to_tray: bool,
+        pub start_hidden: bool,
+        pub autostart: bool,
+    }
+    #[tauri::command]
+    pub fn desktop_settings() -> DesktopSettings {
+        DesktopSettings { close_to_tray: false, start_hidden: false, autostart: false }
+    }
+    #[tauri::command]
+    pub fn set_desktop_settings(
+        _close_to_tray: Option<bool>,
+        _start_hidden: Option<bool>,
+        _autostart: Option<bool>,
+    ) -> Result<DesktopSettings, String> {
+        Err("Nur auf dem Computer verfügbar.".into())
+    }
+    #[tauri::command]
+    pub fn quit_app() {}
+}
 mod discord;
 mod discovery;
 mod duplicates;
@@ -85,7 +112,16 @@ pub fn run() {
     {
         builder = builder
             .plugin(tauri_plugin_updater::Builder::new().build())
-            .plugin(tauri_plugin_process::init());
+            .plugin(tauri_plugin_process::init())
+            // Muss als erstes Plugin-Verhalten greifen: ein zweiter Start
+            // zeigt nur das laufende Fenster (das evtl. im Tray steckt).
+            .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+                desktop::show_main(app);
+            }))
+            .plugin(tauri_plugin_autostart::init(
+                tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+                Some(vec![desktop::AUTOSTART_FLAG]),
+            ));
     }
 
     // Spotify/YT-Music-Style Wiedergabe-Notification - Android-only, siehe
@@ -143,7 +179,17 @@ pub fn run() {
                     }
                 }
             }
+
+            // Tray-Symbol, Schliessen-in-den-Tray, Autostart (desktop.rs).
+            #[cfg(desktop)]
+            desktop::setup(app)?;
             Ok(())
+        })
+        .on_window_event(|_window, _event| {
+            #[cfg(desktop)]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = _event {
+                desktop::on_close_requested(_window, api);
+            }
         })
         .register_asynchronous_uri_scheme_protocol("stream", |ctx, request, responder| {
             let state = ctx.app_handle().state::<commands::AppState>();
@@ -231,6 +277,12 @@ pub fn run() {
             duplicates::find_duplicates,
             backup::export_library_zip,
             backup::import_library_zip,
+            backup::import_music_folder,
+            backup::read_settings_backup,
+            backup::write_settings_backup,
+            desktop::desktop_settings,
+            desktop::set_desktop_settings,
+            desktop::quit_app,
             party::queue_list,
             party::queue_remove,
             party::party_chat_list,

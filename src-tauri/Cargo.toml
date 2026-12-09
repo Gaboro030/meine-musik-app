@@ -1,6 +1,6 @@
 [package]
 name = "meine-musik"
-version = "0.4.7"
+version = "0.5.0"
 edition = "2021"
 
 [lib]
@@ -11,7 +11,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-shell = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-http = { version = "2", default-features = false, features = ["rustls-tls"] }
@@ -75,6 +75,10 @@ tauri-plugin-global-shortcut = "2"
 # In-App-Updates aus GitHub-Releases (signiert) + Neustart danach.
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+# Mit dem System starten + nur eine laufende Instanz (ein zweiter Start holt
+# das vorhandene Fenster aus dem Infobereich nach vorn).
+tauri-plugin-autostart = "2"
+tauri-plugin-single-instance = "2"
 
 # Knoepfe in der Taskleisten-Vorschau (taskbar.rs). Dieselbe Version, die
 # Tauri ohnehin schon mitbringt - eine zweite waere ein kompletter
