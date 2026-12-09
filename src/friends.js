@@ -131,12 +131,12 @@
 
   /* --- Freundesliste -------------------------------------------------------- */
   const friends = () => load(LIST_KEY, []);
-  function upsertFriend(f) {
+  let upsertFriend = function (f) {
     const list = friends().filter((x) => x.topic !== f.topic);
     list.push({ name: f.name, topic: f.topic, key: f.key });
     list.sort((a, b) => a.name.localeCompare(b.name));
     save(LIST_KEY, list);
-  }
+  };
   function removeFriend(topic) {
     save(LIST_KEY, friends().filter((f) => f.topic !== topic));
     render();
@@ -185,7 +185,7 @@
       toast(String((err && err.message) || err));
     } finally {
       btn.disabled = false;
-      iconLabel(btn, "sparkles", tr("Einladen"));
+      iconLabel(btn, "users", tr("Zur Party einladen"));
     }
   }
 
@@ -327,15 +327,95 @@
     stack.appendChild(el);
   }
 
-  /* --- Bereich im Freunde-Popover ----------------------------------------- */
-  const popover = document.getElementById("qrPopover");
-  if (!popover) return;
-  const section = document.createElement("div");
-  section.className = "friends-section";
-  // Neu gebaute Listen entfernen das angeklickte Element - der allgemeine
-  // "Klick ausserhalb"-Schliesser hielte das dann für einen Klick daneben.
-  section.addEventListener("click", (e) => e.stopPropagation());
-  popover.appendChild(section);
+  /* --- Aktivitaet: "Freunde hoeren gerade" -------------------------------
+     Wer es einschaltet, veroeffentlicht beim Songwechsel EINE verschluesselte
+     Statusnachricht auf seinem eigenen Status-Thema (<topic>-s). Freunde
+     kennen den Schluessel schon (er steht im Freundescode) und lesen mit.
+     Eine Nachricht pro Song, egal wie viele Freunde - und hoechstens eine
+     pro Minute, damit ntfy.sh nicht drosselt. Standard: aus (Datenschutz). */
+  const SHARE_KEY = "friendsShareActivity";
+  const STATUS_KEY = "friendsStatus";
+  const ACTIVE_MS = 12 * 60 * 1000; // so lange gilt jemand als "hoert gerade"
+  const statusTopic = (topic) => `${topic}-s`;
+  const shareOn = () => localStorage.getItem(SHARE_KEY) === "1";
+  const statuses = () => load(STATUS_KEY, {});
+
+  let lastShared = "";
+  let lastSharedAt = 0;
+  async function publishStatus(force) {
+    if (!shareOn()) return;
+    const meta = typeof nowPlayingMeta !== "undefined" ? nowPlayingMeta : null;
+    const playing = typeof audioEl !== "undefined" && audioEl && !audioEl.paused;
+    if (!meta || !meta.title || !playing) return;
+    const sig = `${meta.title}::${meta.artist || ""}`;
+    if (!force && sig === lastShared) return;
+    if (!force && Date.now() - lastSharedAt < 60 * 1000) return;
+    lastShared = sig;
+    lastSharedAt = Date.now();
+    const me = identity();
+    let party = null;
+    try {
+      const info = window.__TAURI__ && typeof partyModeActive !== "undefined" && partyModeActive
+        ? await window.__TAURI__.core.invoke("party_info") : null;
+      if (info && info.internet && GUEST_URL_RE.test(info.url || "")) party = info.url;
+    } catch (_) { /* kein Party-Link */ }
+    try {
+      const body = await encrypt(me.key, {
+        type: "status",
+        title: String(meta.title).slice(0, 120),
+        artist: String(meta.artist || "").slice(0, 120),
+        party,
+        name: me.name,
+        ts: Date.now(),
+      });
+      await fetch(`${RELAY}/${statusTopic(me.topic)}`, { method: "POST", body });
+    } catch (_) { /* offline - naechster Song versucht es wieder */ }
+  }
+  // Nur wenn Teilen an ist - sonst laeuft hier gar nichts.
+  setInterval(() => { if (shareOn()) publishStatus(false); }, 20000);
+
+  let statusSource = null;
+  function subscribeStatuses() {
+    if (statusSource) statusSource.close();
+    statusSource = null;
+    const list = friends();
+    if (!list.length) return;
+    const byTopic = new Map(list.map((f) => [statusTopic(f.topic), f]));
+    statusSource = new EventSource(`${RELAY}/${[...byTopic.keys()].join(",")}/sse?since=1h`);
+    statusSource.onmessage = async (e) => {
+      let d;
+      try { d = JSON.parse(e.data); } catch (_) { return; }
+      if (!d || d.event !== "message") return;
+      const f = byTopic.get(d.topic);
+      if (!f) return;
+      let msg;
+      try { msg = await decrypt(f.key, d.message); } catch (_) { return; }
+      if (!msg || msg.type !== "status") return;
+      const ts = Number(msg.ts) || 0;
+      const all = statuses();
+      if (all[f.topic] && all[f.topic].ts >= ts) return;
+      all[f.topic] = {
+        title: String(msg.title || "").slice(0, 120),
+        artist: String(msg.artist || "").slice(0, 120),
+        party: GUEST_URL_RE.test(msg.party || "") ? msg.party : null,
+        ts,
+      };
+      save(STATUS_KEY, all);
+      renderList();
+    };
+    statusSource.onerror = () => {
+      if (statusSource) statusSource.close();
+      statusSource = null;
+      setTimeout(subscribeStatuses, 30000);
+    };
+  }
+
+  /* --- Seite "Freunde" ---------------------------------------------------- */
+  const profileCard = document.getElementById("friendsProfileCard");
+  const addCard = document.getElementById("friendsAddCard");
+  const listCard = document.getElementById("friendsListCard");
+  const navBadge = document.getElementById("friendsNavBadge");
+  if (!profileCard || !addCard || !listCard) return;
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -343,107 +423,256 @@
     if (text != null) n.textContent = text;
     return n;
   }
+  function avatar(name) {
+    const a = el("span", "friend-avatar");
+    const initials = String(name || "?").trim().split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+    a.textContent = initials || "?";
+    // Feste Farbe je Name - erkennbar, ohne Bilder hochzuladen.
+    let h = 0;
+    for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) % 360;
+    a.style.setProperty("--avatar-h", String(h));
+    a.setAttribute("aria-hidden", "true");
+    return a;
+  }
+  function ago(ts) {
+    const min = Math.round((Date.now() - ts) / 60000);
+    if (min < 1) return tr("gerade eben");
+    if (min < 60) return tr("vor {n} Min.", { n: min });
+    const h = Math.round(min / 60);
+    if (h < 24) return tr("vor {n} Std.", { n: h });
+    return tr("vor {n} Tagen", { n: Math.round(h / 24) });
+  }
+  function title(id, text) {
+    const h = el("h2", "friends-card-title", text);
+    h.id = id;
+    return h;
+  }
+  function toggle(on, label) {
+    const b = el("button", "toggle-switch" + (on ? " active" : ""));
+    b.type = "button";
+    b.setAttribute("role", "switch");
+    b.setAttribute("aria-checked", String(on));
+    b.setAttribute("aria-label", label);
+    return b;
+  }
 
-  function render() {
-    section.textContent = "";
-    section.appendChild(el("div", "qr-participants-title", tr("Deine Freunde")));
-
+  function renderProfile() {
+    profileCard.textContent = "";
     const me = identity();
-    const nameInput = el("input", "party-chat-input friends-name-input");
+    profileCard.append(title("friendsProfileTitle", tr("Dein Profil")));
+
+    const head = el("div", "friends-profile-head");
+    head.appendChild(avatar(me.name));
+    const nameWrap = el("label", "friends-name-wrap");
+    nameWrap.appendChild(el("span", "friends-field-label", tr("Dein Name")));
+    const nameInput = el("input", "friends-input");
     nameInput.type = "text";
     nameInput.maxLength = 40;
     nameInput.value = me.name;
-    nameInput.placeholder = tr("Dein Name");
-    nameInput.title = tr("So sehen dich deine Freunde");
+    nameInput.autocomplete = "nickname";
     nameInput.addEventListener("change", () => {
       const v = nameInput.value.trim().slice(0, 40);
-      if (!v) {
-        nameInput.value = identity().name;
-        return;
-      }
+      if (!v) { nameInput.value = identity().name; return; }
       save(ID_KEY, { ...identity(), name: v });
+      renderProfile();
+      publishStatus(true);
     });
-    section.appendChild(nameInput);
+    nameWrap.appendChild(nameInput);
+    head.appendChild(nameWrap);
+    profileCard.appendChild(head);
 
-    const copyBtn = el("button", "btn-secondary sync-remote-btn");
-    iconLabel(copyBtn, "copy", tr("Meinen Freundescode kopieren"));
+    const codeBox = el("div", "friends-code");
+    const code = myCode();
+    const codeText = el("code", "friends-code-text", code.slice(0, 18) + "…" + code.slice(-6));
+    codeText.title = tr("Dein Freundescode");
+    codeBox.appendChild(codeText);
+    const copyBtn = el("button", "btn-primary friends-copy-btn");
     copyBtn.type = "button";
+    iconLabel(copyBtn, "copy", tr("Code kopieren"));
     copyBtn.addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText(myCode());
-        toast(tr("Code kopiert – schick ihn deinem Freund."));
-      } catch (_) {
-        toast(tr("Kopieren nicht möglich."));
-      }
+        await navigator.clipboard.writeText(code);
+        iconLabel(copyBtn, "checkmark", tr("Kopiert"));
+        setTimeout(() => iconLabel(copyBtn, "copy", tr("Code kopieren")), 1600);
+      } catch (_) { toast(tr("Kopieren nicht möglich.")); }
     });
-    section.appendChild(copyBtn);
+    codeBox.appendChild(copyBtn);
+    const shareBtn = el("button", "btn-secondary friends-copy-btn");
+    shareBtn.type = "button";
+    iconLabel(shareBtn, "share", tr("Einladung kopieren"));
+    shareBtn.title = tr("Kopiert eine fertige Nachricht mit deinem Code zum Weiterschicken");
+    shareBtn.addEventListener("click", async () => {
+      const text = tr("Lass uns zusammen Musik hören! Öffne Reson, geh auf „Freunde“ und füge meinen Code ein: {code}", { code });
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(tr("Einladung kopiert – füg sie in einen Chat ein."));
+      } catch (_) { toast(tr("Kopieren nicht möglich.")); }
+    });
+    codeBox.appendChild(shareBtn);
+    profileCard.appendChild(codeBox);
 
-    const addRow = el("div", "party-chat-input-row friends-add-row");
-    const codeInput = el("input", "party-chat-input");
-    codeInput.type = "text";
-    codeInput.placeholder = tr("Freundescode einfügen …");
-    const addBtn = el("button", "party-chat-send-btn", "+");
-    addBtn.type = "button";
-    addBtn.title = tr("Freund hinzufügen");
-    const doAdd = async () => {
-      if (!codeInput.value.trim()) return;
-      if (await addFriendFromCode(codeInput.value)) codeInput.value = "";
-    };
-    addBtn.addEventListener("click", doAdd);
-    codeInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") doAdd();
+    const row = el("div", "friends-setting");
+    const txt = el("div");
+    txt.appendChild(el("div", "settings-row-label", tr("Zeigen, was ich höre")));
+    txt.appendChild(el("div", "settings-row-desc", tr("Deine Freunde sehen Titel und Interpret deines aktuellen Songs. Nichts anderes wird geteilt.")));
+    const sw = toggle(shareOn(), tr("Zeigen, was ich höre"));
+    sw.addEventListener("click", () => {
+      const on = !shareOn();
+      localStorage.setItem(SHARE_KEY, on ? "1" : "0");
+      sw.classList.toggle("active", on);
+      sw.setAttribute("aria-checked", String(on));
+      if (on) publishStatus(true);
     });
-    addRow.append(codeInput, addBtn);
-    section.appendChild(addRow);
+    row.append(txt, sw);
+    profileCard.appendChild(row);
+  }
+
+  function renderAdd() {
+    addCard.textContent = "";
+    addCard.append(title("friendsAddTitle", tr("Freund hinzufügen")));
+    addCard.appendChild(el("p", "friends-card-desc", tr("Füge den Code ein, den dir dein Freund geschickt hat. Dann geht eine Anfrage raus.")));
+    const form = el("form", "friends-add-form");
+    const input = el("input", "friends-input");
+    input.type = "text";
+    input.placeholder = "RESON:…";
+    input.spellcheck = false;
+    input.setAttribute("aria-label", tr("Freundescode"));
+    const btn = el("button", "btn-primary");
+    btn.type = "submit";
+    iconLabel(btn, "plus", tr("Hinzufügen"));
+    const err = el("p", "friends-error hidden");
+    err.setAttribute("role", "alert");
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const v = input.value.trim();
+      if (!v) { err.textContent = tr("Füge zuerst einen Code ein."); err.classList.remove("hidden"); return; }
+      const parsed = parseCode(v);
+      if (!parsed) { err.textContent = tr("Das ist kein gültiger Freundescode."); err.classList.remove("hidden"); return; }
+      err.classList.add("hidden");
+      btn.disabled = true;
+      if (await addFriendFromCode(v)) input.value = "";
+      btn.disabled = false;
+    });
+    input.addEventListener("input", () => err.classList.add("hidden"));
+    form.append(input, btn);
+    addCard.append(form, err);
 
     const reqs = pending();
+    if (navBadge) {
+      navBadge.textContent = String(reqs.length);
+      navBadge.classList.toggle("hidden", !reqs.length);
+    }
     if (reqs.length) {
-      section.appendChild(el("div", "sync-remote-hint friends-sub", tr("Anfragen")));
+      addCard.appendChild(el("h3", "friends-sub", tr("Anfragen ({n})", { n: reqs.length })));
       reqs.forEach((r) => {
-        const row = el("div", "sync-peer-row");
-        row.appendChild(el("div", "sync-peer-item", r.name));
-        const ok = el("button", "sync-peer-unpair friends-accept");
-        ok.innerHTML = window.icon("checkmark");
+        const row = el("div", "friend-row");
+        row.appendChild(avatar(r.name));
+        const info = el("div", "friend-info");
+        info.appendChild(el("div", "friend-name", r.name));
+        info.appendChild(el("div", "friend-meta", tr("möchte dein Freund sein")));
+        row.appendChild(info);
+        const ok = el("button", "btn-primary friend-action");
         ok.type = "button";
-        ok.title = tr("Annehmen");
+        iconLabel(ok, "checkmark", tr("Annehmen"));
         ok.addEventListener("click", () => acceptRequest(r));
-        const no = el("button", "sync-peer-unpair");
-        no.innerHTML = window.icon("x");
+        const no = el("button", "icon-btn friend-remove");
         no.type = "button";
+        no.innerHTML = window.icon ? window.icon("x") : "x";
         no.title = tr("Ablehnen");
-        no.addEventListener("click", () => {
-          dropPending(r.topic);
-          render();
-        });
+        no.setAttribute("aria-label", tr("Ablehnen"));
+        no.addEventListener("click", () => { dropPending(r.topic); render(); });
         row.append(ok, no);
-        section.appendChild(row);
+        addCard.appendChild(row);
       });
     }
-
-    const list = el("div", "sync-peer-list");
-    const all = friends();
-    if (!all.length) {
-      list.appendChild(el("div", "sync-peer-empty", tr("Noch keine Freunde – tauscht eure Codes aus.")));
-    }
-    all.forEach((f) => {
-      const row = el("div", "sync-peer-row");
-      row.appendChild(el("div", "sync-peer-item", f.name));
-      const inv = el("button", "btn-secondary friends-invite-btn");
-      iconLabel(inv, "sparkles", tr("Einladen"));
-      inv.type = "button";
-      inv.addEventListener("click", () => inviteFriend(f, inv));
-      const del = el("button", "sync-peer-unpair");
-      del.innerHTML = window.icon("x");
-      del.type = "button";
-      del.title = tr("Freund entfernen");
-      del.addEventListener("click", () => removeFriend(f.topic));
-      row.append(inv, del);
-      list.appendChild(row);
-    });
-    section.appendChild(list);
   }
+
+  function renderList() {
+    listCard.textContent = "";
+    const all = friends();
+    const st = statuses();
+    listCard.append(title("friendsListTitle", all.length ? tr("Deine Freunde ({n})", { n: all.length }) : tr("Deine Freunde")));
+    if (!all.length) {
+      const empty = el("div", "friends-empty");
+      empty.appendChild(el("p", "friends-empty-title", tr("Noch niemand hier")));
+      empty.appendChild(el("p", "friends-card-desc", tr("Kopiere deinen Code oben und schick ihn einem Freund. Sobald der Code eingefügt ist, erscheint dein Freund hier.")));
+      listCard.appendChild(empty);
+      return;
+    }
+    // Wer gerade hoert, steht oben.
+    const live = (f) => st[f.topic] && Date.now() - st[f.topic].ts < ACTIVE_MS;
+    const sorted = [...all].sort((a, b) => Number(live(b)) - Number(live(a)) || a.name.localeCompare(b.name));
+    const isDesktop = !!(window.__TAURI__ && !document.documentElement.classList.contains("os-android"));
+    sorted.forEach((f) => {
+      const s = st[f.topic];
+      const row = el("div", "friend-row" + (live(f) ? " is-live" : ""));
+      const av = avatar(f.name);
+      row.appendChild(av);
+      const info = el("div", "friend-info");
+      info.appendChild(el("div", "friend-name", f.name));
+      if (s && s.title) {
+        const meta = el("div", "friend-meta");
+        if (live(f)) meta.appendChild(el("span", "friend-live-dot"));
+        meta.appendChild(document.createTextNode(`${s.title}${s.artist ? " – " + s.artist : ""}`));
+        meta.title = `${s.title}${s.artist ? " – " + s.artist : ""} · ${ago(s.ts)}`;
+        info.appendChild(meta);
+        info.appendChild(el("div", "friend-when", live(f) ? tr("hört gerade") : ago(s.ts)));
+      } else {
+        info.appendChild(el("div", "friend-meta", tr("Teilt gerade nicht, was läuft")));
+      }
+      row.appendChild(info);
+      if (s && s.party && live(f)) {
+        const join = el("button", "btn-primary friend-action");
+        join.type = "button";
+        iconLabel(join, "headphones", tr("Mithören"));
+        join.addEventListener("click", () => joinParty(s.party));
+        row.appendChild(join);
+      }
+      if (isDesktop) {
+        const inv = el("button", "btn-secondary friend-action");
+        inv.type = "button";
+        iconLabel(inv, "users", tr("Zur Party einladen"));
+        inv.addEventListener("click", () => inviteFriend(f, inv));
+        row.appendChild(inv);
+      }
+      const del = el("button", "icon-btn friend-remove");
+      del.type = "button";
+      del.innerHTML = window.icon ? window.icon("x") : "x";
+      del.title = tr("Freund entfernen");
+      del.setAttribute("aria-label", tr("{name} entfernen", { name: f.name }));
+      del.addEventListener("click", () => {
+        if (del.dataset.armed) { removeFriend(f.topic); subscribeStatuses(); return; }
+        // Zweiter Klick bestaetigt - kein Versehen per Einzelklick.
+        del.dataset.armed = "1";
+        del.classList.add("armed");
+        del.title = tr("Nochmal klicken zum Entfernen");
+        setTimeout(() => { delete del.dataset.armed; del.classList.remove("armed"); del.title = tr("Freund entfernen"); }, 2500);
+      });
+      row.appendChild(del);
+      listCard.appendChild(row);
+    });
+  }
+
+  function render() {
+    renderProfile();
+    renderAdd();
+    renderList();
+  }
+
+  // Freundesliste geaendert (hinzugefuegt/angenommen): Status-Abo neu.
+  const origUpsert = upsertFriend;
+  upsertFriend = function (f) {
+    origUpsert(f);
+    subscribeStatuses();
+  };
+
+  // "hoert gerade"/"vor x Min." aktuell halten.
+  setInterval(() => {
+    if (!document.getElementById("friendsView").classList.contains("hidden")) renderList();
+  }, 60000);
 
   document.addEventListener("i18n-changed", render);
   render();
   subscribe();
+  subscribeStatuses();
 })();

@@ -56,34 +56,64 @@
     showToast._t = setTimeout(() => toast.classList.remove("show"), 2200);
   }
 
+  function deviceIcon(p) {
+    if (p.paired) return "link";
+    return /android|handy|phone|pixel|samsung|xiaomi/i.test(p.name) ? "phone" : "monitor";
+  }
+
   function renderPeers(peers) {
-    peerListEl.innerHTML = "";
+    peerListEl.textContent = "";
     // Gekoppelte Geräte bleiben sichtbar, auch wenn der Sync-Modus (die
     // WLAN-Suche) aus ist - die hat der Nutzer bewusst per Code verbunden.
     const visible = syncOn ? peers : peers.filter((p) => p.paired);
     if (!visible.length) {
-      if (syncOn) peerListEl.innerHTML = `<div class="sync-peer-empty">${t("Suche Geräte …")}</div>`;
+      const empty = document.createElement("div");
+      empty.className = "sync-empty";
+      const title = document.createElement("p");
+      title.className = "friends-empty-title";
+      const desc = document.createElement("p");
+      desc.className = "friends-card-desc";
+      if (syncOn) {
+        title.textContent = t("Suche Geräte …");
+        desc.textContent = t("Öffne Reson auf dem anderen Gerät und starte dort ebenfalls den Sync-Modus. Beide müssen im selben WLAN sein.");
+        empty.classList.add("is-searching");
+      } else {
+        title.textContent = t("Sync-Modus ist aus");
+        desc.textContent = t("Starte den Sync-Modus oben, dann tauchen Geräte im selben WLAN hier auf.");
+      }
+      empty.append(title, desc);
+      peerListEl.appendChild(empty);
       return;
     }
     for (const p of visible) {
       const row = document.createElement("div");
-      row.className = "sync-peer-row";
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "sync-peer-item";
-      btn.innerHTML = icon(p.paired ? "link" : "phone");
-      btn.append(document.createTextNode(" " + p.name));
-      btn.addEventListener("click", () => {
-        popover.classList.add("hidden");
-        openSendModal(p);
-      });
-      row.appendChild(btn);
+      row.className = "friend-row sync-device";
+      const ic = document.createElement("span");
+      ic.className = "sync-device-icon";
+      ic.innerHTML = icon(deviceIcon(p));
+      const info = document.createElement("div");
+      info.className = "friend-info";
+      const name = document.createElement("div");
+      name.className = "friend-name";
+      name.textContent = p.name;
+      const meta = document.createElement("div");
+      meta.className = "friend-meta";
+      meta.textContent = p.paired ? t("Per Code verbunden") : t("Im selben WLAN");
+      info.append(name, meta);
+      const send = document.createElement("button");
+      send.type = "button";
+      send.className = "btn-primary friend-action";
+      send.innerHTML = icon("send");
+      send.append(document.createTextNode(" " + t("Playlists senden")));
+      send.addEventListener("click", () => openSendModal(p));
+      row.append(ic, info, send);
       if (p.paired) {
         const off = document.createElement("button");
         off.type = "button";
-        off.className = "sync-peer-unpair";
+        off.className = "icon-btn friend-remove";
         off.innerHTML = icon("x");
         off.title = t("Verbindung trennen");
+        off.setAttribute("aria-label", t("Verbindung trennen"));
         off.addEventListener("click", async (e) => {
           e.stopPropagation();
           try {
@@ -97,6 +127,37 @@
     }
   }
 
+  /* --- Protokoll "Zuletzt" ------------------------------------------- */
+  const LOG_KEY = "syncLog";
+  const logEl = document.getElementById("syncLog");
+  function addLog(text) {
+    let log = [];
+    try { log = JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); } catch (_) {}
+    log.unshift({ text, ts: Date.now() });
+    log = log.slice(0, 8);
+    try { localStorage.setItem(LOG_KEY, JSON.stringify(log)); } catch (_) {}
+    renderLog();
+  }
+  function renderLog() {
+    if (!logEl) return;
+    let log = [];
+    try { log = JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); } catch (_) {}
+    if (!log.length) return;
+    logEl.textContent = "";
+    log.forEach((e) => {
+      const row = document.createElement("div");
+      row.className = "sync-log-row";
+      const txt = document.createElement("span");
+      txt.textContent = e.text;
+      const when = document.createElement("time");
+      when.className = "friend-when";
+      when.textContent = new Date(e.ts).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+      row.append(txt, when);
+      logEl.appendChild(row);
+    });
+  }
+  renderLog();
+
   async function refreshPeers() {
     try {
       renderPeers(await invoke("sync_list_peers"));
@@ -108,15 +169,20 @@
     if (syncOn) {
       modeBtn.textContent = t("Sync-Modus beenden");
       modeBtn.classList.add("active");
+      popover.classList.add("is-on");
       statusText.textContent = t("Sichtbar für andere Geräte im WLAN - Liste aktualisiert sich automatisch.");
       try {
         await invoke("sync_start");
       } catch (_) {}
       refreshPeers();
-      pollTimer = setInterval(refreshPeers, 3000);
+      // sync.rs meldet neue/verschwundene Geraete selbst ("sync-peers-
+      // changed"). Die Abfrage ist nur das Sicherheitsnetz - selten und
+      // nicht, solange das Fenster versteckt ist.
+      pollTimer = setInterval(() => { if (!document.hidden) refreshPeers(); }, 15000);
     } else {
       modeBtn.textContent = t("Sync-Modus starten");
       modeBtn.classList.remove("active");
+      popover.classList.remove("is-on");
       statusText.textContent = t("Findet andere Geräte im selben WLAN, auf denen der Sync-Modus offen ist.");
       try {
         await invoke("sync_stop");
@@ -134,13 +200,26 @@
   // toggle, sync.js just reads it once here) - skips having to open the
   // popover and press "Sync-Modus starten" manually every launch.
   if (localStorage.getItem("syncAutoStart") === "1") toggleSync();
+  // Sync ist jetzt eine eigene Seite (index.html #devicesView).
   toggleBtn.addEventListener("click", (e) => {
     e.stopPropagation();
-    popover.classList.toggle("hidden");
+    if (typeof showView === "function") showView("devices");
   });
-  document.addEventListener("click", (e) => {
-    if (!popover.contains(e.target) && e.target !== toggleBtn) popover.classList.add("hidden");
-  });
+
+  // "Beim Start sichtbar" auf der Seite spiegelt den Schalter in den
+  // Einstellungen (dort speichert player.js) - eine Wahrheit, zwei Orte.
+  const autoMirror = document.getElementById("syncAutoStartMirror");
+  const autoReal = document.getElementById("syncAutoStartToggleSwitch");
+  if (autoMirror && autoReal) {
+    const syncMirror = () => {
+      const on = autoReal.classList.contains("active") || autoReal.getAttribute("aria-checked") === "true";
+      autoMirror.classList.toggle("active", on);
+      autoMirror.setAttribute("aria-checked", String(on));
+    };
+    syncMirror();
+    new MutationObserver(syncMirror).observe(autoReal, { attributes: true, attributeFilter: ["class", "aria-checked"] });
+    autoMirror.addEventListener("click", () => autoReal.click());
+  }
 
   async function openSendModal(peer) {
     currentPeer = peer;
@@ -153,6 +232,9 @@
     modal.classList.remove("hidden");
     try {
       const data = await invoke("list_playlists");
+      let remembered = null;
+      try { remembered = JSON.parse(localStorage.getItem("syncSel:" + peer.name) || "null"); } catch (_) {}
+      if (remembered && !remembered.length) remembered = null;
       playlistListEl.innerHTML = "";
       if (!data.length) {
         playlistListEl.innerHTML = `<div class="sync-peer-empty">${t("Keine Playlists in der Bibliothek.")}</div>`;
@@ -163,7 +245,8 @@
         row.className = "sync-playlist-row";
         const cb = document.createElement("input");
         cb.type = "checkbox";
-        cb.checked = true;
+        // Zuletzt an DIESES Gerät gesendete Auswahl wieder vorschlagen.
+        cb.checked = remembered ? remembered.includes(pl.name) : true;
         cb.dataset.name = pl.name;
         const span = document.createElement("span");
         span.textContent = `${pl.name} (${pl.tracks.length})`;
@@ -205,6 +288,7 @@
       showToast(t("Bitte mindestens eine Playlist auswählen."));
       return;
     }
+    try { localStorage.setItem("syncSel:" + peer.name, JSON.stringify(names)); } catch (_) {}
     sendBtn.disabled = true;
     sendBtn.textContent = t("Wird gesendet …");
     progressWrap.classList.remove("hidden");
@@ -233,7 +317,9 @@
       } else {
         showToast(t("{count} Dateien an {peer} gesendet!", { count: result.sent, peer: peer.name }));
       }
-      sendBtn.textContent = t("Fertig ✓");
+      addLog(t("An {peer} gesendet: {count} Dateien", { peer: peer.name, count: result.sent }) +
+        (result.failed && result.failed.length ? " · " + t("{n} fehlgeschlagen", { n: result.failed.length }) : ""));
+      sendBtn.textContent = t("Fertig");
       setTimeout(() => {
         // Nur schließen, wenn inzwischen kein neues Senden-Fenster offen ist.
         if (currentPeer === peer) closeModal();
@@ -266,7 +352,6 @@
   }
 
   async function openInvite() {
-    popover.classList.add("hidden");
     inviteModal.classList.remove("hidden");
     inviteContent.classList.add("hidden");
     invitePairedEl.textContent = "";
@@ -321,7 +406,6 @@
   }
 
   document.getElementById("syncEnterCodeBtn").addEventListener("click", () => {
-    popover.classList.add("hidden");
     codeError.classList.add("hidden");
     codeInput.value = "";
     codeModal.classList.remove("hidden");
@@ -371,6 +455,11 @@
     clearTimeout(libraryRefreshTimer);
     libraryRefreshTimer = setTimeout(() => {
       if (typeof refreshLibrary === "function") refreshLibrary();
-    }, 600);
+      // Eine Zeile pro Uebertragung, nicht pro Datei.
+      // sync.rs meldet gedrosselt (hoechstens alle 2 s), also keine
+      // Dateianzahl - nur, dass etwas angekommen ist.
+      addLog(t("Neue Titel von einem anderen Gerät empfangen"));
+      showToast(t("Neue Titel empfangen"));
+    }, 1500);
   });
 })();
