@@ -442,7 +442,55 @@ pub(crate) async fn find_audio_alternative(
 /// mehr auf die Suche wartet. `None` = Original behalten.
 #[tauri::command]
 pub async fn audio_alternative(app: tauri::AppHandle, title: String, uploader: String, video_id: String) -> Option<String> {
-    find_audio_alternative(&app, &title, &uploader, &video_id).await
+    let (title, artist) = split_artist_title(&title, &uploader);
+    if artist.is_empty() {
+        return None;
+    }
+    find_audio_alternative(&app, &title, &artist, &video_id).await
+}
+
+/// Titel und Interpret fuer die Studio-Suche. Mit Kanalname bleibt alles
+/// wie es ist; ohne (oder mit einem Kanal, der kein Interpret ist) wird
+/// "Interpret - Titel" aus dem Videotitel gelesen, wie es fast alle Uploads
+/// schreiben. Ohne beides: leerer Interpret = keine Suche.
+pub(crate) fn split_artist_title(title: &str, uploader: &str) -> (String, String) {
+    let up = uploader.trim();
+    let generic = up.is_empty()
+        || up.eq_ignore_ascii_case("various artists")
+        || up.eq_ignore_ascii_case("unknown")
+        || up.eq_ignore_ascii_case("youtube");
+    if !generic {
+        return (title.to_string(), up.to_string());
+    }
+    for sep in [" - ", " – ", " — ", " | "] {
+        if let Some((a, t)) = title.split_once(sep) {
+            let (a, t) = (a.trim(), t.trim());
+            if !a.is_empty() && !t.is_empty() {
+                return (t.to_string(), a.to_string());
+            }
+        }
+    }
+    (title.to_string(), String::new())
+}
+
+#[cfg(test)]
+mod split_tests {
+    use super::split_artist_title;
+
+    #[test]
+    fn keeps_real_uploader() {
+        assert_eq!(split_artist_title("Song", "Artist"), ("Song".into(), "Artist".into()));
+    }
+
+    #[test]
+    fn reads_artist_from_title_when_uploader_missing() {
+        assert_eq!(split_artist_title("Daft Punk - One More Time", ""), ("One More Time".into(), "Daft Punk".into()));
+    }
+
+    #[test]
+    fn no_artist_means_no_search() {
+        assert_eq!(split_artist_title("Just a title", "").1, "");
+    }
 }
 
 /// Suchtext fuer YouTube Music. Klammerzusaetze ("(Explicit)", "[Official
