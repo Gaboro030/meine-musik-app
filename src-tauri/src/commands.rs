@@ -409,6 +409,64 @@ fn meta_fingerprint(path: &Path) -> Option<u64> {
     Some(h.finish())
 }
 
+/// Wie meta_fingerprint, aber aus einer schon gelesenen Ordnerliste statt
+/// mit eigenen stat()-Aufrufen. Beim Scannen einer Playlist wurden pro Titel
+/// bis zu sieben Dateien einzeln beim Dateisystem abgefragt (Titel + sechs
+/// moegliche Beidateien) - bei 1000 Titeln 7000 Systemaufrufe pro
+/// Bibliotheks-Refresh. Ein einziges read_dir liefert dieselben Angaben.
+type DirIndex = std::collections::HashMap<std::ffi::OsString, (u64, Option<std::time::SystemTime>)>;
+
+fn index_dir(dir: &Path) -> DirIndex {
+    let mut map = DirIndex::new();
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten() {
+            // DirEntry::metadata kommt unter Windows ohne extra Aufruf aus
+            // dem Verzeichnis-Listing selbst.
+            if let Ok(m) = e.metadata() {
+                if m.is_file() {
+                    map.insert(e.file_name(), (m.len(), m.modified().ok()));
+                }
+            }
+        }
+    }
+    map
+}
+
+fn meta_fingerprint_indexed(path: &Path, idx: &DirIndex) -> Option<u64> {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let own = idx.get(path.file_name()?)?;
+    own.0.hash(&mut h);
+    own.1.hash(&mut h);
+    for ext in ["jpg", "webp", "png", "artist.txt", "album.txt", "cover_cache.jpg"] {
+        let side = path.with_extension(ext);
+        match side.file_name().and_then(|n| idx.get(n)) {
+            Some((len, modified)) => {
+                len.hash(&mut h);
+                modified.hash(&mut h);
+            }
+            None => 0u8.hash(&mut h),
+        }
+    }
+    Some(h.finish())
+}
+
+fn cached_meta_for(path: &Path, fp: Option<u64>) -> Option<TrackMeta> {
+    let fp = fp?;
+    let cache = META_CACHE.lock().ok()?;
+    let (cached_fp, meta) = cache.as_ref()?.get(path)?;
+    (*cached_fp == fp).then(|| meta.clone())
+}
+
+/// Scan-Variante mit Ordner-Index (siehe index_dir). Nur bei einem Treffer
+/// im Speicher reicht der Index; sonst wird wie gewohnt gelesen.
+fn read_track_meta_indexed(path: &Path, idx: &DirIndex) -> TrackMeta {
+    if let Some(meta) = cached_meta_for(path, meta_fingerprint_indexed(path, idx)) {
+        return meta;
+    }
+    read_track_meta_cached(path)
+}
+
 pub(crate) fn read_track_meta_cached(path: &Path) -> TrackMeta {
     if let Some(fp) = meta_fingerprint(path) {
         if let Ok(cache) = META_CACHE.lock() {
@@ -438,10 +496,10 @@ pub(crate) fn scan_playlist_dir(dir: &Path, name: &str) -> Option<PlaylistOut> {
     if !dir.is_dir() {
         return None;
     }
-    let mut tracks: Vec<TrackMeta> = std::fs::read_dir(dir)
-        .ok()?
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
+    let idx = index_dir(dir);
+    let mut tracks: Vec<TrackMeta> = idx
+        .keys()
+        .map(|n| dir.join(n))
         .filter(|p| {
             p.extension()
                 .and_then(|e| e.to_str())
@@ -457,7 +515,7 @@ pub(crate) fn scan_playlist_dir(dir: &Path, name: &str) -> Option<PlaylistOut> {
                 .unwrap_or(false)
         })
         .map(|p| {
-            let mut meta = read_track_meta_cached(&p);
+            let mut meta = read_track_meta_indexed(&p, &idx);
             meta.stream_url = stream_url_for(name, &meta.file);
             meta
         })
@@ -1177,8 +1235,12 @@ pub async fn download_track_progress(
     // ones YouTube's bot-check gates hardest, so this doubles as a first
     // line of defense against that (see innertube.rs for the rest).
     let mut video_id = video_id;
-    if format == "mp3" && prefer_audio && !uploader.is_empty() {
-        if let Some(alt) = crate::discovery::find_audio_alternative(&app, &title, &uploader, &video_id).await {
+    // Ohne Interpret (viele YouTube-/Playlist-Eintraege liefern keinen)
+    // lief die Suche vorher gar nicht - Studio-Audio war dann wirkungslos.
+    // Jetzt wird "Interpret - Titel" aus dem Titel gelesen.
+    let (search_title, search_artist) = crate::discovery::split_artist_title(&title, &uploader);
+    if format == "mp3" && prefer_audio && !search_artist.is_empty() {
+        if let Some(alt) = crate::discovery::find_audio_alternative(&app, &search_title, &search_artist, &video_id).await {
             video_id = alt;
         }
     }
@@ -1494,6 +1556,17 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("mm_test_{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn indexed_fingerprint_matches_stat_fingerprint() {
+        let root = temp_root();
+        let track = root.join("song.mp3");
+        std::fs::write(&track, b"abc").unwrap();
+        std::fs::write(root.join("song.jpg"), b"cover").unwrap();
+        let idx = index_dir(&root);
+        assert_eq!(meta_fingerprint(&track), meta_fingerprint_indexed(&track, &idx));
+        std::fs::remove_dir_all(&root).ok();
     }
 
     #[test]
