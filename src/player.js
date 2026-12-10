@@ -3711,6 +3711,8 @@ let waveformLastPlayedBars = -1;
 let waveformLastPeaks = null;
 
 function drawWaveform(force) {
+  // Linien-Stil: die Wellenform ist ausgeblendet, also nicht zeichnen.
+  if (progressStyle === "line") return;
   if (!pbWaveformCanvas.width || !pbWaveformCanvas.height) resizeWaveformCanvas();
   const w = pbWaveformCanvas.width;
   const h = pbWaveformCanvas.height;
@@ -3970,6 +3972,96 @@ function measureSliderTracks() {
   volumeTrackWidth = pbVolumeTrack.clientWidth;
 }
 
+/* Flüssige Fortschrittslinie: waehrend der Wiedergabe pro Bild die echte
+   Position lesen statt nur bei timeupdate (4x pro Sekunde) zu springen.
+   Laeuft nur, solange gespielt wird UND das Fenster sichtbar ist. Dieselbe
+   Schleife treibt das optionale Beat-Leuchten (tiefe Frequenzen aus dem
+   Analyser, der ohnehin im Audio-Graphen haengt). */
+let smoothRafId = 0;
+let beatAvg = 0;
+let beatLevel = 0;
+let beatBuf = null;
+function smoothProgressFrame() {
+  smoothRafId = 0;
+  if (audioEl.paused || document.hidden) {
+    pbProgressWrap.style.setProperty("--beat", "0");
+    return;
+  }
+  if (!isSeeking && audioEl.duration && isFinite(audioEl.duration)) {
+    renderProgress(audioEl.currentTime / audioEl.duration, true);
+  }
+  if (beatGlowEnabled && typeof visualizerAnalyser !== "undefined" && visualizerAnalyser) {
+    if (!beatBuf || beatBuf.length !== visualizerAnalyser.frequencyBinCount) {
+      beatBuf = new Uint8Array(visualizerAnalyser.frequencyBinCount);
+    }
+    visualizerAnalyser.getByteFrequencyData(beatBuf);
+    // Bass: die untersten ~6 Baender (bei 44,1 kHz und fftSize 2048
+    // grob 0-130 Hz) - dort sitzen Kick und Bass.
+    let e = 0;
+    const n = Math.min(6, beatBuf.length);
+    for (let i = 0; i < n; i++) e += beatBuf[i];
+    e /= n * 255;
+    beatAvg = beatAvg * 0.95 + e * 0.05;
+    if (e > beatAvg * 1.25 && e > 0.35) beatLevel = 1;
+    else beatLevel *= 0.88;
+    pbProgressWrap.style.setProperty("--beat", beatLevel.toFixed(3));
+  }
+  smoothRafId = requestAnimationFrame(smoothProgressFrame);
+}
+function startSmoothProgress() {
+  if (!smoothRafId && !audioEl.paused && !document.hidden) smoothRafId = requestAnimationFrame(smoothProgressFrame);
+}
+["play", "playing", "seeked", "loadedmetadata"].forEach((ev) => audioEl.addEventListener(ev, startSmoothProgress));
+document.addEventListener("visibilitychange", startSmoothProgress);
+
+function setProgressStyle(style) {
+  progressStyle = style === "wave" ? "wave" : "line";
+  localStorage.setItem(PROGRESS_STYLE_KEY, progressStyle);
+  document.documentElement.classList.toggle("progress-wave", progressStyle === "wave");
+  if (progressStyle === "wave") {
+    resizeWaveformCanvas();
+    drawWaveform(true);
+  }
+  paintProgress(lastProgressPct);
+}
+function setBeatGlowEnabled(on) {
+  beatGlowEnabled = !!on;
+  localStorage.setItem(BEAT_GLOW_KEY, on ? "1" : "0");
+  document.documentElement.classList.toggle("beat-glow", beatGlowEnabled);
+  if (!on) pbProgressWrap.style.setProperty("--beat", "0");
+}
+// Einstellungen > Wiedergabe > Fortschrittsanzeige
+(function wireProgressSettings() {
+  const sw = document.getElementById("progressStyleSwitch");
+  const glow = document.getElementById("beatGlowToggle");
+  const render = () => {
+    if (sw) sw.querySelectorAll("[data-style]").forEach((b) => {
+      const on = b.dataset.style === progressStyle;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-checked", String(on));
+    });
+    if (glow) {
+      glow.classList.toggle("active", beatGlowEnabled);
+      glow.setAttribute("aria-checked", String(beatGlowEnabled));
+    }
+  };
+  if (sw) sw.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-style]");
+    if (!b) return;
+    setProgressStyle(b.dataset.style);
+    render();
+  });
+  if (glow) glow.addEventListener("click", () => {
+    setBeatGlowEnabled(!beatGlowEnabled);
+    startSmoothProgress();
+    render();
+  });
+  // Erst nach dem Durchlauf des Skripts: progressStyle wird weiter unten
+  // gesetzt (paintProgress), hier waere es noch undefined.
+  queueMicrotask(render);
+})();
+window.ResonProgress = { setStyle: setProgressStyle, setBeatGlow: setBeatGlowEnabled, get style() { return progressStyle; }, get beatGlow() { return beatGlowEnabled; } };
+
 /* Anzeige des Fortschritts: die eigentliche Arbeit laeuft gebuendelt in
    requestAnimationFrame. timeupdate, Zeigerbewegungen und ein Sprung nach
    dem Loslassen koennen im selben Bild zusammenfallen - gezeichnet wird
@@ -3978,9 +4070,19 @@ function measureSliderTracks() {
 let progressPendingPct = null;
 let progressRafId = 0;
 let lastAriaProgress = -1;
+/* Fortschritts-Stil (Einstellungen > Wiedergabe): "line" = gerade Linie
+   mit Punkt (Standard), "wave" = die fruehere Wellenform. */
+const PROGRESS_STYLE_KEY = "progressStyle";
+const BEAT_GLOW_KEY = "progressBeatGlow";
+var progressStyle = localStorage.getItem(PROGRESS_STYLE_KEY) === "wave" ? "wave" : "line";
+var beatGlowEnabled = localStorage.getItem(BEAT_GLOW_KEY) === "1";
+document.documentElement.classList.toggle("progress-wave", progressStyle === "wave");
+document.documentElement.classList.toggle("beat-glow", beatGlowEnabled);
+
 function paintProgress(pct) {
   placeHandle(pbProgressHandle, progressTrackWidth, pct);
-  drawWaveform();
+  if (progressStyle === "wave") drawWaveform();
+  else pbProgressBar.style.transform = `scaleX(${pct})`;
   // Nur bei Änderung schreiben - paintProgress läuft beim Ziehen pro Bild.
   const aria = Math.round(pct * 100);
   if (aria !== lastAriaProgress) {

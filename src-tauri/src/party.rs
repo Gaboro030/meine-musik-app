@@ -514,6 +514,57 @@ pub fn party_chat_send(hub: tauri::State<Hub>, text: String) -> serde_json::Valu
 
 // --- LAN HTTP server (guest side) -------------------------------------------
 
+/// Reson selbst als Gast (Freunde-Party in der App statt im Browser): die
+/// App laeuft unter einer eigenen Herkunft (tauri.localhost) und darf die
+/// Gast-Schnittstellen eines anderen Reson nur mit CORS-Freigabe lesen.
+/// Freigegeben wird bewusst NUR fuer Reson-Apps und NUR fuer das, was ein
+/// Gast ohnehin darf (Zustand, Ereignisse, Stream, Beitreten, Chat) - eine
+/// beliebige Webseite im Browser bekommt keine Freigabe, und Sync/Queue-
+/// Aenderungen bleiben aussen vor.
+async fn app_guest_cors(req: axum::extract::Request, next: axum::middleware::Next) -> axum::response::Response {
+    use axum::http::{header, HeaderValue, Method, StatusCode};
+    const APP_ORIGINS: [&str; 3] = ["http://tauri.localhost", "https://tauri.localhost", "tauri://localhost"];
+    let path = req.uri().path().to_string();
+    let guest_path = path == "/api/events"
+        || path.starts_with("/stream/")
+        || matches!(
+            path.as_str(),
+            "/api/party/state" | "/api/party/join" | "/api/party/heartbeat" | "/api/party/chat" | "/api/party/skip-vote"
+        );
+    let origin = req
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|o| o.to_str().ok())
+        .filter(|o| APP_ORIGINS.contains(o))
+        .map(str::to_string);
+    let allowed = guest_path && origin.is_some();
+    // Der Gast darf den Party-Zustand nur LESEN - schreiben (POST) darf nur
+    // der Gastgeber selbst, der nie ueber CORS kommt.
+    let write_state = path == "/api/party/state" && req.method() == Method::POST;
+
+    if req.method() == Method::OPTIONS && allowed && !write_state {
+        let mut res = axum::response::Response::new(axum::body::Body::empty());
+        *res.status_mut() = StatusCode::NO_CONTENT;
+        let h = res.headers_mut();
+        h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_str(origin.as_deref().unwrap_or("")).unwrap_or(HeaderValue::from_static("null")));
+        h.insert(header::ACCESS_CONTROL_ALLOW_METHODS, HeaderValue::from_static("GET, POST"));
+        h.insert(header::ACCESS_CONTROL_ALLOW_HEADERS, HeaderValue::from_static("content-type, range"));
+        h.insert(header::ACCESS_CONTROL_MAX_AGE, HeaderValue::from_static("600"));
+        h.insert(header::VARY, HeaderValue::from_static("Origin"));
+        return res;
+    }
+    let mut res = next.run(req).await;
+    if allowed && !write_state {
+        if let Some(o) = origin.and_then(|o| HeaderValue::from_str(&o).ok()) {
+            let h = res.headers_mut();
+            h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, o);
+            h.insert(header::ACCESS_CONTROL_EXPOSE_HEADERS, HeaderValue::from_static("content-range, accept-ranges, content-length"));
+            h.append(header::VARY, HeaderValue::from_static("Origin"));
+        }
+    }
+    res
+}
+
 pub async fn run_server(hub: Hub) {
     let router = Router::new()
         .route("/", get(guest_page))
@@ -551,6 +602,7 @@ pub async fn run_server(hub: Hub) {
         // Unterschied zwischen "macht da weiter" und "faengt von vorn an".
         .route("/sync/manifest", get(crate::sync::api_sync_manifest))
         .route("/sync/done", post(crate::sync::api_sync_done))
+        .layer(axum::middleware::from_fn(app_guest_cors))
         .with_state(hub.clone());
 
     let listener = match tokio::net::TcpListener::bind(("0.0.0.0", DEFAULT_PORT)).await {

@@ -21,6 +21,7 @@
   const LAYERS = [
     ["#playlistView:not(.hidden)", () => navBackBtn.click()],
     ["#mobileMoreSheet:not(.hidden)", (el) => el.classList.add("hidden")],
+    ["#npFull:not(.hidden)", () => window.ResonFullPlayer && window.ResonFullPlayer.close()],
     ["#queuePanel:not(.hidden)", () => closeQueuePanel()],
     ["#lyricsOverlay:not(.hidden)", () => closeLyrics()],
     ["#visualizerOverlay:not(.hidden)", () => closeVisualizer()],

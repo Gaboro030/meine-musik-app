@@ -422,9 +422,9 @@
           </div>
           <div class="friends-grid">
             <div class="friends-col">
-              <section class="friends-card" id="friendsProfileCard" aria-labelledby="friendsProfileTitle"></section>
-              <section class="friends-card" id="friendsAddCard" aria-labelledby="friendsAddTitle"></section>
               <section class="friends-card" id="friendsListCard" aria-labelledby="friendsListTitle"></section>
+              <section class="friends-card" id="friendsAddCard" aria-labelledby="friendsAddTitle"></section>
+              <section class="friends-card" id="friendsProfileCard" aria-labelledby="friendsProfileTitle"></section>
             </div>
             <div class="friends-col">
               <!-- Party: frueher ein Stern-Symbol in der Seitenleiste, jetzt hier
@@ -669,6 +669,26 @@
         </section>
         <section class="settings-section" data-cat="play">
           <h4 class="settings-section-title" data-i18n="Wiedergabe">Wiedergabe</h4>
+          <div class="settings-group">
+            <div class="settings-group-title" data-i18n="Fortschrittsanzeige">Fortschrittsanzeige</div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Stil">Stil</div>
+                <div class="settings-row-desc" data-i18n="Gerade Linie mit Punkt oder die frühere Wellenform">Gerade Linie mit Punkt oder die frühere Wellenform</div>
+              </div>
+              <div class="lang-switch segmented" id="progressStyleSwitch" role="radiogroup" data-i18n-aria-label="Fortschrittsanzeige" aria-label="Fortschrittsanzeige">
+                <button type="button" class="lang-switch-btn" role="radio" data-style="line" data-i18n="Linie">Linie</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-style="wave" data-i18n="Wellenform (alt)">Wellenform (alt)</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Im Takt leuchten">Im Takt leuchten</div>
+                <div class="settings-row-desc" data-i18n="Linie und Punkt leuchten zum Beat der Musik auf">Linie und Punkt leuchten zum Beat der Musik auf</div>
+              </div>
+              <button type="button" id="beatGlowToggle" class="toggle-switch" role="switch" aria-checked="false" data-i18n-aria-label="Im Takt leuchten" aria-label="Im Takt leuchten"></button>
+            </div>
+          </div>
           <div class="settings-group">
             <div class="settings-group-title" data-i18n="Übergänge">Übergänge</div>
             <div class="settings-row">
@@ -1312,6 +1332,70 @@
       <span id="pbVolumePercent" class="pb-volume-percent">100%</span>
     </div>
   </footer>
+  <!-- Bei einer Freundes-Party (in der App mitgehoert): ersetzt die normale
+       Leiste. Steuerung hat der Gastgeber, hier nur Titel, Sync-Anzeige,
+       eigene Lautstaerke und Verlassen. Logik: party-guest.js -->
+  <footer class="player-bar party-guest-bar hidden" id="partyGuestBar" aria-live="polite">
+    <div class="player-bar-left">
+      <img id="pgCover" class="pb-cover" alt="" />
+      <div class="pb-info">
+        <div id="pgTitle" class="pb-title">—</div>
+        <div id="pgArtist" class="pb-artist"></div>
+      </div>
+    </div>
+    <div class="player-bar-center pg-center">
+      <div class="pg-sync" id="pgSync">
+        <span class="pg-sync-icon" data-icon="refresh" aria-hidden="true"></span>
+        <span id="pgSyncText">Synchron</span>
+      </div>
+      <div class="pg-progress" aria-hidden="true"><div class="pg-progress-fill" id="pgFill"></div></div>
+    </div>
+    <div class="player-bar-right pg-right">
+      <span class="pg-vol-icon" data-icon="volume-2" aria-hidden="true"></span>
+      <input type="range" id="pgVolume" class="pg-volume" min="0" max="100" step="1" value="80" data-i18n-aria-label="Lautstärke" aria-label="Lautstärke" />
+      <button type="button" id="pgLeave" class="btn-secondary pg-leave" data-icon="x"><span data-i18n="Verlassen">Verlassen</span></button>
+    </div>
+  </footer>
+  </div>
+
+  <!-- Vollbild-Player (Handy): Tippen auf die Player-Leiste oeffnet ihn.
+       Alle Knoepfe spiegeln nur die der Leiste - eine Wiedergabelogik. -->
+  <div id="npFull" class="np-full hidden" role="dialog" aria-modal="true" data-i18n-aria-label="Wird gespielt" aria-label="Wird gespielt">
+    <div class="np-full-head">
+      <button type="button" class="np-icon-btn" id="npFullClose" data-icon="chevron-down" data-i18n-title="Schließen" title="Schließen" aria-label="Schließen"></button>
+      <span class="np-full-context" id="npFullContext"></span>
+      <button type="button" class="np-icon-btn" id="npFullQueue" data-icon="more" data-i18n-title="Warteschlange" title="Warteschlange" aria-label="Warteschlange"></button>
+    </div>
+    <div class="np-full-cover-wrap"><img id="npFullCover" class="np-full-cover" alt="" /></div>
+    <div class="np-full-meta">
+      <div class="np-full-text">
+        <div class="np-full-title" id="npFullTitle"></div>
+        <div class="np-full-artist" id="npFullArtist"></div>
+      </div>
+    </div>
+    <div class="np-full-chips">
+      <button type="button" class="np-chip" id="npFullLike" data-icon="heart"><span data-i18n="Merken">Merken</span></button>
+      <button type="button" class="np-chip" id="npFullLyrics" data-icon="lyrics"><span data-i18n="Songtext">Songtext</span></button>
+      <button type="button" class="np-chip hidden" id="npFullVideo" data-icon="video"><span data-i18n="Video">Video</span></button>
+    </div>
+    <div class="np-full-progress" id="npFullProgress" role="slider" tabindex="0" aria-label="Position im Song" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="np-full-track" id="npFullTrack">
+        <div class="np-full-fill" id="npFullFill"></div>
+        <div class="np-full-dot" id="npFullDot"></div>
+      </div>
+    </div>
+    <div class="np-full-times"><span id="npFullCur">0:00</span><span id="npFullDur">0:00</span></div>
+    <div class="np-full-controls">
+      <button type="button" class="np-ctrl" id="npFullShuffle" data-i18n-title="Zufallswiedergabe" title="Zufallswiedergabe" data-icon="shuffle"></button>
+      <button type="button" class="np-ctrl" id="npFullPrev" data-i18n-title="Zurück" title="Zurück" data-icon="prev"></button>
+      <button type="button" class="np-ctrl np-ctrl-play" id="npFullPlay" data-i18n-title="Abspielen" title="Abspielen" data-icon="play"></button>
+      <button type="button" class="np-ctrl" id="npFullNext" data-i18n-title="Vor" title="Vor" data-icon="next"></button>
+      <button type="button" class="np-ctrl" id="npFullRepeat" data-i18n-title="Wiederholen" title="Wiederholen" data-icon="repeat"></button>
+    </div>
+    <button type="button" class="np-full-upnext" id="npFullUpNext">
+      <span class="np-full-grip" aria-hidden="true"></span>
+      <span id="npFullUpNextText" data-i18n="Als Nächstes">Als Nächstes</span>
+    </button>
   </div>
 
   <!-- Vollbild-Visualizer: grosses Cover + audioreaktive Frequenzbalken
@@ -1363,6 +1447,8 @@
   <script src="m3u-export.js"></script>
   <script src="backup.js"></script>
   <script src="desktop-settings.js"></script>
+  <script src="now-playing-full.js"></script>
+  <script src="party-guest.js"></script>
   <script src="friends.js"></script>
   <script src="mobile-ui.js"></script>
   <script src="back-stack.js"></script>
