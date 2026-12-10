@@ -189,13 +189,9 @@
     }
   }
 
-  function joinParty(url) {
-    // Eigene Musik anhalten - drüben läuft die des Gastgebers.
-    if (typeof audioEl !== "undefined" && audioEl && !audioEl.paused) audioEl.pause();
-    const full = `${url}?name=${encodeURIComponent(identity().name)}`;
-    const shell = window.__TAURI__ && window.__TAURI__.shell;
-    if (shell && typeof shell.open === "function") shell.open(full).catch(() => window.open(full, "_blank"));
-    else window.open(full, "_blank", "noopener");
+  // Mithoeren bleibt in der App (party-guest.js) - kein Browser mehr.
+  function joinParty(url, hostName) {
+    if (window.ResonPartyGuest) window.ResonPartyGuest.join(url, hostName, identity().name);
   }
 
   /* --- Eingehende Nachrichten --------------------------------------------- */
@@ -255,7 +251,7 @@
       if (!known || !GUEST_URL_RE.test(msg.url || "")) return;
       if (!(Date.now() - Number(msg.ts) < INVITE_MAX_AGE_MS)) return;
       banner(tr("{name} lädt dich zur Party ein!", { name: sender.name }), [
-        [tr("Beitreten"), () => joinParty(msg.url)],
+        [tr("Beitreten"), () => joinParty(msg.url, sender.name)],
         [tr("Später"), () => {}],
       ]);
     }
@@ -327,52 +323,105 @@
     stack.appendChild(el);
   }
 
-  /* --- Aktivitaet: "Freunde hoeren gerade" -------------------------------
-     Wer es einschaltet, veroeffentlicht beim Songwechsel EINE verschluesselte
-     Statusnachricht auf seinem eigenen Status-Thema (<topic>-s). Freunde
-     kennen den Schluessel schon (er steht im Freundescode) und lesen mit.
-     Eine Nachricht pro Song, egal wie viele Freunde - und hoechstens eine
-     pro Minute, damit ntfy.sh nicht drosselt. Standard: aus (Datenschutz). */
+  /* --- Status: online / hoert gerade -----------------------------------
+     Jede Installation veroeffentlicht verschluesselte Statusnachrichten auf
+     ihrem eigenen Status-Thema (<topic>-s). Freunde kennen den Schluessel
+     (er steht im Freundescode) und lesen mit - eine Nachricht reicht fuer
+     alle Freunde.
+     - Online-Status (Standard an): Lebenszeichen hoechstens alle 5 Minuten,
+       nur solange Reson sichtbar ist oder Musik spielt. Beim Schliessen
+       ein "offline". Wer 7 Minuten nichts sendet, gilt als offline.
+     - "Zeigen, was ich hoere" (Standard aus): zusaetzlich Titel/Interpret,
+       beim Songwechsel (hoechstens alle 30 s).
+     So bleiben es wenige Nachrichten am Tag - ntfy.sh drosselt sonst. */
   const SHARE_KEY = "friendsShareActivity";
+  const PRESENCE_KEY = "friendsShowOnline";
   const STATUS_KEY = "friendsStatus";
-  const ACTIVE_MS = 12 * 60 * 1000; // so lange gilt jemand als "hoert gerade"
+  const ACTIVE_MS = 12 * 60 * 1000;   // so lange gilt ein Song als "hoert gerade"
+  const ONLINE_MS = 7 * 60 * 1000;    // so lange gilt jemand ohne Nachricht als online
+  const HEARTBEAT_MS = 5 * 60 * 1000;
   const statusTopic = (topic) => `${topic}-s`;
   const shareOn = () => localStorage.getItem(SHARE_KEY) === "1";
+  const presenceOn = () => localStorage.getItem(PRESENCE_KEY) !== "0";
   const statuses = () => load(STATUS_KEY, {});
 
-  let lastShared = "";
-  let lastSharedAt = 0;
-  async function publishStatus(force) {
-    if (!shareOn()) return;
-    const meta = typeof nowPlayingMeta !== "undefined" ? nowPlayingMeta : null;
-    const playing = typeof audioEl !== "undefined" && audioEl && !audioEl.paused;
-    if (!meta || !meta.title || !playing) return;
-    const sig = `${meta.title}::${meta.artist || ""}`;
-    if (!force && sig === lastShared) return;
-    if (!force && Date.now() - lastSharedAt < 60 * 1000) return;
-    lastShared = sig;
-    lastSharedAt = Date.now();
-    const me = identity();
-    let party = null;
-    try {
-      const info = window.__TAURI__ && typeof partyModeActive !== "undefined" && partyModeActive
-        ? await window.__TAURI__.core.invoke("party_info") : null;
-      if (info && info.internet && GUEST_URL_RE.test(info.url || "")) party = info.url;
-    } catch (_) { /* kein Party-Link */ }
-    try {
-      const body = await encrypt(me.key, {
-        type: "status",
-        title: String(meta.title).slice(0, 120),
-        artist: String(meta.artist || "").slice(0, 120),
-        party,
-        name: me.name,
-        ts: Date.now(),
-      });
-      await fetch(`${RELAY}/${statusTopic(me.topic)}`, { method: "POST", body });
-    } catch (_) { /* offline - naechster Song versucht es wieder */ }
+  function isPlaying() {
+    return typeof audioEl !== "undefined" && audioEl && !audioEl.paused;
   }
-  // Nur wenn Teilen an ist - sonst laeuft hier gar nichts.
-  setInterval(() => { if (shareOn()) publishStatus(false); }, 20000);
+
+  let lastSig = "";
+  let lastSentAt = 0;
+  async function buildStatus(online) {
+    const me = identity();
+    const meta = typeof nowPlayingMeta !== "undefined" ? nowPlayingMeta : null;
+    const song = online && shareOn() && isPlaying() && meta && meta.title;
+    let party = null;
+    if (online) {
+      try {
+        const info = window.__TAURI__ && typeof partyModeActive !== "undefined" && partyModeActive
+          ? await window.__TAURI__.core.invoke("party_info") : null;
+        if (info && info.internet && GUEST_URL_RE.test(info.url || "")) party = info.url;
+      } catch (_) { /* kein Party-Link */ }
+    }
+    return {
+      type: "status",
+      online,
+      title: song ? String(meta.title).slice(0, 120) : "",
+      artist: song ? String(meta.artist || "").slice(0, 120) : "",
+      party,
+      name: me.name,
+      ts: Date.now(),
+    };
+  }
+  async function sendStatus(payload, keepalive) {
+    const me = identity();
+    try {
+      const body = await encrypt(me.key, payload);
+      await fetch(`${RELAY}/${statusTopic(me.topic)}`, { method: "POST", body, keepalive: !!keepalive });
+    } catch (_) { /* offline - naechster Anlauf versucht es wieder */ }
+  }
+
+  async function publishStatus(force) {
+    if (!presenceOn() && !shareOn()) return;
+    if (!friends().length) return; // niemand liest mit
+    const active = !document.hidden || isPlaying();
+    if (!active && !force) return;
+    const payload = await buildStatus(true);
+    const sig = `${payload.title}::${payload.artist}::${payload.party || ""}::${payload.name}`;
+    const now = Date.now();
+    const changed = sig !== lastSig;
+    if (!force) {
+      if (changed && now - lastSentAt < 30 * 1000) return;
+      if (!changed && now - lastSentAt < HEARTBEAT_MS) return;
+    }
+    lastSig = sig;
+    lastSentAt = now;
+    await sendStatus(payload);
+  }
+  setInterval(() => publishStatus(false), 20000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) publishStatus(false); });
+  setTimeout(() => publishStatus(true), 4000); // beim Start: "bin da"
+  // Beim Schliessen Bescheid geben (best effort - kann der Browser abbrechen).
+  window.addEventListener("pagehide", () => {
+    if (!presenceOn() || !friends().length) return;
+    const me = identity();
+    encrypt(me.key, { type: "status", online: false, title: "", artist: "", party: null, name: me.name, ts: Date.now() })
+      .then((body) => fetch(`${RELAY}/${statusTopic(me.topic)}`, { method: "POST", body, keepalive: true }))
+      .catch(() => {});
+  });
+
+  /* Was weiss ich ueber einen Freund? "listening" | "online" | "offline" */
+  function friendState(topic) {
+    const s = statuses()[topic];
+    if (!s) return { kind: "offline", s: null };
+    const age = Date.now() - s.ts;
+    // Nachrichten aus 0.5.0 kennen "online" noch nicht: ein geteilter Song
+    // heisst dort ebenfalls "ist da".
+    const online = s.online !== false && age < ONLINE_MS;
+    if (online && s.title && age < ACTIVE_MS) return { kind: "listening", s };
+    if (online) return { kind: "online", s };
+    return { kind: "offline", s };
+  }
 
   let statusSource = null;
   function subscribeStatuses() {
@@ -381,7 +430,7 @@
     const list = friends();
     if (!list.length) return;
     const byTopic = new Map(list.map((f) => [statusTopic(f.topic), f]));
-    statusSource = new EventSource(`${RELAY}/${[...byTopic.keys()].join(",")}/sse?since=1h`);
+    statusSource = new EventSource(`${RELAY}/${[...byTopic.keys()].join(",")}/sse?since=20m`);
     statusSource.onmessage = async (e) => {
       let d;
       try { d = JSON.parse(e.data); } catch (_) { return; }
@@ -398,6 +447,7 @@
         title: String(msg.title || "").slice(0, 120),
         artist: String(msg.artist || "").slice(0, 120),
         party: GUEST_URL_RE.test(msg.party || "") ? msg.party : null,
+        online: msg.online !== false,
         ts,
       };
       save(STATUS_KEY, all);
@@ -511,20 +561,43 @@
     codeBox.appendChild(shareBtn);
     profileCard.appendChild(codeBox);
 
-    const row = el("div", "friends-setting");
-    const txt = el("div");
-    txt.appendChild(el("div", "settings-row-label", tr("Zeigen, was ich höre")));
-    txt.appendChild(el("div", "settings-row-desc", tr("Deine Freunde sehen Titel und Interpret deines aktuellen Songs. Nichts anderes wird geteilt.")));
-    const sw = toggle(shareOn(), tr("Zeigen, was ich höre"));
-    sw.addEventListener("click", () => {
-      const on = !shareOn();
-      localStorage.setItem(SHARE_KEY, on ? "1" : "0");
-      sw.classList.toggle("active", on);
-      sw.setAttribute("aria-checked", String(on));
-      if (on) publishStatus(true);
-    });
-    row.append(txt, sw);
-    profileCard.appendChild(row);
+    const settingRow = (label, desc, isOn, onToggle) => {
+      const row = el("div", "friends-setting");
+      const txt = el("div");
+      txt.appendChild(el("div", "settings-row-label", label));
+      txt.appendChild(el("div", "settings-row-desc", desc));
+      const sw = toggle(isOn(), label);
+      sw.addEventListener("click", () => {
+        const on = !isOn();
+        onToggle(on);
+        sw.classList.toggle("active", on);
+        sw.setAttribute("aria-checked", String(on));
+      });
+      row.append(txt, sw);
+      return row;
+    };
+    profileCard.appendChild(settingRow(
+      tr("Online-Status zeigen"),
+      tr("Freunde sehen, ob du gerade Reson offen hast."),
+      presenceOn,
+      (on) => {
+        localStorage.setItem(PRESENCE_KEY, on ? "1" : "0");
+        if (on) publishStatus(true);
+        else {
+          const me = identity();
+          sendStatus({ type: "status", online: false, title: "", artist: "", party: null, name: me.name, ts: Date.now() });
+        }
+      }
+    ));
+    profileCard.appendChild(settingRow(
+      tr("Zeigen, was ich höre"),
+      tr("Deine Freunde sehen Titel und Interpret deines aktuellen Songs. Nichts anderes wird geteilt."),
+      shareOn,
+      (on) => {
+        localStorage.setItem(SHARE_KEY, on ? "1" : "0");
+        publishStatus(true);
+      }
+    ));
   }
 
   function renderAdd() {
@@ -587,11 +660,74 @@
     }
   }
 
+  function friendRow(f) {
+    const { kind, s: st } = friendState(f.topic);
+    const row = el("div", `friend-row is-${kind}`);
+    const av = avatar(f.name);
+    av.appendChild(el("span", "friend-presence"));
+    row.appendChild(av);
+    const info = el("div", "friend-info");
+    info.appendChild(el("div", "friend-name", f.name));
+    const meta = el("div", "friend-meta");
+    if (kind === "listening") {
+      meta.appendChild(el("span", "friend-live-dot"));
+      const song = `${st.title}${st.artist ? " – " + st.artist : ""}`;
+      meta.appendChild(document.createTextNode(song));
+      meta.title = song;
+    } else if (kind === "online") {
+      meta.textContent = st && st.party ? tr("Online · Party läuft") : tr("Online");
+    } else {
+      meta.textContent = st ? tr("Zuletzt online {when}", { when: ago(st.ts) }) : tr("Offline");
+    }
+    info.appendChild(meta);
+    row.appendChild(info);
+
+    if (st && st.party && kind !== "offline") {
+      const join = el("button", "btn-primary friend-action");
+      join.type = "button";
+      iconLabel(join, "headphones", tr("Mithören"));
+      join.addEventListener("click", () => joinParty(st.party, f.name));
+      row.appendChild(join);
+    }
+    const isDesktop = !!(window.__TAURI__ && !document.documentElement.classList.contains("os-android"));
+    if (isDesktop) {
+      const inv = el("button", "btn-secondary friend-action");
+      inv.type = "button";
+      iconLabel(inv, "users", tr("Einladen"));
+      inv.title = tr("Zur Party einladen");
+      inv.addEventListener("click", () => inviteFriend(f, inv));
+      row.appendChild(inv);
+    }
+    const del = el("button", "icon-btn friend-remove");
+    del.type = "button";
+    del.innerHTML = window.icon ? window.icon("x") : "x";
+    del.title = tr("Freund entfernen");
+    del.setAttribute("aria-label", tr("{name} entfernen", { name: f.name }));
+    del.addEventListener("click", () => {
+      if (del.dataset.armed) { removeFriend(f.topic); subscribeStatuses(); return; }
+      // Zweiter Klick bestaetigt - kein Versehen per Einzelklick.
+      del.dataset.armed = "1";
+      del.classList.add("armed");
+      del.title = tr("Nochmal klicken zum Entfernen");
+      setTimeout(() => { delete del.dataset.armed; del.classList.remove("armed"); del.title = tr("Freund entfernen"); }, 2500);
+    });
+    row.appendChild(del);
+    return row;
+  }
+
   function renderList() {
     listCard.textContent = "";
     const all = friends();
-    const st = statuses();
-    listCard.append(title("friendsListTitle", all.length ? tr("Deine Freunde ({n})", { n: all.length }) : tr("Deine Freunde")));
+    const rank = { listening: 0, online: 1, offline: 2 };
+    const withState = all.map((f) => ({ f, ...friendState(f.topic) }));
+    const onlineCount = withState.filter((x) => x.kind !== "offline").length;
+    updateNavPresence(onlineCount);
+
+    const head = el("div", "friends-list-head");
+    head.append(title("friendsListTitle", tr("Deine Freunde")));
+    if (all.length) head.appendChild(el("span", "friends-count", tr("{on} von {n} online", { on: onlineCount, n: all.length })));
+    listCard.appendChild(head);
+
     if (!all.length) {
       const empty = el("div", "friends-empty");
       empty.appendChild(el("p", "friends-empty-title", tr("Noch niemand hier")));
@@ -599,57 +735,26 @@
       listCard.appendChild(empty);
       return;
     }
-    // Wer gerade hoert, steht oben.
-    const live = (f) => st[f.topic] && Date.now() - st[f.topic].ts < ACTIVE_MS;
-    const sorted = [...all].sort((a, b) => Number(live(b)) - Number(live(a)) || a.name.localeCompare(b.name));
-    const isDesktop = !!(window.__TAURI__ && !document.documentElement.classList.contains("os-android"));
-    sorted.forEach((f) => {
-      const s = st[f.topic];
-      const row = el("div", "friend-row" + (live(f) ? " is-live" : ""));
-      const av = avatar(f.name);
-      row.appendChild(av);
-      const info = el("div", "friend-info");
-      info.appendChild(el("div", "friend-name", f.name));
-      if (s && s.title) {
-        const meta = el("div", "friend-meta");
-        if (live(f)) meta.appendChild(el("span", "friend-live-dot"));
-        meta.appendChild(document.createTextNode(`${s.title}${s.artist ? " – " + s.artist : ""}`));
-        meta.title = `${s.title}${s.artist ? " – " + s.artist : ""} · ${ago(s.ts)}`;
-        info.appendChild(meta);
-        info.appendChild(el("div", "friend-when", live(f) ? tr("hört gerade") : ago(s.ts)));
-      } else {
-        info.appendChild(el("div", "friend-meta", tr("Teilt gerade nicht, was läuft")));
-      }
-      row.appendChild(info);
-      if (s && s.party && live(f)) {
-        const join = el("button", "btn-primary friend-action");
-        join.type = "button";
-        iconLabel(join, "headphones", tr("Mithören"));
-        join.addEventListener("click", () => joinParty(s.party));
-        row.appendChild(join);
-      }
-      if (isDesktop) {
-        const inv = el("button", "btn-secondary friend-action");
-        inv.type = "button";
-        iconLabel(inv, "users", tr("Zur Party einladen"));
-        inv.addEventListener("click", () => inviteFriend(f, inv));
-        row.appendChild(inv);
-      }
-      const del = el("button", "icon-btn friend-remove");
-      del.type = "button";
-      del.innerHTML = window.icon ? window.icon("x") : "x";
-      del.title = tr("Freund entfernen");
-      del.setAttribute("aria-label", tr("{name} entfernen", { name: f.name }));
-      del.addEventListener("click", () => {
-        if (del.dataset.armed) { removeFriend(f.topic); subscribeStatuses(); return; }
-        // Zweiter Klick bestaetigt - kein Versehen per Einzelklick.
-        del.dataset.armed = "1";
-        del.classList.add("armed");
-        del.title = tr("Nochmal klicken zum Entfernen");
-        setTimeout(() => { delete del.dataset.armed; del.classList.remove("armed"); del.title = tr("Freund entfernen"); }, 2500);
-      });
-      row.appendChild(del);
-      listCard.appendChild(row);
+    withState.sort((a, b) => rank[a.kind] - rank[b.kind]
+      || (b.s ? b.s.ts : 0) - (a.s ? a.s.ts : 0)
+      || a.f.name.localeCompare(b.f.name));
+    const online = withState.filter((x) => x.kind !== "offline");
+    const offline = withState.filter((x) => x.kind === "offline");
+    if (online.length) {
+      listCard.appendChild(el("h3", "friends-sub", tr("Online ({n})", { n: online.length })));
+      online.forEach((x) => listCard.appendChild(friendRow(x.f)));
+    }
+    if (offline.length) {
+      listCard.appendChild(el("h3", "friends-sub", tr("Offline ({n})", { n: offline.length })));
+      offline.forEach((x) => listCard.appendChild(friendRow(x.f)));
+    }
+  }
+
+  // Gruener Punkt am Navigationseintrag "Freunde", sobald jemand online ist.
+  function updateNavPresence(count) {
+    document.querySelectorAll('.nav-item[data-view="friends"]').forEach((n) => {
+      n.classList.toggle("has-online", count > 0);
+      n.title = count ? tr("{n} Freunde online", { n: count }) : "";
     });
   }
 
@@ -667,9 +772,7 @@
   };
 
   // "hoert gerade"/"vor x Min." aktuell halten.
-  setInterval(() => {
-    if (!document.getElementById("friendsView").classList.contains("hidden")) renderList();
-  }, 60000);
+  setInterval(() => { if (!document.hidden) renderList(); }, 30000);
 
   document.addEventListener("i18n-changed", render);
   render();
