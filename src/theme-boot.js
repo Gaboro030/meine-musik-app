@@ -2,6 +2,9 @@
    Reson-Themes, falls sie gilt - sonst blitzte bei hellem Modus beim
    Start kurz das dunkle Design auf, bis themes.js geladen ist. */
 (function () {
+  // Erster Start? (setup.js) Muss hier stehen: alles danach legt schon
+  // Einstellungen an, dann waere der Speicher nie mehr leer.
+  try { window.__resonFirstRun = localStorage.length === 0; } catch (_) { window.__resonFirstRun = false; }
   // Linux-Desktop (WebKitGTK) markieren: dort sind Weichzeichner hinter
   // Ebenen (backdrop-filter) so teuer, dass die ganze App ruckelt.
   if (/Linux/.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent)) {
