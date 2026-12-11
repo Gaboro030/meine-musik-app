@@ -384,7 +384,9 @@
   async function publishStatus(force) {
     if (!presenceOn() && !shareOn()) return;
     if (!friends().length) return; // niemand liest mit
-    const active = !document.hidden || isPlaying();
+    // Offene Party ("jederzeit beitreten"): auch im Infobereich ohne Musik
+    // weiter melden, sonst verschwaende der Gastgeber nach 7 Minuten.
+    const active = !document.hidden || isPlaying() || (typeof openOn === "function" && openOn());
     if (!active && !force) return;
     const payload = await buildStatus(true);
     const sig = `${payload.title}::${payload.artist}::${payload.party || ""}::${payload.name}`;
@@ -576,6 +578,17 @@
       row.append(txt, sw);
       return row;
     };
+    if (canHost()) {
+      profileCard.appendChild(settingRow(
+        tr("Freunde dürfen jederzeit beitreten"),
+        tr("Deine Party bleibt offen, solange Reson läuft. Freunde tippen auf „Mithören“ und hören sofort mit, ohne Einladung."),
+        openOn,
+        (on) => {
+          localStorage.setItem(OPEN_KEY, on ? "1" : "0");
+          applyOpenParty(on);
+        }
+      ));
+    }
     profileCard.appendChild(settingRow(
       tr("Online-Status zeigen"),
       tr("Freunde sehen, ob du gerade Reson offen hast."),
@@ -752,9 +765,9 @@
 
   // Gruener Punkt am Navigationseintrag "Freunde", sobald jemand online ist.
   function updateNavPresence(count) {
-    document.querySelectorAll('.nav-item[data-view="friends"]').forEach((n) => {
+    document.querySelectorAll('#qrToggleBtn, .nav-item[data-view="friends"]').forEach((n) => {
       n.classList.toggle("has-online", count > 0);
-      n.title = count ? tr("{n} Freunde online", { n: count }) : "";
+      n.title = count ? tr("Freunde · {n} online", { n: count }) : tr("Freunde");
     });
   }
 
@@ -769,7 +782,51 @@
   upsertFriend = function (f) {
     origUpsert(f);
     subscribeStatuses();
+    // Neuer Freund: sofort "bin da" senden, nicht erst beim naechsten Takt -
+    // sonst stand er bis zu 20 Sekunden faelschlich als offline da.
+    lastSig = "";
+    setTimeout(() => publishStatus(true), 500);
   };
+
+  /* --- "Freunde duerfen jederzeit beitreten" (nur Computer) -------------
+     Haelt die Party samt Internet-Link offen, solange Reson laeuft. Der
+     Link steht im (verschluesselten) Status - Freunde sehen "Mithoeren" und
+     kommen ohne Einladung rein. Beim Ausschalten wird nur beendet, was der
+     Schalter selbst gestartet hat. */
+  const OPEN_KEY = "friendsOpenParty";
+  const openOn = () => localStorage.getItem(OPEN_KEY) === "1";
+  let openStartedParty = false;
+  let openStartedLink = false;
+  function canHost() {
+    return !!(window.__TAURI__ && !document.documentElement.classList.contains("os-android"));
+  }
+  async function applyOpenParty(on) {
+    if (!canHost()) return;
+    const core = window.__TAURI__.core;
+    try {
+      if (on) {
+        if (typeof partyModeActive !== "undefined" && !partyModeActive && typeof setPartyMode === "function") {
+          setPartyMode(true);
+          openStartedParty = true;
+        }
+        const info = await core.invoke("party_info").catch(() => null);
+        if (!info || !info.internet) openStartedLink = true;
+        await core.invoke("party_internet", { enable: true });
+        document.dispatchEvent(new CustomEvent("party-internet-changed"));
+      } else {
+        // Nur zuruecknehmen, was dieser Schalter selbst gestartet hat.
+        if (openStartedLink) await core.invoke("party_internet", { enable: false }).catch(() => {});
+        if (openStartedParty && typeof setPartyMode === "function") setPartyMode(false);
+        openStartedParty = false;
+        openStartedLink = false;
+      }
+    } catch (err) {
+      toast(String((err && err.message) || err));
+    }
+    lastSig = "";
+    publishStatus(true);
+  }
+  if (openOn()) setTimeout(() => applyOpenParty(true), 3000);
 
   // "hoert gerade"/"vor x Min." aktuell halten.
   setInterval(() => { if (!document.hidden) renderList(); }, 30000);
