@@ -432,9 +432,9 @@ let currentTrackIndex = -1; // Index in playingPlaylist.tracks
 const SHUFFLE_KEY = "playerShuffle";
 const REPEAT_KEY = "playerRepeat";
 let isShuffle = localStorage.getItem(SHUFFLE_KEY) === "1";
-let repeatMode = ["off", "all", "one"].includes(localStorage.getItem(REPEAT_KEY))
-  ? localStorage.getItem(REPEAT_KEY)
-  : "off"; // off -> all -> one -> off
+// Seit 0.5.2 laeuft eine Playlist am Ende immer von vorne weiter, ein
+// "aus" gibt es nicht mehr: nur noch Playlist (Standard) oder ein Titel.
+let repeatMode = localStorage.getItem(REPEAT_KEY) === "one" ? "one" : "all";
 let shuffleOrder = [];
 let lastShuffleOrder = []; // so a reshuffle never lands on the exact same order twice in a row
 let recentlyPlayed = []; // track indices heard lately, oldest first - keeps freshly (re)shuffled order from immediately repeating them
@@ -2747,11 +2747,11 @@ function neighbourTrackIndex(fromIndex, step) {
     // gefilterten Liste neu anfangen.
     const raw = fromIndex + step;
     if (raw >= 0 && raw < total) return raw;
-    if (step > 0 && repeatMode !== "all") return -1;
+    if (step > 0 && !playlistLoops()) return -1;
     return ((raw % total) + total) % total;
   }
   const nextPos = pos + step;
-  if (nextPos >= order.length && repeatMode !== "all") return -1;
+  if (nextPos >= order.length && !playlistLoops()) return -1;
   return order[((nextPos % order.length) + order.length) % order.length];
 }
 
@@ -2781,7 +2781,7 @@ function nextTrack() {
   if (isShuffle && shuffleOrder.length) {
     const pos = shuffleOrder.indexOf(fromIndex);
     const nextPos = (pos + 1) % shuffleOrder.length;
-    if (nextPos === 0 && repeatMode !== "all" && pos !== -1) {
+    if (nextPos === 0 && !playlistLoops() && pos !== -1) {
       updatePlayButton(!audioEl.paused);
       return;
     }
@@ -3017,14 +3017,19 @@ async function undoDelete(trashId) {
 }
 
 function renderRepeatState() {
-  pbRepeat.classList.toggle("active", repeatMode !== "off");
+  // Hervorgehoben nur "einen Titel wiederholen" - die Playlist-Schleife ist
+  // der Normalfall und braucht keine Markierung.
+  pbRepeat.classList.toggle("active", repeatMode === "one");
+  const label = repeatMode === "one" ? t("Wiederholt diesen Titel – tippen für Playlist") : t("Wiederholt die Playlist – tippen für diesen Titel");
+  pbRepeat.title = label;
+  pbRepeat.setAttribute("aria-label", label);
   // Kein Emoji-Text mehr (siehe pbShuffle/pbPlay) - das flache Mask-Icon
   // in styles.css (SHUFFLE / REPEAT ICONS) schaltet anhand dieses
   // Attributs zwischen Loop- und Loop+1-Icon um.
   pbRepeat.dataset.mode = repeatMode;
 }
 pbRepeat.addEventListener("click", () => {
-  repeatMode = repeatMode === "off" ? "all" : repeatMode === "all" ? "one" : "off";
+  repeatMode = repeatMode === "one" ? "all" : "one";
   try {
     localStorage.setItem(REPEAT_KEY, repeatMode);
   } catch (_) { /* Speicher voll */ }
@@ -3389,7 +3394,7 @@ function upcomingPlaylistTracks(maxCount) {
     let pos = shuffleOrder.indexOf(fromIndex);
     for (let step = 1; step <= shuffleOrder.length - 1 && out.length < maxCount; step++) {
       const p = pos + step;
-      if (p >= shuffleOrder.length && repeatMode !== "all") break;
+      if (p >= shuffleOrder.length && !playlistLoops()) break;
       const t = playingPlaylist.tracks[shuffleOrder[p % shuffleOrder.length]];
       if (t) out.push(t);
     }
@@ -5890,7 +5895,7 @@ function peekNextEntry() {
   if (isShuffle && shuffleOrder.length) {
     const pos = shuffleOrder.indexOf(fromIndex);
     const nextPos = (pos + 1) % shuffleOrder.length;
-    if (nextPos === 0 && repeatMode !== "all" && pos !== -1) return null;
+    if (nextPos === 0 && !playlistLoops() && pos !== -1) return null;
     idx = shuffleOrder[nextPos];
   } else {
     idx = neighbourTrackIndex(fromIndex, 1);
@@ -7445,13 +7450,20 @@ function prefetchMissingCovers(pl) {
    without touching playback - used purely to figure out which track to
    prefetch lyrics for. Guest-queue entries aren't playlist tracks with
    stable metadata to prefetch against, so those are skipped. */
+/* Am Ende einer Playlist geht es immer wieder von vorne los (Wunsch seit
+   0.5.2) - "Wiederholen: aus" stoppt nicht mehr nach dem letzten Titel.
+   "Einen wiederholen" bleibt wie gehabt. */
+function playlistLoops() {
+  return true;
+}
+
 function peekNextTrack() {
   if (userQueue.length || liveQueue.length || !playingPlaylist || !playingPlaylist.tracks.length) return null;
   const fromIndex = currentTrackIndex === -1 && queueResumeIndex >= 0 ? queueResumeIndex : currentTrackIndex;
   if (isShuffle && shuffleOrder.length) {
     const pos = shuffleOrder.indexOf(fromIndex);
     const nextPos = (pos + 1) % shuffleOrder.length;
-    if (nextPos === 0 && repeatMode !== "all" && pos !== -1) return null;
+    if (nextPos === 0 && !playlistLoops() && pos !== -1) return null;
     return playingPlaylist.tracks[shuffleOrder[nextPos]] || null;
   }
   const next = neighbourTrackIndex(fromIndex, 1);
@@ -8108,15 +8120,13 @@ function closeLyrics() {
    Downloader zu verlassen. (Wer die Seite direkt aufruft, bekommt sie
    weiterhin als ganz normale eigene Seite - dieser Weg bleibt heil.) */
 const downloaderOverlay = document.getElementById("downloaderOverlay");
-const downloaderFrame = document.getElementById("downloaderFrame");
 const downloaderCloseBtn = document.getElementById("downloaderCloseBtn");
 
 function openDownloaderOverlay() {
-  if (!downloaderOverlay || !downloaderFrame) return;
+  if (!downloaderOverlay) return;
   // Adresse erst beim ersten Oeffnen setzen: sonst laedt der Downloader
   // bei jedem App-Start unnoetig mit, obwohl ihn die meisten Sitzungen
   // gar nicht brauchen.
-  if (!downloaderFrame.getAttribute("src")) downloaderFrame.src = "downloader.html";
   downloaderOverlay.classList.remove("hidden");
   // Am PC ersetzt es den Inhalt (Home/Bibliothek ...), die Seitenleiste
   // bleibt bedienbar. Am Handy fuellt es den Schirm.

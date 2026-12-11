@@ -32,24 +32,6 @@
         <button type="button" class="nav-item" data-view="library">
           <span class="nav-icon" data-icon="library"></span> <span data-i18n="Bibliothek">Bibliothek</span>
         </button>
-        <a href="downloader.html" class="nav-item" data-nav="downloader">
-          <span class="nav-icon" data-icon="download"></span> <span data-i18n="Musik hinzufügen">Musik hinzufügen</span>
-        </a>
-        <button type="button" class="nav-item" data-view="duplicates">
-          <span class="nav-icon" data-icon="copy"></span> <span data-i18n="Duplikate">Duplikate</span>
-        </button>
-        <button type="button" class="nav-item" data-view="stats">
-          <span class="nav-icon" data-icon="chart"></span> <span data-i18n="Statistik">Statistik</span>
-        </button>
-        <button type="button" class="nav-item" data-view="friends">
-          <span class="nav-icon" data-icon="users"></span> <span data-i18n="Freunde">Freunde</span><span class="nav-badge hidden" id="friendsNavBadge"></span>
-        </button>
-        <button type="button" class="nav-item" data-view="devices">
-          <span class="nav-icon" data-icon="phone"></span> <span data-i18n="Geräte-Sync">Geräte-Sync</span>
-        </button>
-        <button type="button" class="nav-item" data-view="history">
-          <span class="nav-icon" data-icon="history"></span> <span data-i18n="Verlauf">Verlauf</span>
-        </button>
       </nav>
 
       <div class="sidebar-divider"></div>
@@ -62,6 +44,7 @@
       <div class="sidebar-tools mobile-action-dock">
         <div class="sidebar-tool-wrap">
           <button type="button" id="qrToggleBtn" class="sidebar-tool-btn" data-i18n-title="Freunde" title="Freunde" data-icon="users"></button>
+          <span class="nav-badge tool-badge hidden" id="friendsNavBadge"></span>
         </div>
         <div class="sidebar-tool-wrap">
           <button type="button" id="syncToggleBtn" class="sidebar-tool-btn" data-i18n-title="Geräte-Sync" title="Geräte-Sync" data-icon="phone"></button>
@@ -74,7 +57,9 @@
         <div class="sidebar-tool-wrap">
           <button type="button" id="settingsToggleBtn" class="sidebar-tool-btn" data-i18n-title="Einstellungen" title="Einstellungen" data-icon="settings"></button>
         </div>
-        <a href="downloader.html" class="dock-downloader-link" data-i18n-title="Downloader" title="Downloader" data-icon="download"></a>
+        <div class="sidebar-tool-wrap tool-add-wrap">
+          <a href="downloader.html" class="sidebar-tool-btn tool-add-btn" data-i18n-title="Musik hinzufügen" title="Musik hinzufügen" data-icon="download"></a>
+        </div>
       </div>
 
     </aside>
@@ -96,8 +81,8 @@
         <div id="emptyState" class="empty-state">
           <div class="empty-icon" data-icon="headphones"></div>
           <h2 data-i18n="Noch keine Musik in deiner Bibliothek">Noch keine Musik in deiner Bibliothek</h2>
-          <p data-i18n="Lade Titel im Downloader herunter - sie tauchen dann automatisch hier auf.">Lade Titel im Downloader herunter - sie tauchen dann automatisch hier auf.</p>
-          <a href="downloader.html" class="btn-primary" data-i18n="Zum Downloader">Zum Downloader</a>
+          <p data-i18n="Füge einen Link ein oder importiere Songs von deinem Gerät – sie tauchen dann hier auf.">Füge einen Link ein oder importiere Songs von deinem Gerät – sie tauchen dann hier auf.</p>
+          <a href="downloader.html" class="btn-primary" data-i18n="Musik hinzufügen">Musik hinzufügen</a>
         </div>
 
         <div id="homeView" class="view-section hidden">
@@ -457,15 +442,96 @@
           </div>
         </div>
       </div>
-      <!-- "Musik hinzufuegen" erscheint im Inhaltsbereich - genau dort, wo
-           sonst Home/Bibliothek stehen - statt als eigenes Fenster. Der
-           Rahmen bekommt seine Adresse erst beim ersten Oeffnen. -->
-      <section id="downloaderOverlay" class="downloader-overlay downloader-view hidden" aria-labelledby="downloaderPanelTitle">
-        <div class="right-panel-head">
-          <span id="downloaderPanelTitle" class="downloader-title" data-i18n="Musik hinzufügen">Musik hinzufügen</span>
-          <button type="button" id="downloaderCloseBtn" class="downloader-close" data-i18n-title="Schließen" title="Schließen" data-icon="x"></button>
+      <!-- "Musik hinzufuegen" (v0.5.2 neu geschrieben): eine normale Ansicht
+           der App statt einer eigenen Seite im Rahmen. Logik: add-music.js -->
+      <section id="downloaderOverlay" class="downloader-overlay downloader-view add-view hidden" aria-labelledby="addTitle">
+        <div class="add-scroll" id="addScroll">
+          <header class="add-head">
+            <h1 id="addTitle" class="add-title" data-i18n="Musik hinzufügen">Musik hinzufügen</h1>
+            <button type="button" id="downloaderCloseBtn" class="add-close" data-icon="x" data-i18n-title="Schließen" title="Schließen" aria-label="Schließen"></button>
+          </header>
+
+          <div class="add-tabs" role="tablist" data-i18n-aria-label="Quelle" aria-label="Quelle">
+            <button type="button" role="tab" class="add-tab" data-src="link" aria-selected="true" data-icon="link"><span data-i18n="Link">Link</span></button>
+            <button type="button" role="tab" class="add-tab" data-src="search" aria-selected="false" data-icon="search"><span data-i18n="Suche">Suche</span></button>
+            <button type="button" role="tab" class="add-tab" data-src="local" aria-selected="false" data-icon="folder"><span data-i18n="Vom Gerät">Vom Gerät</span></button>
+          </div>
+
+          <form id="addLinkForm" class="add-input" autocomplete="off" data-src-panel="link">
+            <span class="add-input-ic" data-icon="link" aria-hidden="true"></span>
+            <input id="addUrl" type="text" inputmode="url" enterkeyhint="go" spellcheck="false" autocapitalize="off" data-i18n-placeholder="Link von YouTube Music, YouTube oder Spotify" placeholder="Link von YouTube Music, YouTube oder Spotify" data-i18n-aria-label="Link" aria-label="Link" />
+            <button type="button" id="addPaste" class="add-icon-btn" data-icon="copy" data-i18n-title="Einfügen" title="Einfügen" aria-label="Einfügen"></button>
+            <button type="submit" id="addLoad" class="btn-primary add-go"><span data-i18n="Laden">Laden</span></button>
+          </form>
+          <form id="addSearchForm" class="add-input hidden" autocomplete="off" data-src-panel="search">
+            <span class="add-input-ic" data-icon="search" aria-hidden="true"></span>
+            <input id="addQuery" type="search" enterkeyhint="search" spellcheck="false" data-i18n-placeholder="Titel, Interpret oder eine Zeile aus dem Songtext" placeholder="Titel, Interpret oder eine Zeile aus dem Songtext" data-i18n-aria-label="Suche" aria-label="Suche" />
+            <button type="submit" id="addSearchGo" class="btn-primary add-go"><span data-i18n="Suchen">Suchen</span></button>
+          </form>
+          <div class="add-local hidden" data-src-panel="local">
+            <button type="button" class="add-local-btn" id="addFolder" data-icon="folder"><span><b data-i18n="Ordner wählen">Ordner wählen</b><small data-i18n="Unterordner werden zu Playlists">Unterordner werden zu Playlists</small></span></button>
+            <button type="button" class="add-local-btn" id="addZip" data-icon="upload"><span><b data-i18n="ZIP wählen">ZIP wählen</b><small data-i18n="Backup oder ZIP mit Songs">Backup oder ZIP mit Songs</small></span></button>
+            <p class="add-note" data-i18n="Unterstützt werden MP3, M4A und MP4. Die Originale bleiben unverändert.">Unterstützt werden MP3, M4A und MP4. Die Originale bleiben unverändert.</p>
+          </div>
+
+          <div class="add-options" id="addOptions">
+            <label class="add-opt"><span data-i18n="Format">Format</span>
+              <select id="addFormat"><option value="mp3" data-i18n="Audio">Audio</option><option value="mp4" data-i18n="Video">Video</option></select>
+            </label>
+            <label class="add-opt" id="addQualityWrap"><span data-i18n="Qualität">Qualität</span>
+              <select id="addQuality"></select>
+            </label>
+            <label class="add-opt"><span data-i18n="Gleichzeitig">Gleichzeitig</span>
+              <select id="addParallel"></select>
+            </label>
+            <button type="button" class="add-switch" id="addStudio" role="switch" aria-checked="true" data-i18n-title="Nimmt die saubere Albumfassung statt des Musikvideo-Tons, wenn es sie gibt." title="Nimmt die saubere Albumfassung statt des Musikvideo-Tons, wenn es sie gibt."><span class="add-switch-knob" aria-hidden="true"></span><span data-i18n="Studio-Audio">Studio-Audio</span></button>
+          </div>
+
+          <p class="add-message hidden" id="addMessage" role="status" aria-live="polite"></p>
+
+          <div class="add-empty" id="addEmpty">
+            <div class="add-empty-ic" data-icon="download" aria-hidden="true"></div>
+            <h2 data-i18n="Füge einen Link ein">Füge einen Link ein</h2>
+            <p data-i18n="Playlist, Album oder einzelner Song – alles landet mit Cover in deiner Bibliothek.">Playlist, Album oder einzelner Song – alles landet mit Cover in deiner Bibliothek.</p>
+            <ul class="add-sources">
+              <li><b>YouTube Music</b><code>music.youtube.com/playlist?list=…</code></li>
+              <li><b>YouTube</b><code>youtube.com/watch?v=…</code></li>
+              <li><b>Spotify</b><code>open.spotify.com/playlist/…</code></li>
+            </ul>
+            <p class="add-note" data-i18n="Nur für Inhalte verwenden, an denen du die Rechte besitzt.">Nur für Inhalte verwenden, an denen du die Rechte besitzt.</p>
+          </div>
+
+          <div class="add-loading hidden" id="addLoading" aria-hidden="true">
+            <div class="add-sk-hero"></div><i></i><i></i><i></i><i></i><i></i>
+          </div>
+
+          <div class="add-results hidden" id="addResults">
+            <div class="add-hero">
+              <img id="addCover" class="add-cover" alt="" />
+              <div class="add-hero-text">
+                <span class="add-kind" id="addKind"></span>
+                <h2 class="add-list-title" id="addListTitle"></h2>
+                <span class="add-meta" id="addMeta"></span>
+              </div>
+            </div>
+            <div class="add-toolbar">
+              <button type="button" class="btn-secondary" id="addSelectAll"><span></span></button>
+              <button type="button" class="btn-primary add-start" id="addStart" data-icon="download"><span></span></button>
+            </div>
+            <ul class="add-list" id="addList"></ul>
+          </div>
         </div>
-        <iframe id="downloaderFrame" class="downloader-frame" title="Musik hinzufügen"></iframe>
+
+        <div class="add-dock hidden" id="addDock" role="status" aria-live="polite">
+          <div class="add-dock-bar"><i id="addDockFill"></i></div>
+          <div class="add-dock-row">
+            <div class="add-dock-text"><b id="addDockHead"></b><span id="addDockSub"></span></div>
+            <button type="button" class="add-icon-btn" id="addPause" data-icon="pause" data-i18n-title="Pausieren" title="Pausieren" aria-label="Pausieren"></button>
+            <button type="button" class="btn-secondary" id="addStop"><span data-i18n="Abbrechen">Abbrechen</span></button>
+            <button type="button" class="btn-secondary hidden" id="addRetry"><span data-i18n="Fehlgeschlagene erneut">Fehlgeschlagene erneut</span></button>
+            <button type="button" class="add-icon-btn hidden" id="addDockClose" data-icon="x" data-i18n-title="Schließen" title="Schließen" aria-label="Schließen"></button>
+          </div>
+        </div>
       </section>
     </main>
 
@@ -606,6 +672,16 @@
                 <button type="button" class="lang-switch-btn" role="radio" data-mode="system" data-i18n="System">System</button>
                 <button type="button" class="lang-switch-btn" role="radio" data-mode="light" data-i18n="Hell">Hell</button>
                 <button type="button" class="lang-switch-btn" role="radio" data-mode="dark" data-i18n="Dunkel">Dunkel</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Songtext-Symbol">Songtext-Symbol</div>
+                <div class="settings-row-desc" data-i18n="Wie der Songtext-Knopf aussieht">Wie der Songtext-Knopf aussieht</div>
+              </div>
+              <div class="lang-switch segmented" id="lyricsIconSwitch" role="radiogroup" data-i18n-aria-label="Songtext-Symbol" aria-label="Songtext-Symbol">
+                <button type="button" class="lang-switch-btn" role="radio" data-lyrics-icon-choice="lyrics" data-i18n="Sprechblase">Sprechblase</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-lyrics-icon-choice="mic" data-i18n="Mikrofon">Mikrofon</button>
               </div>
             </div>
             <div class="settings-row">
@@ -936,6 +1012,37 @@
               </div>
               <button type="button" class="btn-secondary" data-open-view="health" data-icon="activity"><span data-i18n="Öffnen">Öffnen</span></button>
             </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Duplikate">Duplikate</div>
+                <div class="settings-row-desc" data-i18n="Doppelte Titel finden und aufräumen.">Doppelte Titel finden und aufräumen.</div>
+              </div>
+              <button type="button" class="btn-secondary" data-open-view="duplicates" data-icon="copy"><span data-i18n="Öffnen">Öffnen</span></button>
+            </div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-group-title" data-i18n="Hören und Geräte">Hören und Geräte</div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Statistik">Statistik</div>
+                <div class="settings-row-desc" data-i18n="Hörzeit, Top-Songs und Top-Interpreten.">Hörzeit, Top-Songs und Top-Interpreten.</div>
+              </div>
+              <button type="button" class="btn-secondary" data-open-view="stats" data-icon="chart"><span data-i18n="Öffnen">Öffnen</span></button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Verlauf">Verlauf</div>
+                <div class="settings-row-desc" data-i18n="Was du zuletzt gehört hast.">Was du zuletzt gehört hast.</div>
+              </div>
+              <button type="button" class="btn-secondary" data-open-view="history" data-icon="history"><span data-i18n="Öffnen">Öffnen</span></button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Geräte-Sync">Geräte-Sync</div>
+                <div class="settings-row-desc" data-i18n="Playlists zwischen PC und Handy übertragen.">Playlists zwischen PC und Handy übertragen.</div>
+              </div>
+              <button type="button" class="btn-secondary" data-open-view="devices" data-icon="phone"><span data-i18n="Öffnen">Öffnen</span></button>
+            </div>
           </div>
         </section>
         <section class="settings-section" data-cat="system" data-desktop-only>
@@ -1250,10 +1357,6 @@
     <div class="mobile-more-card">
       <div class="mobile-more-grip" aria-hidden="true"></div>
       <button type="button" class="nav-item" data-view="friends"><span class="nav-icon" data-icon="users"></span><span data-i18n="Freunde">Freunde</span></button>
-      <button type="button" class="nav-item" data-view="devices"><span class="nav-icon" data-icon="phone"></span><span data-i18n="Geräte-Sync">Geräte-Sync</span></button>
-      <button type="button" class="nav-item" data-view="history"><span class="nav-icon" data-icon="history"></span><span data-i18n="Verlauf">Verlauf</span></button>
-      <button type="button" class="nav-item" data-view="duplicates"><span class="nav-icon" data-icon="copy"></span><span data-i18n="Duplikate">Duplikate</span></button>
-      <button type="button" class="nav-item" data-view="stats"><span class="nav-icon" data-icon="chart"></span><span data-i18n="Statistik">Statistik</span></button>
       <button type="button" class="nav-item" data-more-click="eqDockBtn"><span class="nav-icon" data-icon="sliders"></span><span data-i18n="Equalizer">Equalizer</span></button>
       <button type="button" class="nav-item" data-more-click="settingsToggleBtn"><span class="nav-icon" data-icon="settings"></span><span data-i18n="Einstellungen">Einstellungen</span></button>
     </div>
@@ -1269,7 +1372,7 @@
         <div id="pbNextUp" class="pb-next-up hidden"></div>
       </div>
       <button id="pbLike" class="pb-like" data-i18n-title="Merken" title="Merken" data-icon="heart"></button>
-      <button id="pbLyrics" class="pb-lyrics" data-i18n-title="Songtext anzeigen" title="Songtext anzeigen" data-icon="lyrics"></button>
+      <button id="pbLyrics" class="pb-lyrics" data-i18n-title="Songtext anzeigen" title="Songtext anzeigen" data-icon="lyrics" data-lyrics-icon></button>
       <button id="pbVideo" class="pb-video hidden" data-i18n-title="Video ansehen" title="Video ansehen" data-icon="video"></button>
       <button id="pbQueue" class="pb-queue" data-i18n-title="Warteschlange anzeigen" title="Warteschlange anzeigen"></button>
     </div>
@@ -1375,7 +1478,7 @@
     </div>
     <div class="np-full-chips">
       <button type="button" class="np-chip" id="npFullLike" data-icon="heart"><span data-i18n="Merken">Merken</span></button>
-      <button type="button" class="np-chip" id="npFullLyrics" data-icon="lyrics"><span data-i18n="Songtext">Songtext</span></button>
+      <button type="button" class="np-chip" id="npFullLyrics" data-icon="lyrics" data-lyrics-icon><span data-i18n="Songtext">Songtext</span></button>
       <button type="button" class="np-chip hidden" id="npFullVideo" data-icon="video"><span data-i18n="Video">Video</span></button>
     </div>
     <div class="np-full-progress" id="npFullProgress" role="slider" tabindex="0" aria-label="Position im Song" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -1449,11 +1552,13 @@
   <script src="desktop-settings.js"></script>
   <script src="now-playing-full.js"></script>
   <script src="party-guest.js"></script>
+  <script src="add-music.js"></script>
   <script src="friends.js"></script>
   <script src="mobile-ui.js"></script>
   <script src="back-stack.js"></script>
   <script src="back-nav.js"></script>
   <script src="settings-ui.js"></script>
+  <script src="setup.js"></script>
   <script src="update-dialog.js"></script>
   <script src="updater.js"></script>
   <script type="module" src="potoken-init.js"></script>
