@@ -290,3 +290,41 @@
     pullStartY = null;
   });
 })();
+
+/* Echte Oberkante der unteren Leisten messen (Player-Leiste bzw. Tab-
+   Leiste, falls nichts spielt) und als --mobile-chrome-bottom ablegen.
+   Songtext, Musik hinzufuegen und Warteschlange enden genau darueber -
+   die frueher feste Rechnung im CSS passte nicht zur echten Hoehe der
+   Leiste, die je nach Inhalt waechst. */
+(function () {
+  "use strict";
+  const mq = window.matchMedia("(max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse)");
+  const anchor = document.querySelector(".player-bar-anchor");
+  const tabbar = document.getElementById("mobileTabbar");
+  if (!anchor || !tabbar) return;
+  let raf = 0;
+  function measure() {
+    raf = 0;
+    if (!mq.matches) return;
+    const bar = anchor.querySelector(".player-bar:not(.hidden)");
+    const barVisible = !anchor.classList.contains("player-hidden") && bar && bar.offsetHeight > 0
+      && !document.body.classList.contains("mobile-bars-hidden");
+    // Am Rahmen (anchor) messen, nicht an der Leiste selbst: deren
+    // Einblend-Animation verschiebt sie kurzzeitig per transform.
+    const top = barVisible ? anchor.getBoundingClientRect().top : tabbar.getBoundingClientRect().top;
+    const gap = Math.max(0, Math.round(window.innerHeight - top + 8));
+    document.documentElement.style.setProperty("--mobile-chrome-bottom", gap + "px");
+  }
+  const schedule = () => { if (!raf) raf = requestAnimationFrame(measure); };
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(schedule);
+    ro.observe(anchor);
+    ro.observe(tabbar);
+  }
+  new MutationObserver(schedule).observe(anchor, { attributes: true, attributeFilter: ["class"], subtree: true });
+  window.addEventListener("resize", schedule);
+  anchor.addEventListener("animationend", schedule);
+  anchor.addEventListener("transitionend", schedule);
+  mq.addEventListener("change", schedule);
+  schedule();
+})();

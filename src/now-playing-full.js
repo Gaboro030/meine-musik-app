@@ -53,7 +53,8 @@
     ui.play.setAttribute("aria-label", playing ? tr("Pausieren") : tr("Abspielen"));
     ui.shuffle.classList.toggle("active", src.shuffle.classList.contains("active"));
     const mode = src.repeat.dataset.mode || "off";
-    ui.repeat.classList.toggle("active", mode !== "off");
+    ui.repeat.classList.toggle("active", mode === "one");
+    ui.repeat.title = src.repeat.title;
     setIcon(ui.repeat, mode === "one" ? "repeat-one" : "repeat");
     ui.like.classList.toggle("active", src.like.classList.contains("active"));
     ui.video.classList.toggle("hidden", src.video.classList.contains("hidden"));

@@ -187,6 +187,45 @@
 
   showCat(currentCat());
 
+  /* ---------- Seiten aus den Einstellungen oeffnen ----------
+     Papierkorb, Health-Check, Duplikate, Statistik, Verlauf, Geraete-Sync
+     stehen nicht mehr in der Seitenleiste: "Oeffnen" schliesst die
+     Einstellungen und zeigt die Seite. (Lag vorher in backup.js, das ohne
+     Backend ganz abbricht - dann gingen auch diese Knoepfe nicht.) */
+  panes.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-open-view]");
+    if (!b) return;
+    const close = document.getElementById("settingsModalClose");
+    if (close) close.click();
+    if (typeof showView === "function") showView(b.dataset.openView);
+  });
+
+  /* ---------- Songtext-Symbol: Sprechblase oder Mikrofon ---------- */
+  const LYRICS_ICON_KEY = "lyricsIcon";
+  const lyricsSwitch = document.getElementById("lyricsIconSwitch");
+  function applyLyricsIcon() {
+    const name = localStorage.getItem(LYRICS_ICON_KEY) === "mic" ? "mic" : "lyrics";
+    document.querySelectorAll("[data-lyrics-icon]").forEach((el) => {
+      if (el.dataset.icon === name) return;
+      el.dataset.icon = name;
+      const first = el.firstElementChild;
+      if (first && first.classList && first.classList.contains("ic")) first.remove();
+      if (window.hydrateIcons) window.hydrateIcons(el.parentElement);
+    });
+    if (lyricsSwitch) lyricsSwitch.querySelectorAll("[data-lyrics-icon-choice]").forEach((b) => {
+      const on = b.dataset.lyricsIconChoice === name;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-checked", String(on));
+    });
+  }
+  if (lyricsSwitch) lyricsSwitch.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-lyrics-icon-choice]");
+    if (!b) return;
+    try { localStorage.setItem(LYRICS_ICON_KEY, b.dataset.lyricsIconChoice); } catch (_) {}
+    applyLyricsIcon();
+  });
+  applyLyricsIcon();
+
   /* ---------- Theme-Auswahl einklappbar ----------
      Eingeklappt steht nur das aktuelle Theme da, der Pfeil klappt die
      ganze Liste aus. Der Name folgt jeder Theme-Aenderung (auch aus dem

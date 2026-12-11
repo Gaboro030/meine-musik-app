@@ -214,14 +214,4 @@
     );
   }
 
-  // Papierkorb / Health-Check sind von der Seitenleiste in die
-  // Einstellungen gewandert: Knopf schliesst die Einstellungen und oeffnet
-  // die Ansicht.
-  document.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-open-view]");
-    if (!b) return;
-    const close = document.getElementById("settingsModalClose");
-    if (close) close.click();
-    if (typeof showView === "function") showView(b.dataset.openView);
-  });
 })();
