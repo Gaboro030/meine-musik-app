@@ -30,6 +30,10 @@
     "Verlauf": "History",
     "Verlauf löschen": "Clear history",
 
+    // ----- v0.5.3 -----
+    "Tippen zum Weiterhören": "Tap to keep listening",
+    "Spitzen im Takt": "Beat spikes",
+    "Kleine Ausschläge entlang der Linie, die mit der Musik mitgehen": "Small spikes along the line that move with the music",
     // ----- v0.5.2 -----
     "Füge einen Link ein oder importiere Songs von deinem Gerät – sie tauchen dann hier auf.": "Paste a link or import songs from your device – they'll show up here.",
     "Songtext-Symbol": "Lyrics icon",

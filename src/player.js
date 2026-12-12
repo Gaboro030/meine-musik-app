@@ -3983,40 +3983,229 @@ function measureSliderTracks() {
    Schleife treibt das optionale Beat-Leuchten (tiefe Frequenzen aus dem
    Analyser, der ohnehin im Audio-Graphen haengt). */
 let smoothRafId = 0;
-let beatAvg = 0;
 let beatLevel = 0;
 let beatBuf = null;
+let beatHistory = [];
+let lastBeatAt = 0;
+let lastGlowT = 0;
+var beatAnalyser = null; // entsteht in initAudioGraph()
+let inSmoothFrame = false; // waehrend eines Animationsbilds: paintProgress zeichnet die Striche nicht selbst
 function smoothProgressFrame() {
   smoothRafId = 0;
+  inSmoothFrame = true;
+  try {
+    smoothProgressFrameBody();
+  } finally {
+    inSmoothFrame = false;
+  }
+}
+function smoothProgressFrameBody() {
   if (audioEl.paused || document.hidden) {
     pbProgressWrap.style.setProperty("--beat", "0");
+    // Striche sinken weich in die Linie zurueck, statt zu verschwinden.
+    if (beatSpikesEnabled && !document.hidden && drawBeatSpikes(null)) {
+      smoothRafId = requestAnimationFrame(smoothProgressFrame);
+    } else {
+      clearBeatSpikes();
+    }
     return;
   }
   if (!isSeeking && audioEl.duration && isFinite(audioEl.duration)) {
     renderProgress(audioEl.currentTime / audioEl.duration, true);
   }
-  if (beatGlowEnabled && typeof visualizerAnalyser !== "undefined" && visualizerAnalyser) {
-    if (!beatBuf || beatBuf.length !== visualizerAnalyser.frequencyBinCount) {
-      beatBuf = new Uint8Array(visualizerAnalyser.frequencyBinCount);
+  if ((beatGlowEnabled || beatSpikesEnabled) && beatAnalyser) {
+    if (!beatBuf || beatBuf.length !== beatAnalyser.frequencyBinCount) {
+      beatBuf = new Uint8Array(beatAnalyser.frequencyBinCount);
     }
-    visualizerAnalyser.getByteFrequencyData(beatBuf);
-    // Bass: die untersten ~6 Baender (bei 44,1 kHz und fftSize 2048
-    // grob 0-130 Hz) - dort sitzen Kick und Bass.
-    let e = 0;
-    const n = Math.min(6, beatBuf.length);
-    for (let i = 0; i < n; i++) e += beatBuf[i];
-    e /= n * 255;
-    beatAvg = beatAvg * 0.95 + e * 0.05;
-    if (e > beatAvg * 1.25 && e > 0.35) beatLevel = 1;
-    else beatLevel *= 0.88;
-    pbProgressWrap.style.setProperty("--beat", beatLevel.toFixed(3));
+    beatAnalyser.getByteFrequencyData(beatBuf);
+    {
+      // Bass-Energie (Baender 1-4, ca. 43-170 Hz) gegen den Durchschnitt
+      // der letzten ~0,7 s: ein Schlag ist ein deutlicher Sprung darueber.
+      let e = 0;
+      for (let i = 1; i <= 4; i++) e += beatBuf[i];
+      e /= 4 * 255;
+      // Durchschnitt ueber die letzten 0,7 s - nach ZEIT, nicht nach Bildern
+      // (bei 144/240 Hz waeren 43 Bilder viel zu kurz).
+      const now = performance.now();
+      beatHistory.push([now, e]);
+      while (beatHistory.length && now - beatHistory[0][0] > 700) beatHistory.shift();
+      const mean = beatHistory.reduce((a, x) => a + x[1], 0) / beatHistory.length;
+      const dtGlow = lastGlowT ? Math.min(4, (now - lastGlowT) / 16.667) : 1;
+      lastGlowT = now;
+      if (e > mean * 1.15 && e - mean > 0.04 && e > 0.25 && now - lastBeatAt > 250) {
+        beatLevel = Math.min(1, 0.6 + (e - mean) * 4);
+        lastBeatAt = now;
+        if (beatSpikesEnabled) {
+          spikeBeat = beatLevel;
+          spikesOnBeat(beatLevel);
+        }
+      } else {
+        beatLevel *= Math.pow(0.93, dtGlow); // nachgluehen, unabhaengig von der Bildrate
+      }
+      pbProgressWrap.style.setProperty("--beat", beatLevel.toFixed(3));
+    }
+    if (beatSpikesEnabled && progressStyle !== "wave") drawBeatSpikes(beatBuf);
   }
   smoothRafId = requestAnimationFrame(smoothProgressFrame);
 }
+/* "Spitzen im Takt"
+   - EIN Umriss: der gespielte Teil der Linie und alle Striche sind ein
+     einziger SVG-Pfad. Die Striche wachsen mit weichen Rundungen aus der
+     Linie heraus - keine Kanten, keine sichtbaren Fuesse. Die normale
+     gespielte Linie (CSS) ist dann ausgeblendet, der Rest der Linie bleibt.
+   - Nur nach oben, nur auf dem schon gespielten Teil (links bis zum Punkt).
+   - Feder: jeder Strich hat Position und Geschwindigkeit und schwingt
+     leicht nach, statt starr dem Spektrum zu folgen.
+   - Beat-Welle: bei jedem Schlag laeuft ein Impuls von links bis zum Punkt.
+   - Leuchten: Spitzen faerben sich im Takt in die Akzentfarbe, dazu ein
+     Schein (--spike-beat, styles.css).
+   Alles nach Zeit gerechnet, nicht pro Bild (144/240-Hz-Bildschirme). */
+var pbSpikesSvg = document.getElementById("pbSpikesCanvas");
+var pbSpikesPath = document.getElementById("pbSpikesPath");
+var pbSpikesGrad = document.getElementById("pbSpikesGrad");
+let spikesPos = null;
+let spikesVel = null;
+let spikesLastT = 0;
+let spikesBox = "";
+let spikesWaveAt = -1e9; // Zeitpunkt des letzten Schlags (Welle)
+let spikesWaveAmp = 0;
+let spikeBeat = 0;       // 0..1, fuers Leuchten der Striche
+
+// Feste "Persoenlichkeit" je Strich: manche schlagen immer laenger aus.
+const spikeWeight = (i) => {
+  const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
+  return 0.45 + (x - Math.floor(x)) * 0.55;
+};
+const r1 = (n) => Math.round(n * 10) / 10;
+
+function ensureSpikeArrays(n) {
+  if (spikesPos && spikesPos.length >= n) return;
+  const size = Math.max(n, 16);
+  const p = new Float32Array(size);
+  const v = new Float32Array(size);
+  if (spikesPos) {
+    p.set(spikesPos.subarray(0, Math.min(spikesPos.length, size)));
+    v.set(spikesVel.subarray(0, Math.min(spikesVel.length, size)));
+  }
+  spikesPos = p;
+  spikesVel = v;
+}
+
+/* Vom Beat-Erkenner aufgerufen: Welle starten. */
+function spikesOnBeat(strength) {
+  spikesWaveAt = performance.now();
+  spikesWaveAmp = Math.min(0.55, 0.25 + strength * 0.4);
+}
+
+/* freq = null: keine Musik (Pause) - alles federt in die Linie zurueck.
+   Rueckgabe: ob noch etwas in Bewegung bzw. zu sehen ist. */
+function drawBeatSpikes(freq) {
+  if (!pbSpikesSvg || !pbSpikesPath) return false;
+  const w = pbSpikesSvg.clientWidth;
+  const h = pbSpikesSvg.clientHeight;
+  if (!w || !h) return false;
+  const box = `0 0 ${w} ${h}`;
+  if (box !== spikesBox) {
+    pbSpikesSvg.setAttribute("viewBox", box);
+    spikesBox = box;
+  }
+  const now = performance.now();
+  const dt = spikesLastT ? Math.min(4, (now - spikesLastT) / 16.667) : 1; // in 60-Hz-Bildern
+  spikesLastT = now;
+
+  // Geometrie (CSS-Pixel). Das SVG ragt oben 14px und unten 9px ueber die
+  // 18px-Leiste: Linienmitte = 18px ueber der Unterkante.
+  const mid = h - 18;
+  const top = mid - 2, bot = mid + 2, cap = 2;
+  const pitch = 8, halfBase = 2.6, halfTip = 1, fillet = 1.4;
+  const maxLen = top - 1;
+  const playedX = Math.max(0, lastProgressPct * w);
+  if (pbSpikesGrad) {
+    pbSpikesGrad.setAttribute("y1", String(bot));
+    pbSpikesGrad.setAttribute("y2", String(Math.max(0, top - maxLen)));
+  }
+
+  const first = cap + halfBase + fillet + 1;
+  const bars = Math.max(0, Math.floor((playedX - first - cap - halfBase - fillet) / pitch) + 1);
+  ensureSpikeArrays(bars);
+  const usable = freq ? Math.floor(freq.length * 0.55) : 0;
+  // Beat-Welle: Impuls wandert in ~380 ms von links bis zum Punkt.
+  const waveAge = now - spikesWaveAt;
+  const waveX = (waveAge / 380) * Math.max(playedX, 1);
+  const waveFade = Math.max(0, 1 - waveAge / 650);
+  // Feder: Steifigkeit/Daempfung pro 60-Hz-Bild, in kleine Schritte geteilt.
+  const k = 0.16, damp = 0.72;
+  const steps = Math.max(1, Math.ceil(dt));
+  const sdt = dt / steps;
+  // Schein im Takt klingt nach Zeit ab.
+  spikeBeat *= Math.pow(0.9, dt);
+
+  let d = "";
+  let moving = false;
+  // Linker Linienanfang mit runder Kappe.
+  if (playedX > cap * 2) {
+    d += `M${r1(cap)} ${r1(bot)}A${cap} ${cap} 0 0 1 ${r1(cap)} ${r1(top)}`;
+  }
+  for (let i = 0; i < bars; i++) {
+    let target = 0;
+    const cx = first + i * pitch;
+    if (freq) {
+      const idx = Math.min(usable - 1, Math.floor(Math.pow(i / Math.max(bars, 1), 1.7) * usable) + 1);
+      target = (Math.max(0, freq[idx] / 255 - 0.18) / 0.82) * spikeWeight(i);
+      // Welle obendrauf (Gauss-Buckel um waveX)
+      if (waveFade > 0) {
+        const dx = (cx - waveX) / 26;
+        target += spikesWaveAmp * waveFade * Math.exp(-dx * dx);
+      }
+      target = Math.min(1, target);
+    }
+    let p = spikesPos[i], v = spikesVel[i];
+    for (let sI = 0; sI < steps; sI++) {
+      v = (v + (target - p) * k * sdt) * Math.pow(damp, sdt);
+      p += v * sdt;
+    }
+    if (p < 0) { p = 0; v = Math.max(0, v); }
+    spikesPos[i] = p;
+    spikesVel[i] = v;
+    if (p > 0.004 || Math.abs(v) > 0.002) moving = true;
+    const len = p * maxLen;
+    if (len < 0.8 || playedX <= cap * 2) continue;
+    // Strich: Hohlkehle aus der Linie, Flanke nach oben, runde Kuppe, zurueck.
+    const tipY = top - len + halfTip;
+    const sideY = top - Math.min(len * 0.35, 3);
+    d += `L${r1(cx - halfBase - fillet)} ${r1(top)}`
+      + `Q${r1(cx - halfBase)} ${r1(top)} ${r1(cx - halfBase)} ${r1(sideY)}`
+      + `Q${r1(cx - halfBase * 0.9)} ${r1(top - len * 0.7)} ${r1(cx - halfTip)} ${r1(tipY)}`
+      + `A${halfTip} ${halfTip} 0 0 1 ${r1(cx + halfTip)} ${r1(tipY)}`
+      + `Q${r1(cx + halfBase * 0.9)} ${r1(top - len * 0.7)} ${r1(cx + halfBase)} ${r1(sideY)}`
+      + `Q${r1(cx + halfBase)} ${r1(top)} ${r1(cx + halfBase + fillet)} ${r1(top)}`;
+  }
+  // Rechtes Ende der gespielten Linie (unter dem Punkt) und zurueck.
+  if (playedX > cap * 2) {
+    const end = Math.max(cap, playedX);
+    d += `L${r1(end - cap)} ${r1(top)}A${cap} ${cap} 0 0 1 ${r1(end - cap)} ${r1(bot)}Z`;
+  }
+  pbSpikesPath.setAttribute("d", d);
+  pbProgressWrap.style.setProperty("--spike-beat", spikeBeat.toFixed(3));
+  return moving || spikeBeat > 0.01;
+}
+function clearBeatSpikes() {
+  if (spikesPos) { spikesPos.fill(0); spikesVel.fill(0); }
+  spikesLastT = 0;
+  spikeBeat = 0;
+  // Gespielte Linie trotzdem zeigen (sie ist Teil des SVG-Umrisses).
+  if (beatSpikesEnabled && progressStyle !== "wave") drawBeatSpikes(null);
+  else if (pbSpikesPath) pbSpikesPath.setAttribute("d", "");
+}
+
 function startSmoothProgress() {
   if (!smoothRafId && !audioEl.paused && !document.hidden) smoothRafId = requestAnimationFrame(smoothProgressFrame);
 }
 ["play", "playing", "seeked", "loadedmetadata"].forEach((ev) => audioEl.addEventListener(ev, startSmoothProgress));
+// Pause: die Schleife noch laufen lassen, bis die Striche zurueckgesunken sind.
+audioEl.addEventListener("pause", () => {
+  if (beatSpikesEnabled && !smoothRafId && !document.hidden) smoothRafId = requestAnimationFrame(smoothProgressFrame);
+});
 document.addEventListener("visibilitychange", startSmoothProgress);
 
 function setProgressStyle(style) {
@@ -4029,6 +4218,16 @@ function setProgressStyle(style) {
   }
   paintProgress(lastProgressPct);
 }
+function setBeatSpikesEnabled(on) {
+  beatSpikesEnabled = !!on;
+  localStorage.setItem(BEAT_SPIKES_KEY, on ? "1" : "0");
+  document.documentElement.classList.toggle("beat-spikes", beatSpikesEnabled);
+  if (!on) clearBeatSpikes();
+  startSmoothProgress();
+  // Beim Pausieren gestartet: Schleife trotzdem anwerfen, damit Ein-/
+  // Ausblenden weich laeuft.
+  if (!smoothRafId && on && !document.hidden) smoothRafId = requestAnimationFrame(smoothProgressFrame);
+}
 function setBeatGlowEnabled(on) {
   beatGlowEnabled = !!on;
   localStorage.setItem(BEAT_GLOW_KEY, on ? "1" : "0");
@@ -4039,6 +4238,7 @@ function setBeatGlowEnabled(on) {
 (function wireProgressSettings() {
   const sw = document.getElementById("progressStyleSwitch");
   const glow = document.getElementById("beatGlowToggle");
+  const spikes = document.getElementById("beatSpikesToggle");
   const render = () => {
     if (sw) sw.querySelectorAll("[data-style]").forEach((b) => {
       const on = b.dataset.style === progressStyle;
@@ -4049,11 +4249,19 @@ function setBeatGlowEnabled(on) {
       glow.classList.toggle("active", beatGlowEnabled);
       glow.setAttribute("aria-checked", String(beatGlowEnabled));
     }
+    if (spikes) {
+      spikes.classList.toggle("active", beatSpikesEnabled);
+      spikes.setAttribute("aria-checked", String(beatSpikesEnabled));
+    }
   };
   if (sw) sw.addEventListener("click", (e) => {
     const b = e.target.closest("[data-style]");
     if (!b) return;
     setProgressStyle(b.dataset.style);
+    render();
+  });
+  if (spikes) spikes.addEventListener("click", () => {
+    setBeatSpikesEnabled(!beatSpikesEnabled);
     render();
   });
   if (glow) glow.addEventListener("click", () => {
@@ -4081,13 +4289,19 @@ const PROGRESS_STYLE_KEY = "progressStyle";
 const BEAT_GLOW_KEY = "progressBeatGlow";
 var progressStyle = localStorage.getItem(PROGRESS_STYLE_KEY) === "wave" ? "wave" : "line";
 var beatGlowEnabled = localStorage.getItem(BEAT_GLOW_KEY) === "1";
+const BEAT_SPIKES_KEY = "progressBeatSpikes";
+var beatSpikesEnabled = localStorage.getItem(BEAT_SPIKES_KEY) === "1";
 document.documentElement.classList.toggle("progress-wave", progressStyle === "wave");
 document.documentElement.classList.toggle("beat-glow", beatGlowEnabled);
+document.documentElement.classList.toggle("beat-spikes", beatSpikesEnabled);
 
 function paintProgress(pct) {
   placeHandle(pbProgressHandle, progressTrackWidth, pct);
   if (progressStyle === "wave") drawWaveform();
   else pbProgressBar.style.transform = `scaleX(${pct})`;
+  // Striche an, aber gerade keine Animation (Pause, Ziehen): die gespielte
+  // Linie ist Teil des SVG-Umrisses und muss trotzdem mitwandern.
+  if (beatSpikesEnabled && progressStyle !== "wave" && !smoothRafId && !inSmoothFrame && pbSpikesPath) drawBeatSpikes(null);
   // Nur bei Änderung schreiben - paintProgress läuft beim Ziehen pro Bild.
   const aria = Math.round(pct * 100);
   if (aria !== lastAriaProgress) {
@@ -5011,6 +5225,16 @@ function initAudioGraph() {
   visualizerAnalyser = audioCtx.createAnalyser();
   visualizerAnalyser.fftSize = 128;
   visualizerAnalyser.smoothingTimeConstant = 0.8;
+
+  // Eigener, feiner Analyser fuer Beat-Leuchten und -Spitzen: 1024er FFT
+  // (~43 Hz pro Band, also echter Bass in den untersten Baendern) und
+  // KEINE Glaettung - der Visualizer-Analyser oben buegelte Schlaege weg,
+  // deshalb sprang das Leuchten vorher fast nie an. Haengt nur lauschend
+  // am masterGain, nicht im Signalweg.
+  beatAnalyser = audioCtx.createAnalyser();
+  beatAnalyser.fftSize = 1024;
+  beatAnalyser.smoothingTimeConstant = 0;
+  masterGain.connect(beatAnalyser);
 
   // Eigene Lautstärke als ALLERLETZTES Glied - siehe "Lautstärke" bei
   // applyVolume(). Hinter dem Analyser, damit Visualizer und
@@ -8382,9 +8606,26 @@ function trackPartyHistory() {
   });
 }
 
+let partyCoverSentFor = "";
+let partyCoverSentAt = 0;
+let hostEndedAt = 0;
+[audioElA, audioElB].forEach((el) => el.addEventListener("ended", () => { if (el === audioEl) hostEndedAt = Date.now(); }));
 function sendPartyHeartbeat() {
   if (!partyModeActive) return;
   trackPartyHistory();
+  // Cover nur bei Aenderung mitschicken (party.rs behaelt es sonst) - und
+  // zur Sicherheit alle 30 s erneut: ging der erste Versand verloren oder
+  // kam das Cover erst spaeter dazu, haetten Gaeste sonst keins.
+  const cover = nowPlayingMeta?.cover || null;
+  const trackKey = `${nowPlayingMeta?.playlist || ""}::${nowPlayingMeta?.file || ""}::${cover ? cover.length : 0}`;
+  const sendCover = trackKey !== partyCoverSentFor || Date.now() - partyCoverSentAt > 30000;
+  if (sendCover) {
+    partyCoverSentFor = trackKey;
+    partyCoverSentAt = Date.now();
+  }
+  // Titelende: kurz noch als "laeuft" melden, bis der naechste Titel
+  // startet. Bleibt es laenger beendet, ist die Wiedergabe wirklich aus.
+  const justEnded = audioEl.ended && Date.now() - hostEndedAt < 5000;
   fetch("/api/party/state", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -8394,10 +8635,12 @@ function sendPartyHeartbeat() {
       file: nowPlayingMeta?.file || "",
       title: nowPlayingMeta?.title || "",
       artist: nowPlayingMeta?.artist || "",
-      cover: nowPlayingMeta?.cover || null,
+      ...(sendCover ? { cover } : {}),
       stream_url: nowPlayingMeta?.stream_url || "",
       position: audioEl.currentTime || 0,
-      playing: !audioEl.paused,
+      // Am Titelende ist das Element kurz "pausiert", bis der naechste Titel
+      // geladen ist - das ist kein Anhalten, der Empfaenger soll weiterlaufen.
+      playing: !audioEl.paused || justEnded,
     }),
   }).catch(() => {});
 }
@@ -8414,6 +8657,7 @@ function setPartyMode(active) {
   clearInterval(partyHeartbeatTimer);
   if (active) {
     partyHistory = [];
+    partyCoverSentFor = ""; // neue Party: Cover beim ersten Takt mitschicken
     loadPartyChat();
     sendPartyHeartbeat();
     partyHeartbeatTimer = setInterval(sendPartyHeartbeat, 2000);
@@ -8523,8 +8767,14 @@ partySaveHistoryBtn.addEventListener("click", savePartyHistoryAsPlaylist);
 partyModeBtn.addEventListener("click", () => setPartyMode(!partyModeActive));
 // Track changes and pause/play should reach guests immediately, not just
 // on the next 2s tick.
-audioEl.addEventListener("play", sendPartyHeartbeat);
-audioEl.addEventListener("pause", sendPartyHeartbeat);
+// Beide Player-Elemente: beim Ueberblenden tauschen sie die Rollen, vorher
+// hoerte nur das erste mit. "playing" statt nur "play": erst dann laeuft der
+// neue Titel wirklich, und der Empfaenger soll genau dann wechseln.
+[audioElA, audioElB].forEach((el) => {
+  ["play", "playing", "pause", "seeked", "loadedmetadata"].forEach((ev) =>
+    el.addEventListener(ev, () => { if (el === audioEl) sendPartyHeartbeat(); })
+  );
+});
 
 /* ===== Realtime bus: collaborative queue + remote hotkeys =====
    Single shared SSE connection - /guest also listens on the same

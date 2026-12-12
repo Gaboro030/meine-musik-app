@@ -764,6 +764,13 @@
               </div>
               <button type="button" id="beatGlowToggle" class="toggle-switch" role="switch" aria-checked="false" data-i18n-aria-label="Im Takt leuchten" aria-label="Im Takt leuchten"></button>
             </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Spitzen im Takt">Spitzen im Takt</div>
+                <div class="settings-row-desc" data-i18n="Kleine Ausschläge entlang der Linie, die mit der Musik mitgehen">Kleine Ausschläge entlang der Linie, die mit der Musik mitgehen</div>
+              </div>
+              <button type="button" id="beatSpikesToggle" class="toggle-switch" role="switch" aria-checked="false" data-i18n-aria-label="Spitzen im Takt" aria-label="Spitzen im Takt"></button>
+            </div>
           </div>
           <div class="settings-group">
             <div class="settings-group-title" data-i18n="Übergänge">Übergänge</div>
@@ -1390,6 +1397,15 @@
         <div class="pb-progress-wrap" id="pbProgressWrap" tabindex="0" role="slider" aria-label="Position im Song" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
           <div class="pb-progress-track">
             <canvas id="pbWaveformCanvas" class="pb-waveform-canvas"></canvas>
+            <svg id="pbSpikesCanvas" class="pb-spikes-canvas" aria-hidden="true" focusable="false">
+              <defs>
+                <linearGradient id="pbSpikesGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="0">
+                  <stop offset="0" class="spk-stop-base"></stop>
+                  <stop offset="1" class="spk-stop-tip"></stop>
+                </linearGradient>
+              </defs>
+              <path id="pbSpikesPath" fill="url(#pbSpikesGrad)"></path>
+            </svg>
             <div class="pb-progress-bar" id="pbProgressBar"></div>
             <div class="pb-progress-handle" id="pbProgressHandle"></div>
           </div>

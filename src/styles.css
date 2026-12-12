@@ -6602,3 +6602,63 @@ body.party-guest .player-bar-anchor > .player-bar:not(.party-guest-bar) { displa
   .lyrics-overlay { --lyrics-veil: var(--sp-bg); background: var(--sp-bg); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); }
 }
 .settings-row > .btn-secondary, .settings-row > .btn-primary { white-space: nowrap; flex-shrink: 0; }
+.pg-sync.needs-tap { cursor: pointer; color: var(--sp-on-accent); background: var(--sp-green); animation: friend-pulse 1.4s ease-in-out infinite; }
+
+/* ========= BEAT: Leuchten und Spitzen (v0.5.2.1) ========= */
+.pb-spikes-canvas {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -14px;
+  bottom: -9px;
+  width: 100%;
+  height: calc(100% + 23px);
+  pointer-events: none;
+  display: none;
+}
+html.beat-spikes .pb-spikes-canvas { display: block; }
+/* Die Spitzen liegen UNTER Punkt und gespielter Linie, damit der Punkt
+   vorne bleibt; die Linie selbst bleibt unveraendert sichtbar. */
+.pb-spikes-canvas { z-index: 0; }
+.pb-progress-bar, .pb-progress-handle { z-index: 1; }
+/* Leuchten deutlicher: Linie wird kurz dicker und heller, der Punkt waechst */
+html.beat-glow:not(.progress-wave) .pb-progress-bar {
+  height: calc(4px + var(--beat) * 2px);
+  margin-top: calc(-2px - var(--beat) * 1px);
+  box-shadow: 0 0 calc(4px + var(--beat) * 14px) calc(var(--beat) * 2px) color-mix(in srgb, var(--sp-green) calc(30% + var(--beat) * 60%), transparent);
+}
+html.beat-glow:not(.progress-wave) .pb-progress-handle::before {
+  transform: scale(calc(0.6 + var(--beat) * 0.35));
+  background: color-mix(in srgb, var(--sp-green) calc(var(--beat) * 100%), var(--sp-text));
+  box-shadow: 0 0 calc(var(--beat) * 16px) calc(var(--beat) * 4px) color-mix(in srgb, var(--sp-green) 70%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  html.beat-spikes .pb-spikes-canvas { display: none; }
+}
+/* Beat-Leuchten: beim Hovern/Ziehen bleibt der Punkt gross */
+html.beat-glow:not(.progress-wave) .pb-progress-wrap:hover .pb-progress-handle::before,
+html.beat-glow:not(.progress-wave) .pb-progress-wrap.dragging .pb-progress-handle::before {
+  transform: scale(calc(0.85 + var(--beat) * 0.15));
+}
+/* Spitzen als SVG: Farbe direkt aus dem Theme, wie der gespielte Teil */
+svg.pb-spikes-canvas { color: var(--sp-text); overflow: visible; }
+#pbSpikesPath { fill: currentColor; }
+.pb-progress-wrap:hover svg.pb-spikes-canvas, .pb-progress-wrap.dragging svg.pb-spikes-canvas { color: var(--sp-green); }
+
+/* ========= SPITZEN: Linie und Striche als ein Umriss (v0.5.3) ========= */
+.pb-progress-wrap { --spike-beat: 0; }
+/* Der gespielte Teil der Linie ist Teil des SVG-Umrisses - die CSS-Linie
+   dafuer ausblenden, sonst laege beides doppelt uebereinander. */
+html.beat-spikes:not(.progress-wave) .pb-progress-bar { opacity: 0; }
+html.progress-wave .pb-spikes-canvas { display: none !important; }
+#pbSpikesPath { fill: url(#pbSpikesGrad); }
+.spk-stop-base { stop-color: var(--sp-text); }
+/* Spitzen faerben sich im Takt in die Akzentfarbe */
+.spk-stop-tip { stop-color: color-mix(in srgb, var(--sp-green) calc(35% + var(--spike-beat) * 65%), var(--sp-text)); }
+.pb-progress-wrap:hover .spk-stop-base, .pb-progress-wrap.dragging .spk-stop-base { stop-color: var(--sp-green); }
+.pb-progress-wrap:hover .spk-stop-tip, .pb-progress-wrap.dragging .spk-stop-tip { stop-color: var(--sp-green); }
+/* Leuchtschein im Takt */
+svg.pb-spikes-canvas {
+  filter: drop-shadow(0 0 calc(var(--spike-beat) * 7px) color-mix(in srgb, var(--sp-green) calc(var(--spike-beat) * 85%), transparent));
+}
+@media (prefers-reduced-motion: reduce) { svg.pb-spikes-canvas { filter: none; } }
