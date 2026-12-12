@@ -84,6 +84,11 @@ class NowPlayingPlugin(private val activity: Activity) : Plugin(activity) {
 
     override fun load(webView: android.webkit.WebView) {
         super.load(webView)
+        // Musik-App: Wiedergabe darf ohne Antippen starten. Standard ist
+        // "nur nach Geste" - dann blieb beim Mithoeren einer Freundes-Party
+        // der Empfaenger am Ende jedes Titels stehen, weil der naechste
+        // Titel ohne Fingertipp startet (party-guest.js).
+        webView.settings.mediaPlaybackRequiresUserGesture = false
         deleteInstallerFiles()
         val filter = IntentFilter(PlaybackService.ACTION_MEDIA_CONTROL)
         val r = object : BroadcastReceiver() {

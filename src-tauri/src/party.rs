@@ -185,6 +185,20 @@ fn apply_party_state(hub: &Hub, data: &serde_json::Value) -> serde_json::Value {
     } else {
         serde_json::Value::Null
     };
+    // Das Cover (bis zu einige hundert KB) schickt der Gastgeber nur noch
+    // beim Titelwechsel. Fehlt es, gilt das bisherige weiter - vorher ging
+    // es alle 2 Sekunden mit, ueber den Tunnel fuer jeden Gast.
+    let cover = match data.get("cover").and_then(|x| x.as_str()) {
+        Some(c) => json!(c.chars().take(2_000_000).collect::<String>()),
+        None => {
+            let prev = hub.0.party.lock().unwrap();
+            if prev.get("file").and_then(|x| x.as_str()) == Some(file) {
+                prev.get("cover").cloned().unwrap_or(serde_json::Value::Null)
+            } else {
+                serde_json::Value::Null
+            }
+        }
+    };
     let snapshot = json!({
         "active": data.get("active").and_then(|x| x.as_bool()).unwrap_or(false),
         "playlist": truncated(data, "playlist", 180),
@@ -193,7 +207,7 @@ fn apply_party_state(hub: &Hub, data: &serde_json::Value) -> serde_json::Value {
         "artist": truncated(data, "artist", 300),
         // Covers are base64 data: URIs from embedded ID3 art - can be a few
         // hundred KB, cap well above that (same guard the Flask route had).
-        "cover": truncated(data, "cover", 2_000_000),
+        "cover": cover,
         "stream_url": guest_stream,
         "position": data.get("position").and_then(|x| x.as_f64()).unwrap_or(0.0),
         "playing": data.get("playing").and_then(|x| x.as_bool()).unwrap_or(false),

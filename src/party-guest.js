@@ -29,6 +29,13 @@
   audio.preload = "auto";
   let state = null;
   let stateAt = 0;
+  // Selbst gemerkt statt audio.src zu vergleichen: der Browser kann die
+  // Adresse umformatieren, dann hielte er jeden Abgleich fuer einen neuen
+  // Titel (oder umgekehrt).
+  let currentUrl = "";
+  let blocked = false; // Wiedergabe vom System blockiert -> Tippen noetig
+  let lastEventAt = 0;
+  let pendingMeta = null;
 
   function applyVolume() {
     const v = Number(ui.volume.value) / 100;
@@ -48,17 +55,50 @@
     return state.playing ? base + (Date.now() - stateAt) / 1000 : base;
   }
 
+  function tryPlay() {
+    audio.play().then(() => {
+      if (blocked) {
+        blocked = false;
+        ui.sync.classList.remove("needs-tap");
+      }
+    }).catch((err) => {
+      // Ohne Fingertipp blockiert (aeltere Android-WebView): einmal tippen
+      // reicht, danach laeuft es wieder von selbst.
+      if (err && err.name === "NotAllowedError") {
+        blocked = true;
+        ui.sync.classList.add("needs-tap");
+        ui.syncText.textContent = tr("Tippen zum Weiterhören");
+      }
+    });
+  }
+
   function sync() {
     if (!session || !state || !state.active || !state.stream_url) return;
     const url = session.base + state.stream_url;
-    if (audio.src !== url) {
+    if (url !== currentUrl) {
+      // Neuer Titel beim Gastgeber: laden und erst NACH dem Laden an die
+      // richtige Stelle springen - davor wird currentTime oft verworfen.
+      currentUrl = url;
+      // Alten, noch wartenden Horcher wegnehmen (schnelles Weiterschalten
+      // beim Gastgeber haette sonst mehrere gestapelt).
+      if (pendingMeta) audio.removeEventListener("loadedmetadata", pendingMeta);
+      pendingMeta = () => {
+        pendingMeta = null;
+        audio.currentTime = Math.min(expectedPos(), Math.max(0, (audio.duration || 1) - 0.5));
+        if (state && state.playing) tryPlay();
+      };
+      audio.addEventListener("loadedmetadata", pendingMeta, { once: true });
       audio.src = url;
-      audio.currentTime = expectedPos();
-    } else if (Math.abs(audio.currentTime - expectedPos()) > 1.5) {
+      if (state.playing) tryPlay();
+    } else if (audio.readyState >= 1 && Math.abs(audio.currentTime - expectedPos()) > 1.5 && expectedPos() < (audio.duration || Infinity)) {
       audio.currentTime = expectedPos();
     }
-    if (state.playing && audio.paused) audio.play().catch(() => {});
+    // Eigener Titel schon zu Ende, der Gastgeber aber noch nicht: auf seinen
+    // naechsten Titel warten. play() auf einem beendeten Element finge den
+    // alten Song von vorne an.
+    if (state.playing && audio.paused && !blocked && !audio.ended) tryPlay();
     if (!state.playing && !audio.paused) audio.pause();
+    if (blocked) return;
     const synced = Math.abs(audio.currentTime - expectedPos()) < 1.5;
     ui.sync.classList.toggle("is-live", state.playing && synced);
     ui.syncText.textContent = state.playing
@@ -69,6 +109,7 @@
   function applyState(s) {
     state = s;
     stateAt = Date.now();
+    lastEventAt = Date.now();
     if (!s || !s.active) {
       if (session) {
         toast(tr("Die Party von {name} ist vorbei.", { name: session.host }));
@@ -157,7 +198,12 @@
     }
     connectEvents();
     refresh();
-    session.timers.push(setInterval(() => { if (!document.hidden) sync(); }, 2000));
+    session.timers.push(setInterval(() => {
+      // Kein Ereignis seit 6 s (Verbindung haengt, z. B. Netzwechsel):
+      // Zustand selbst holen, sonst bliebe der Empfaenger stehen.
+      if (Date.now() - lastEventAt > 6000) refresh();
+      else sync();
+    }, 2000));
     session.timers.push(setInterval(progressTick, 1000));
     session.timers.push(setInterval(async () => {
       try {
@@ -174,6 +220,11 @@
     session.timers.forEach(clearInterval);
     session = null;
     state = null;
+    currentUrl = "";
+    blocked = false;
+    if (pendingMeta) audio.removeEventListener("loadedmetadata", pendingMeta);
+    pendingMeta = null;
+    ui.sync.classList.remove("needs-tap");
     audio.pause();
     audio.removeAttribute("src");
     audio.load();
@@ -184,6 +235,11 @@
   }
 
   ui.leave.addEventListener("click", () => leave());
+  // Blockiert? Ein Tipp auf die Sync-Anzeige startet die Wiedergabe.
+  ui.sync.addEventListener("click", () => { if (blocked) { blocked = false; tryPlay(); } });
+  // Eigener Titel zu Ende, der Gastgeber hat aber evtl. noch nicht gemeldet:
+  // sofort nachfragen statt bis zu zwei Sekunden still zu sein.
+  audio.addEventListener("ended", () => { if (session) refresh(); });
   // Wer selbst etwas abspielt, verlaesst die Party (zwei Musiken gleichzeitig
   // waeren nie gewollt).
   // Beide Player-Elemente: beim Ueberblenden tauschen sie die Rollen.
