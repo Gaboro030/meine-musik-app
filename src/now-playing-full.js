@@ -435,8 +435,7 @@
   ui.lyricsBtn.addEventListener("click", () => (lyricsMode ? exitLyrics(false) : enterLyrics()));
   $("npFullMiniMore").addEventListener("click", () => openMenu());
   proxy("npFullVideo", src.video, "close");
-  proxy("npFullQueue", src.queue, "close");
-  proxy("npFullUpNext", src.queue, "close");
+  // Warteschlange: eigener Modus im Vollbild (queue-full.js), kein Fenster
   const action = (id, fn) => { const b = $(id); if (b) b.addEventListener("click", () => { closeMenu(); fn(); }); };
   action("npFullRadio", () => window.ResonRadio && window.ResonRadio.toggle());
   action("npFullSound", () => window.ResonSound && window.ResonSound.open());

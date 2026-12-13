@@ -628,7 +628,7 @@ async function refreshLibrary() {
   try {
     const res = await fetch("/api/library");
     const data = await res.json();
-    library = data.playlists || [];
+    library = applyPlaylistOrder(data.playlists || []);
   } catch (_) {
     // Ein kurzer Aussetzer darf die schon geladene Bibliothek nicht leeren
     // (Wiedergabe-Kontext, Ansicht und Warteschlangen-Vorschau hingen dran).
@@ -1568,7 +1568,7 @@ function playInPlaylist(pl, trackIdx) {
   if (!pl || !pl.tracks[trackIdx]) return;
   const switched = playingPlaylist !== pl;
   playingPlaylist = pl;
-  if (switched) recentlyPlayed = [];
+  if (switched) { recentlyPlayed = []; queueOrder = null; }
   playTrack(trackIdx);
   if (isShuffle && (switched || !shuffleOrder.length)) {
     buildShuffleOrder();
@@ -1617,6 +1617,83 @@ function renderSidebar() {
     playlistList.appendChild(btn);
   });
 }
+
+/* Seitenleiste: Playlists per Ziehen ordnen (Maus und Finger). Erst ab
+   6 px Bewegung wird gezogen - ein normaler Klick oeffnet weiter. */
+(function wirePlaylistDrag() {
+  const EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
+  let d = null;
+  let suppressClick = false;
+  playlistList.addEventListener("pointerdown", (e) => {
+    const item = e.target.closest(".playlist-item");
+    if (!item || e.button > 0 || e.pointerType === "touch") return; // Touch: Liste soll rollen
+    d = { item, id: e.pointerId, x: e.clientX, y: e.clientY, active: false };
+  });
+  playlistList.addEventListener("pointermove", (e) => {
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.active) {
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6) return;
+      const sibs = [...playlistList.querySelectorAll(".playlist-item")];
+      d.active = true;
+      d.sibs = sibs;
+      d.rects = sibs.map((s) => s.getBoundingClientRect());
+      d.from = d.to = sibs.indexOf(d.item);
+      d.h = d.rects[d.from].height + (parseFloat(getComputedStyle(playlistList).rowGap) || 0);
+      d.startScroll = playlistList.scrollTop;
+      playlistList.setPointerCapture(e.pointerId);
+      d.item.classList.add("is-dragging");
+      playlistList.classList.add("is-sorting");
+      sibs.forEach((s) => { if (s !== d.item) s.style.transition = `transform 200ms ${EASE}`; });
+    }
+    // am Rand mitrollen
+    const lr = playlistList.getBoundingClientRect();
+    if (e.clientY < lr.top + 30) playlistList.scrollTop -= 8;
+    else if (e.clientY > lr.bottom - 30) playlistList.scrollTop += 8;
+    const dy = e.clientY - d.y + (playlistList.scrollTop - d.startScroll);
+    d.item.style.transform = `translateY(${dy}px)`;
+    const mid = d.rects[d.from].top + d.rects[d.from].height / 2 + dy;
+    let to = d.from;
+    d.rects.forEach((r, k) => {
+      if (k === d.from) return;
+      const c = r.top + r.height / 2;
+      if (k > d.from && mid > c) to = Math.max(to, k);
+      if (k < d.from && mid < c) to = Math.min(to, k);
+    });
+    if (to !== d.to) {
+      d.to = to;
+      d.sibs.forEach((s, k) => {
+        if (k === d.from) return;
+        let shift = 0;
+        if (d.from < to && k > d.from && k <= to) shift = -d.h;
+        if (d.from > to && k >= to && k < d.from) shift = d.h;
+        s.style.transform = shift ? `translateY(${shift}px)` : "";
+      });
+    }
+  });
+  const end = (e) => {
+    if (!d || (e && e.pointerId !== d.id)) return;
+    const x = d;
+    d = null;
+    if (!x.active) return;
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 60);
+    playlistList.classList.remove("is-sorting");
+    const finish = () => {
+      x.sibs.forEach((s) => { s.style.transition = ""; s.style.transform = ""; });
+      x.item.classList.remove("is-dragging");
+      movePlaylist(x.from, x.to);
+    };
+    if (!x.item.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
+    x.item.animate([{ transform: x.item.style.transform }, { transform: `translateY(${(x.to - x.from) * x.h}px)` }],
+      { duration: 180, easing: EASE, fill: "forwards" }).onfinish = finish;
+  };
+  playlistList.addEventListener("pointerup", end);
+  playlistList.addEventListener("pointercancel", end);
+  // Klick nach dem Ziehen nicht als "Playlist oeffnen" werten
+  playlistList.addEventListener("click", (e) => {
+    if (suppressClick) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
+})();
 
 function selectPlaylist(idx) {
   currentPlaylist = library[idx];
@@ -1721,8 +1798,43 @@ renameModal.addEventListener("click", (e) => {
    Dazu den Wiedergabe-Kontext: ohne das fand resyncAfterLibraryRefresh die
    spielende Playlist unter dem alten Namen nicht mehr und "Weiter" ging ins
    Leere. */
+/* ===== Eigene Playlist-Reihenfolge (Seitenleiste per Ziehen) =====
+   Gespeichert als Namensliste - neue Playlists stehen hinten in der
+   Reihenfolge des Backends, Umbenennen nimmt den Platz mit. */
+const PLAYLIST_ORDER_KEY = "playlistOrder";
+function loadPlaylistOrder() {
+  try { return JSON.parse(localStorage.getItem(PLAYLIST_ORDER_KEY) || "[]") || []; } catch (_) { return []; }
+}
+function applyPlaylistOrder(list) {
+  const order = loadPlaylistOrder();
+  if (!order.length) return list;
+  const pos = new Map(order.map((n, i) => [n, i]));
+  return list
+    .map((pl, i) => ({ pl, i }))
+    .sort((a, b) => (pos.has(a.pl.name) ? pos.get(a.pl.name) : 1e6 + a.i) - (pos.has(b.pl.name) ? pos.get(b.pl.name) : 1e6 + b.i))
+    .map((x) => x.pl);
+}
+function movePlaylist(from, to) {
+  if (from === to || from < 0 || to < 0 || from >= library.length || to >= library.length) return;
+  const [m] = library.splice(from, 1);
+  library.splice(to, 0, m);
+  try { localStorage.setItem(PLAYLIST_ORDER_KEY, JSON.stringify(library.map((p) => p.name))); } catch (_) {}
+  renderSidebar();
+  const active = library.indexOf(currentPlaylist);
+  if (currentView === "playlist" && active !== -1) {
+    playlistList.querySelectorAll(".playlist-item").forEach((el, i) => el.classList.toggle("active", i === active));
+  }
+  if (currentView === "library" && typeof renderLibraryGrid === "function") renderLibraryGrid();
+}
+
 function migratePlaylistName(oldName, newName) {
   if (!newName || oldName === newName) return;
+  const order = loadPlaylistOrder();
+  const at = order.indexOf(oldName);
+  if (at !== -1) {
+    order[at] = newName;
+    try { localStorage.setItem(PLAYLIST_ORDER_KEY, JSON.stringify(order)); } catch (_) {}
+  }
   const prefix = `${oldName}::`;
   [PLAY_COUNTS_KEY, RESUME_KEY].forEach((key) => {
     try {
@@ -2728,9 +2840,15 @@ function togglePlayPause() {
    Vorher lief "weiter" immer über `index + 1` im Original-Array - hat man
    die Playlist nach Titel oder Dauer sortiert, war das sichtbar der falsche
    Song: die Sortierung wirkte nur optisch. */
+/* Reihenfolge, die in der Warteschlange per Ziehen umgestellt wurde - gilt
+   nur fuer diese Wiedergabe, die gespeicherte Playlist bleibt unveraendert. */
+let queueOrder = null; // { pl, order: [Indizes] }
 function playbackOrderIndices(pl = playingPlaylist) {
   const total = pl ? pl.tracks.length : 0;
   if (!total) return [];
+  if (queueOrder && queueOrder.pl === pl && queueOrder.order.length && queueOrder.order.every((i) => i < total)) {
+    return queueOrder.order;
+  }
   // Nur verwenden, wenn die angezeigte Reihenfolge auch WIRKLICH zu dieser
   // Playlist gehört - sonst die rohe Reihenfolge wie bisher.
   if (trackDisplayForPlaylist === pl && trackDisplayIndices.length) {
@@ -3423,6 +3541,86 @@ function upcomingPlaylistTracks(maxCount) {
 
 let dragQIndex = null;
 
+/* ===== Warteschlange als Daten (fuer den Vollbild-Player, queue-full.js) =====
+   Eine Liste aus zwei Bereichen: "Als Naechstes" (eigene Queue) und
+   "Danach" (kommende Playlist-Titel). Verschieben geht innerhalb eines
+   Bereichs; "Danach" aendert nur die Reihenfolge dieser Wiedergabe. */
+function upcomingPlaylistIndices(maxCount) {
+  if (!playingPlaylist || !playingPlaylist.tracks.length) return [];
+  let fromIndex = currentTrackIndex;
+  if (fromIndex === -1 && queueResumeIndex >= 0) fromIndex = queueResumeIndex;
+  const out = [];
+  if (isShuffle && shuffleOrder.length) {
+    const pos = shuffleOrder.indexOf(fromIndex);
+    for (let step = 1; step <= shuffleOrder.length - 1 && out.length < maxCount; step++) {
+      out.push(shuffleOrder[(pos + step) % shuffleOrder.length]);
+    }
+    return out;
+  }
+  let idx = fromIndex;
+  for (let step = 1; step <= playingPlaylist.tracks.length - 1 && out.length < maxCount; step++) {
+    idx = neighbourTrackIndex(idx, 1);
+    if (idx === -1) break;
+    out.push(idx);
+  }
+  return out;
+}
+function queueChanged() {
+  renderQueuePanel();
+  document.dispatchEvent(new CustomEvent("reson-queue-changed"));
+  if (typeof djCancel === "function") djCancel(); // geplanter Uebergang passt nicht mehr
+}
+/* Kommenden Playlist-Titel `idx` direkt vor/hinter `targetIdx` setzen. */
+function moveUpcoming(idx, targetIdx, after) {
+  if (!playingPlaylist || idx === targetIdx) return;
+  let order;
+  if (isShuffle && shuffleOrder.length) order = shuffleOrder;
+  else {
+    order = playbackOrderIndices().slice();
+    queueOrder = { pl: playingPlaylist, order };
+  }
+  const from = order.indexOf(idx);
+  if (from === -1) return;
+  order.splice(from, 1);
+  let to = order.indexOf(targetIdx);
+  if (to === -1) return order.splice(from, 0, idx);
+  order.splice(after ? to + 1 : to, 0, idx);
+  queueChanged();
+}
+function skipUpcoming(idx) {
+  if (!playingPlaylist) return;
+  let order;
+  if (isShuffle && shuffleOrder.length) order = shuffleOrder;
+  else {
+    order = playbackOrderIndices().slice();
+    queueOrder = { pl: playingPlaylist, order };
+  }
+  const at = order.indexOf(idx);
+  if (at !== -1 && order.length > 1) order.splice(at, 1);
+  queueChanged();
+}
+window.ResonQueue = {
+  items(maxUpcoming = 50) {
+    const user = userQueue.map((e, i) => ({ kind: "user", key: "u" + i + ":" + (e.file || e.title), i, title: e.title, artist: e.artist, cover: e.cover || PLACEHOLDER_COVER }));
+    const next = upcomingPlaylistIndices(maxUpcoming).map((ix) => {
+      const tr = playingPlaylist.tracks[ix];
+      return { kind: "next", key: "n" + ix, i: ix, title: tr.title, artist: tr.artist, cover: coverFor(tr) };
+    });
+    return { user, next, playlist: playingPlaylist ? playingPlaylist.name : "", guests: liveQueue.length };
+  },
+  moveUser(from, to) {
+    if (from === to || from < 0 || from >= userQueue.length) return;
+    const [m] = userQueue.splice(from, 1);
+    userQueue.splice(Math.max(0, Math.min(userQueue.length, to)), 0, m);
+    queueChanged();
+  },
+  removeUser(i) { userQueue.splice(i, 1); queueChanged(); },
+  moveUpcoming,
+  skipUpcoming,
+  playUser(i) { const [e] = userQueue.splice(i, 1); if (e) { playQueuedEntry(e, "user"); queueChanged(); } },
+  playUpcoming(ix) { playTrack(ix); queueChanged(); },
+};
+
 /* Ähnliche Songs: alles vom selben Interpreten in der GESAMTEN Bibliothek
    (nicht nur der aktuellen Playlist), reiner Client-Abgleich gegen die
    schon geladene `library` - kein Server-Request nötig. Bewusst simpel
@@ -3516,18 +3714,21 @@ function renderQueuePanel() {
   updateNextUpPreview();
   if (!queuePanelBody) return;
   queuePanelBody.innerHTML = "";
+  // queue-full.js zeigt "Als Naechstes" und "Danach" (mit Ziehen) - hier
+  // bleiben nur Party-Gaeste und aehnliche Songs.
+  const newList = !!window.__resonQueueList;
 
   // --- Eigene Queue ---
-  queuePanelBody.appendChild(
+  if (!newList) queuePanelBody.appendChild(
     queueSectionHeading(userQueue.length ? t("Als Nächstes ({count})", { count: userQueue.length }) : t("Als Nächstes"))
   );
-  if (!userQueue.length) {
+  if (!newList && !userQueue.length) {
     const empty = document.createElement("div");
     empty.className = "queue-empty";
     empty.textContent = t("Leer - über ⋯ bei einem Song füllen.");
     queuePanelBody.appendChild(empty);
   }
-  userQueue.forEach((entry, idx) => {
+  (newList ? [] : userQueue).forEach((entry, idx) => {
     const row = queueRowBase(entry);
     row.draggable = true;
     row.addEventListener("dragstart", (e) => {
@@ -3625,7 +3826,7 @@ function renderQueuePanel() {
   }
 
   // --- Danach: Playlist-Vorschau ---
-  const upcoming = upcomingPlaylistTracks(8);
+  const upcoming = newList ? [] : upcomingPlaylistTracks(8);
   if (upcoming.length) {
     queuePanelBody.appendChild(
       queueSectionHeading(t("Danach: {playlist}", { playlist: playingPlaylist ? playingPlaylist.name : "" }))
