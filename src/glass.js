@@ -46,15 +46,17 @@
 
   /* Glasflaechen: Selektor, Kantenbreite (px), Toenung 0..1, Staerke */
   const PANELS = [
-    { sel: ".main-content", bevel: 14, tint: 0.0, lens: 0.6 },
+    // Wie bei Apple: nur die schwebende Navigationsebene ist Glas. Der
+    // Inhalt (Listen, Kacheln, Knoepfe darin) liegt auf schlichtem Grund.
     { sel: ".sidebar", bevel: 18, tint: 0.0, lens: 1 },
     { sel: ".player-bar:not(.party-guest-bar)", bevel: 20, tint: 0.0, lens: 1.1 },
     { sel: ".mobile-tabbar", bevel: 16, tint: 0.0, lens: 1 },
+    // Handy: Glaslinse unter dem aktiven Reiter (gleitet beim Wechsel),
+    // runde Suchtaste neben der Tab-Pille und das Profilbild oben
+    { sel: ".mobile-tabbar .tab-lens", bevel: 14, tint: 0.0, lens: 1.7, pill: true, checkOpacity: true },
+    { sel: ".mobile-tabbar .tabbar-search", bevel: 16, tint: 0.0, lens: 1.2, pill: true },
+    { sel: ".profile-btn", bevel: 12, tint: 0.0, lens: 1.3, pill: true },
     { sel: ".main-header .search-bar", bevel: 14, tint: 0.0, lens: 1.3, pill: true },
-    // Knoepfe im Inhalt: Haupt-Knopf als Glas in der Akzentfarbe (wie
-    // Apples "prominent glass"), Neben-Knoepfe als klares Glas.
-    { sel: ".btn-primary", bevel: 12, tint: 0, lens: 1.4, pill: true, accent: 0.78, notIn: ".modal, .reson-sheet, .np-full, .upd-overlay, .downloader-overlay" },
-    { sel: ".btn-secondary", bevel: 12, tint: 0, lens: 1.4, pill: true, notIn: ".modal, .reson-sheet, .np-full, .upd-overlay, .downloader-overlay" },
     // Steuerung selbst als Glas: Markierung in der Navigation, die
     // Knopfgruppe als Kapsel, der Abspielknopf als dicke Linse, Fortschritt
     // und Lautstaerke als Glasstaebe, der Punkt als wandernder Tropfen.
@@ -88,9 +90,19 @@ uniform float uDpr;
 uniform float uStrength;
 uniform float uLightMode;
 
+/* Abgerundetes Rechteck mit KONTINUIERLICHEN Ecken wie bei Apple: statt
+   eines Kreisbogens eine Superellipse (Exponent 3.4) - die Kruemmung setzt
+   frueher ein und laeuft weich aus. Kapseln (Radius = halbe Hoehe) behalten
+   runde Enden (Exponent 2). */
 float sdRR(vec2 p, vec2 b, float r) {
-  vec2 q = abs(p) - b + vec2(r);
-  return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+  float capsule = step(min(b.x, b.y) - 0.75, r);
+  float n = mix(3.4, 2.0, capsule);
+  float rr = r * mix(1.22, 1.0, capsule);
+  rr = min(rr, min(b.x, b.y));
+  vec2 q = abs(p) - b + vec2(rr);
+  vec2 m = max(q, 0.0) / max(rr, 1e-3);
+  float corner = pow(pow(m.x, n) + pow(m.y, n), 1.0 / n) * rr;
+  return min(max(q.x, q.y), 0.0) + corner - rr;
 }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
@@ -150,8 +162,9 @@ void main() {
   float t = clamp(inside / bevel, 0.0, 1.0);
   float e = 1.0 - t;
   float bend = e * e * (3.0 - 2.0 * e);            // weich, stark nur am Rand
-  vec2 off = g * bend * bevel * 1.1 * lens;          // Probe weiter aussen -> Bild biegt sich zur Kante
-  vec2 ca = g * bend * 1.4 * uDpr * lens;            // Hauch Farbsaum
+  vec2 off = g * bend * bevel * 1.75 * lens;         // Probe weiter aussen -> Bild biegt sich zur Kante
+  // Farbsaum nur haarfein ganz aussen (wie bei Apple kaum sichtbar)
+  vec2 ca = g * bend * bend * 1.8 * uDpr * lens;
 
   vec3 col;
   if (uFrost > 0.01) {
@@ -174,20 +187,34 @@ void main() {
   vec3 adapt = uLightMode > 0.5 ? vec3(1.0) : vec3(0.16, 0.16, 0.17);
   float lift = uLightMode > 0.5 ? 0.35 : 0.22;
   if (uFrost > 0.01) lift += 0.12;
+  // Anpassung an den Untergrund: liegt Helles darunter, dunkelt das Glas
+  // ab, damit Symbole darauf lesbar bleiben (Apple: adaptive Toenung).
+  float lum = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(col, adapt, lift);
+  if (uLightMode < 0.5) col = mix(col, vec3(0.08), smoothstep(0.45, 0.85, lum) * 0.35);
   // optionale Toenung (z. B. Akzent bei Haupt-Knoepfen, Lesbarkeit im Inhalt)
   if (TC.a > 0.0) col = mix(col, TC.rgb, TC.a);
   else col = mix(col, uTint, P.z);
 
-  // SPECULAR: haarfeine Lichtkante, am hellsten wo die Kante zum Licht
-  // (und genau gegenueber) zeigt - folgt Maus/Neigung.
+  // SPECULAR: haarfeine Lichtkante - hell auf der Seite zum Licht, schwach
+  // auf der Gegenseite (Licht, das innen reflektiert wieder austritt).
+  // Folgt Maus bzw. Neigung.
   vec2 toL = normalize(uLight - c + vec2(1e-3));
-  float facing = abs(dot(g, toL));
-  float rimW = 1.3 * uDpr;
+  float toward = max(dot(g, toL), 0.0);
+  float away = max(-dot(g, toL), 0.0);
+  float facing = max(toward, away);
+  float rimW = 1.2 * uDpr;
   float rim = 1.0 - smoothstep(0.0, rimW, inside);
-  float rimSoft = (1.0 - smoothstep(0.0, rimW * 5.0, inside)) * 0.35;
-  float spec = (rim + rimSoft) * (0.25 + 0.75 * pow(facing, 2.0));
-  col += spec * (uLightMode > 0.5 ? 0.55 : 0.5);
+  float rimSoft = (1.0 - smoothstep(0.0, rimW * 4.0, inside)) * 0.3;
+  float spec = (rim + rimSoft) * (0.12 + 0.88 * pow(toward, 2.2) + 0.4 * pow(away, 2.2));
+  col += spec * (uLightMode > 0.5 ? 0.5 : 0.55);
+  // Dicke des Glases: knapp innerhalb der Lichtkante ein Hauch dunkler
+  float depth = smoothstep(rimW, rimW * 3.0, inside) * (1.0 - smoothstep(rimW * 3.0, rimW * 10.0, inside));
+  col -= depth * (uLightMode > 0.5 ? 0.025 : 0.05);
+  // Weicher innerer Lichtfang auf der lichtabgewandten Seite
+  float caustic = smoothstep(0.3, 0.75, e) * (1.0 - smoothstep(0.8, 1.0, e)) * away;
+  col += caustic * (uLightMode > 0.5 ? 0.035 : 0.06) * uStrength;
+
   // Auf Weiss braucht es zusaetzlich eine zarte dunkle Haarlinie
   if (uLightMode > 0.5) col -= (1.0 - smoothstep(0.0, rimW * 1.6, inside)) * (1.0 - facing) * 0.10;
 
@@ -291,8 +318,8 @@ void main() {
     // Kaum sichtbare graue Lichtfelder - nur damit die Linsenkanten etwas
     // zum Biegen haben. Der Eindruck bleibt: schwarz bzw. weiss.
     blob = lightMode
-      ? [[0.05, 0.05, 0.05], [0.035, 0.035, 0.04], [0, 0, 0]]
-      : [[0.09, 0.09, 0.1], [0.06, 0.06, 0.065], [0, 0, 0]];
+      ? [[0.08, 0.08, 0.085], [0.055, 0.055, 0.06], [0, 0, 0]]
+      : [[0.15, 0.15, 0.165], [0.1, 0.1, 0.11], [0, 0, 0]];
     lastRects = "";
   }
 
