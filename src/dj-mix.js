@@ -18,6 +18,10 @@
       auf der Zeitachse des AudioContext. Damit sind sie sample-genau und
       laufen auch dann sauber, wenn das Fenster versteckt ist und
       JavaScript-Timer gedrosselt werden.
+   6. Kürzen: leise Outros von A und lange Intros von B dürfen gekürzt
+      werden (A bis 45 s, B bis 30 s, immer auf Takt-Einsen), damit nicht
+      zwei energiearme Teile gemischt werden. B's Hauptteil setzt genau
+      auf dem Bass-Tausch ein.
 
    Stile: Bass-Tausch (klassisch), Filter-Sweep, Echo-Out. "Auto" nimmt
    Bass-Tausch, wenn die Tempi zusammenpassen, sonst Echo-Out (das klingt
@@ -66,6 +70,8 @@
       b: r(info.bpm, 1000), i: r(info.beatIntervalSec, 1e6), f: r(info.firstBeatSec, 1e4),
       d: info.downbeat, s: r(info.firstSound, 100), e: r(info.lastSound, 100),
       c: r(info.confidence, 100), L: r(info.duration, 10), t: Date.now(),
+      n: info.introEnd != null ? r(info.introEnd, 100) : undefined,
+      o: info.outroStart != null ? r(info.outroStart, 100) : undefined,
     };
   }
   function unpack(p) {
@@ -73,6 +79,7 @@
     return {
       bpm: p.b, beatIntervalSec: p.i, firstBeatSec: p.f, downbeat: p.d || 0,
       firstSound: p.s || 0, lastSound: p.e || p.L, confidence: p.c || 0, duration: p.L,
+      introEnd: p.n != null ? p.n : null, outroStart: p.o != null ? p.o : null,
     };
   }
   function djInfoFor(url) {
@@ -205,7 +212,31 @@
     while (fsI < n - 1 && full[fsI] < th) fsI++;
     while (lsI > 0 && full[lsI] < th) lsI--;
 
+    // Hauptteil: wo die Lautheit (2 s geglaettet) das typische Niveau des
+    // Songs erreicht. Davor = Intro, danach = Outro. Damit darf der
+    // Uebergang leise Intros/Outros kuerzen statt zwei leise Teile zu mischen.
+    const SW = Math.max(8, Math.round(2 / fs));
+    const db = new Float32Array(n);
+    let acc = 0;
+    for (let i = 0; i < n; i++) {
+      acc += full[i];
+      if (i >= SW) acc -= full[i - SW];
+      db[i] = 10 * Math.log10(1e-10 + acc / Math.min(i + 1, SW));
+    }
+    const sorted = Array.from(db.subarray(fsI, Math.max(fsI + 1, lsI))).sort((p, q) => p - q);
+    const main = sorted[Math.floor(sorted.length * 0.7)] || 0;
+    const gate = main - 6;
+    let inI = fsI;
+    while (inI < lsI && db[inI] < gate) inI++;
+    let outI = lsI;
+    while (outI > inI && db[outI] < gate) outI--;
+    // Glaettungsfenster liegt hinter dem Frame: halbe Breite zurueckrechnen
+    const introEnd = Math.max(fsI, inI - SW / 2) * fs;
+    const outroStart = Math.max(introEnd, outI - SW / 2) * fs;
+
     return {
+      introEnd,
+      outroStart,
       bpm: 60 / intervalSec,
       beatIntervalSec: intervalSec,
       firstBeatSec: firstBeat,
@@ -284,14 +315,18 @@
         end: L,
       };
     }
-    // Bass-Tausch
+    // Bass-Tausch: B kommt ohne Bass und duenn (Hochpass) herein, auf der
+    // Takt-Eins in der Mitte tauschen die Baesse in einem Schlag, A macht
+    // in den Mitten Platz und blendet dann aus. Kein Moment, in dem beide
+    // Songs voll uebereinander liegen.
     return {
       gA: (x) => (x < h ? 1 : cosOut((x - h) / (L - h))),
-      gB: (x) => sinIn(x / (h * 0.75)),
-      aLow: (x) => (x < h ? 0 : x < h + 1 ? -28 * (x - h) : -28),
-      bLow: (x) => (x < h ? -28 : x < h + 1 ? -28 + 28 * (x - h) : 0),
+      gB: (x) => (x < h ? 0.85 * sinIn(x / (h * 0.75)) : 0.85 + 0.15 * sinIn((x - h) / 2)),
+      aLow: (x) => (x < h - 0.25 ? 0 : x < h ? -28 * ((x - h + 0.25) / 0.25) : -28),
+      bLow: (x) => (x < h - 0.25 ? -28 : x < h ? -28 + 28 * ((x - h + 0.25) / 0.25) : 0),
+      aMid: (x) => (x < h ? -3 * clamp01(x / h) : -3 - 5 * clamp01((x - h) / (L - h))),
       aHp: (x) => (x < h ? 10 : expSweep(10, 380, (x - h) / (L - h))),
-      bHp: () => 10,
+      bHp: (x) => (x < 0 ? 300 : x < h ? expSweep(300, 10, x / h) : 10),
       aEcho: () => 0,
       aFb: () => 0,
       end: L,
@@ -327,6 +362,7 @@
     put(st.gA.gain, st.c.gA, 0);
     put(st.gB.gain, st.c.gB, 0);
     put(st.dA.low.gain, st.c.aLow);
+    put(st.dA.mid.gain, st.c.aMid || (() => 0));
     put(st.dA.hp.frequency, st.c.aHp, 10);
     put(st.dA.echoSend.gain, st.c.aEcho, 0);
     put(st.dA.fb.gain, st.c.aFb, 0);
@@ -337,7 +373,7 @@
   function freeze() {
     if (!audioGraphReady || st.phase !== "running") return;
     const now = audioCtx.currentTime;
-    [st.gA.gain, st.gB.gain, st.dA.low.gain, st.dA.hp.frequency, st.dA.echoSend.gain, st.dB.low.gain, st.dB.hp.frequency].forEach((pa) => {
+    [st.gA.gain, st.gB.gain, st.dA.low.gain, st.dA.mid.gain, st.dA.hp.frequency, st.dA.echoSend.gain, st.dB.low.gain, st.dB.hp.frequency].forEach((pa) => {
       const v = pa.value;
       pa.cancelScheduledValues(now);
       pa.setValueAtTime(v, now);
@@ -388,7 +424,8 @@
       if (Math.abs(rr - 1) < Math.abs(r - 1)) { r = rr; m = mm; }
     }
     const confident = infoA.confidence >= 2.6 && infoB.confidence >= 2.6;
-    const beatmatch = confident && Math.abs(r - 1) <= 0.08;
+    // bis 10 % Tempo-Angleich (Tonhoehe bleibt) klingt noch natuerlich
+    const beatmatch = confident && Math.abs(r - 1) <= 0.10;
     let style = djStyle;
     if (style === "auto") style = beatmatch ? "bass" : "echo";
     if (!beatmatch && style !== "echo") style = "echo";
@@ -398,7 +435,13 @@
     // Einstieg in A: letzte Takt-Eins, nach der der Übergang noch vor dem
     // Ende des hörbaren Tons fertig wird. Phrasengrenze bevorzugt.
     const endLimit = Math.min(infoA.lastSound, elA.duration || infoA.duration) - 0.05;
-    const latestStart = endLimit - c.end * IA;
+    let latestStart = endLimit - c.end * IA;
+    // Leises Outro kuerzen: Der Uebergang beginnt, sobald A abbaut, nicht
+    // erst kurz vor Schluss. Hoechstens 45 s von A werden ausgelassen.
+    const MAX_CUT_A = 45;
+    if (infoA.outroStart != null && infoA.outroStart + 4 * IA < latestStart) {
+      latestStart = Math.max(infoA.outroStart, latestStart - MAX_CUT_A);
+    }
     const f = infoA.firstBeatSec, d = infoA.downbeat || 0;
     let k = Math.floor((latestStart - f) / IA);
     while (k > 0 && ((k - d) % 4 + 4) % 4 !== 0) k--;
@@ -415,6 +458,19 @@
     while (((kB - dB) % 4 + 4) % 4 !== 0) kB++;
     let cueB = fB + kB * IB;
     if (cueB > 30) cueB = Math.max(0, infoB.firstSound - 0.05); // Analyse unplausibel
+    // Langes, leises Intro: so weit hineinspringen, dass B's Hauptteil
+    // genau auf dem Bass-Tausch (Mitte des Uebergangs) einsetzt. Sprung
+    // immer auf eine Takt-Eins, hoechstens 30 s.
+    const MAX_CUT_B = 30;
+    if (beatmatch && style !== "echo" && infoB.introEnd != null) {
+      const swapBeats = style === "filter" ? L / 2 : L / 2;
+      const want = infoB.introEnd - swapBeats * IB;
+      if (want > cueB + 4 * IB) {
+        let kk = Math.floor((Math.min(want, cueB + MAX_CUT_B) - fB) / IB);
+        while (kk > kB && ((kk - dB) % 4 + 4) % 4 !== 0) kk--;
+        if (kk > kB) cueB = fB + kk * IB;
+      }
+    }
 
     const kBrate = beatmatch ? r : 1; // Medienzeit B pro Medienzeit A
     return {
@@ -481,13 +537,17 @@
     const err = errMedia / st.rateB; // Sekunden echte Zeit, + = B zu früh
     st.err = st.err * 0.6 + err * 0.4;
     const now = performance.now();
-    if (Math.abs(err) > 0.07 && now - st.lastSeekAt > 600) {
+    // Nachsetzen nur, solange B noch leise ist - danach nur noch per Rate,
+    // sonst hoert man einen Sprung.
+    const quiet = st.gB.gain.value < 0.3;
+    if (quiet && Math.abs(err) > 0.07 && now - st.lastSeekAt > 600) {
       st.lastSeekAt = now;
       try { o.currentTime = Math.max(0, expB(st.elA.currentTime) + 0.012 * st.rateB); } catch (_) {}
       st.err = 0;
       return;
     }
-    const corr = Math.max(-0.035, Math.min(0.035, st.err * 1.2));
+    const lim = quiet ? 0.035 : 0.05;
+    const corr = Math.max(-lim, Math.min(lim, st.err * 1.2));
     const target = st.rateB * (1 - corr);
     if (Math.abs(o.playbackRate - target) > 0.0008) o.playbackRate = target;
   }
@@ -580,7 +640,8 @@
     const remaining = audioEl.duration - audioEl.currentTime;
     const info = currentTrackBeatInfo;
     if (!info || !info.lastSound) return false;
-    const lead = Math.max(20, djLength * info.beatIntervalSec + 15);
+    // + 45 s Vorlauf, weil ein leises Outro gekuerzt werden darf (plan())
+    const lead = Math.max(20, djLength * info.beatIntervalSec + 15 + (info.outroStart != null ? 45 : 0));
     if (remaining > lead + 40) {
       if (remaining < lead + 120) djPrefetchNext();
       return true;
