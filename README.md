@@ -47,6 +47,7 @@ installiert sie auf Wunsch.
 - **MP3** mit 128–320 kbps, **Original** (Tonspur der Quelle ohne Neukodierung) oder **FLAC** (verlustfrei), mit Titel, Interpret und quadratischem Cover
 - **Studio-Audio**: nimmt die saubere Albumfassung statt des Musikvideo-Tons, wenn es sie gibt
 - Mehrere Titel gleichzeitig, Fortschritt je Titel, Pause und Abbrechen
+- **ffmpeg** wird am PC beim ersten Start (oder ersten Download) automatisch eingerichtet
 - Songs über eine **Zeile aus dem Songtext** finden
 - **Lossless**: FLAC, WAV, ALAC und Opus vom eigenen Gerät abspielen, mit Anzeige „Lossless“ / „Hi-Res Lossless“
 - Eigene Musik aus einem **Ordner** oder **ZIP** importieren. Unterordner werden zu Playlists,
@@ -55,8 +56,10 @@ installiert sie auf Wunsch.
 ### Hören
 - Aufgeräumte Oberfläche mit Seitenleiste, Inhaltsbereich und Player-Leiste
 - **Fortschrittslinie**, die auf Wunsch im Takt der Musik leuchtet (oder die klassische Wellenform)
-- **Vollbild-Player am Handy** mit großem Cover und großer Steuerung
-- **DJ-Übergänge**: gleicht das Tempo an, legt die Schläge übereinander, wechselt auf der Takt-Eins, Bass-Tausch, Filter oder Echo
+- **Vollbild-Player am Handy** mit großem Cover und großer Steuerung, kompakte Player-Leiste in einer Zeile
+- **Warteschlange** zum Umsortieren per Ziehen – im Vollbild-Player am Handy und als Fläche rechts am PC
+- Playlists in der Seitenleiste per Ziehen ordnen
+- **DJ-Übergänge**: gleicht das Tempo an, legt die Schläge übereinander, wechselt auf der Takt-Eins, Bass-Tausch, Filter oder Echo – leise Intros und Outros werden dafür passend gekürzt
 - Crossfade, Lautstärke-Ausgleich, Stille überspringen
 - **Endlos-Radio**, **Smart-Playlists** nach Regeln, **Einschlaf-Timer** und **Wecker**
 - **Tempo, Tonhöhe, Hall und Karaoke** (Stimme ausblenden), Presets wie „Slowed + Reverb“
@@ -256,7 +259,7 @@ entstehen aus den Commit-Titeln seit dem letzten Tag.
 | Schicht | Technologie | Warum |
 |---|---|---|
 | Kern | Rust + Tauri 2 | Nativ, klein, schnell, ein Codebestand für drei Plattformen |
-| Downloads (PC) | yt-dlp + ffmpeg als Sidecar | Das bewährteste Werkzeug dafür |
+| Downloads (PC) | yt-dlp als Sidecar, ffmpeg wird beim ersten Bedarf in den App-Ordner geladen | Das bewährteste Werkzeug dafür |
 | Downloads (Android) | eigene Innertube-Anbindung | yt-dlp gibt es für Android nicht |
 | Party-Server | axum, eingebettet | LAN- und Internet-Gäste ohne eigenen Server |
 | Freunde | ntfy.sh + AES-GCM | Nachrichten ohne eigenen Server, für Dritte unlesbar |
