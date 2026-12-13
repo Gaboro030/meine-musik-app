@@ -16,7 +16,7 @@
     if (theme === "spotify-green" && !localStorage.getItem("themeResonMigrated")) theme = "reson";
     var mode = localStorage.getItem("themeMode") || "system";
     var dark = mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-    if (theme === "reson" && !dark) document.documentElement.dataset.scheme = "light";
+    if ((theme === "reson" || theme === "glass-clear" || theme === "glass-frost") && !dark) document.documentElement.dataset.scheme = "light";
     // Gewaehlte UI-Farbe schon vor dem ersten Bild (themes.js verfeinert
     // Hover-/Schriftfarbe danach) - sonst blitzt kurz der Theme-Akzent auf.
     var accent = localStorage.getItem("uiAccentColor");

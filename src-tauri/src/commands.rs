@@ -38,6 +38,9 @@ pub struct TrackMeta {
     // Home screen's "Zuletzt hinzugefügt" sort.
     pub stream_url: String,
     pub added: f64,
+    /// Format/Qualitaet fuer die Anzeige ("FLAC · 24 bit · 96 kHz", "Lossless").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quality: Option<crate::audioinfo::Quality>,
 }
 
 /// Platform-correct URL for the custom "stream" protocol registered in
@@ -248,6 +251,24 @@ pub(crate) fn read_track_meta(path: &Path) -> TrackMeta {
             meta.cover = compressed_cover(path, &pic.data, &pic.mime_type);
         }
     }
+    // FLAC/Ogg/Opus/WAV: eigene Kopfdaten statt ID3 (audioinfo.rs)
+    let ext_info = crate::audioinfo::read_extended(path);
+    if let Some(info) = &ext_info {
+        if let Some(t) = &info.title {
+            meta.title = t.clone();
+        }
+        if let Some(a) = &info.artist {
+            meta.artist = a.trim_end_matches(" - Topic").to_string();
+        }
+        if let Some(a) = &info.album {
+            meta.album = a.clone();
+        }
+        if meta.cover.is_none() {
+            if let Some((data, mime)) = &info.picture {
+                meta.cover = compressed_cover(path, data, mime);
+            }
+        }
+    }
     // m4a-Dateien (Android-Downloads) haben keine ID3-Frames fürs Cover -
     // der Downloader legt stattdessen ein "<name>.jpg" daneben. Scheitert
     // yt-dlps --embed-thumbnail, bleibt das Thumbnail als .webp liegen.
@@ -270,6 +291,19 @@ pub(crate) fn read_track_meta(path: &Path) -> TrackMeta {
             if !trimmed.is_empty() {
                 meta.artist = trimmed.to_string();
             }
+        }
+    }
+    // Titel aus dem Tag-Editor (Formate ohne beschreibbaren Tag)
+    if let Ok(text) = std::fs::read_to_string(path.with_extension("title.txt")) {
+        let trimmed = text.trim();
+        if !trimmed.is_empty() {
+            meta.title = trimmed.to_string();
+        }
+    }
+    if let Ok(text) = std::fs::read_to_string(path.with_extension("artistedit.txt")) {
+        let trimmed = text.trim();
+        if !trimmed.is_empty() {
+            meta.artist = trimmed.to_string();
         }
     }
     // Album hat fuer m4a/mp4 gar keinen Tag-Container (id3 kann die Datei
@@ -297,8 +331,14 @@ pub(crate) fn read_track_meta(path: &Path) -> TrackMeta {
         .unwrap_or(false);
     meta.duration = if is_mp3 {
         mp3_duration::from_path(path).ok().map(|d| d.as_secs_f64())
+    } else if let Some(d) = ext_info.as_ref().and_then(|i| i.duration) {
+        Some(d)
     } else {
         mp4_duration(path)
+    };
+    meta.quality = match ext_info.and_then(|i| i.quality) {
+        Some(q) => Some(q),
+        None => crate::audioinfo::quality_for(path, meta.duration),
     };
     meta.added = std::fs::metadata(path)
         .and_then(|m| m.modified())
@@ -397,7 +437,7 @@ fn meta_fingerprint(path: &Path) -> Option<u64> {
     let m = std::fs::metadata(path).ok()?;
     m.len().hash(&mut h);
     m.modified().ok().hash(&mut h);
-    for ext in ["jpg", "webp", "png", "artist.txt", "album.txt", "cover_cache.jpg"] {
+    for ext in ["jpg", "webp", "png", "artist.txt", "album.txt", "title.txt", "artistedit.txt", "cover_cache.jpg"] {
         match std::fs::metadata(path.with_extension(ext)) {
             Ok(s) => {
                 s.len().hash(&mut h);
@@ -438,7 +478,7 @@ fn meta_fingerprint_indexed(path: &Path, idx: &DirIndex) -> Option<u64> {
     let own = idx.get(path.file_name()?)?;
     own.0.hash(&mut h);
     own.1.hash(&mut h);
-    for ext in ["jpg", "webp", "png", "artist.txt", "album.txt", "cover_cache.jpg"] {
+    for ext in ["jpg", "webp", "png", "artist.txt", "album.txt", "title.txt", "artistedit.txt", "cover_cache.jpg"] {
         let side = path.with_extension(ext);
         match side.file_name().and_then(|n| idx.get(n)) {
             Some((len, modified)) => {
@@ -511,7 +551,8 @@ pub(crate) fn scan_playlist_dir(dir: &Path, name: &str) -> Option<PlaylistOut> {
                 // in der Bibliothek sichtbar, obwohl die Datei physisch da
                 // war (Sync überträgt jede Datei im Ordner, unabhängig von
                 // der Endung).
-                .map(|e| e.eq_ignore_ascii_case("mp3") || e.eq_ignore_ascii_case("m4a") || e.eq_ignore_ascii_case("mp4"))
+                // FLAC/WAV/Opus/Ogg seit 0.5.4 (Lossless) - siehe audioinfo.rs
+                .map(crate::audioinfo::is_audio_ext)
                 .unwrap_or(false)
         })
         .map(|p| {
@@ -717,6 +758,68 @@ pub(crate) fn apply_mp3_tags(path: &Path, album: Option<&str>, cover_data: Optio
     tag.write_to_path(path, id3::Version::Id3v24).is_ok()
 }
 
+/// Tag-Editor: Titel, Interpret, Album und Cover eines einzelnen Titels.
+/// MP3 bekommt alles in den ID3-Tag; andere Formate (FLAC/Opus/M4A/WAV)
+/// Beidateien neben der Datei - die Originaldatei bleibt unangetastet.
+#[tauri::command]
+pub async fn update_track_tags(
+    state: tauri::State<'_, AppState>,
+    playlist_name: String,
+    filename: String,
+    title: Option<String>,
+    artist: Option<String>,
+    album: Option<String>,
+    cover_data: Option<Vec<u8>>,
+    cover_mime: Option<String>,
+) -> Result<(), String> {
+    let _lock = LIBRARY_LOCK.lock().unwrap();
+    let dir = safe_join(&state.music_root, &safe_filename(&playlist_name))?;
+    let path = safe_join(&dir, &filename)?;
+    if !path.is_file() {
+        return Err("Titel nicht gefunden.".into());
+    }
+    let clean = |v: &Option<String>| v.as_ref().map(|s| s.trim().chars().take(300).collect::<String>());
+    let (title, artist, album) = (clean(&title), clean(&artist), clean(&album));
+    if cover_data.as_ref().map(|d| d.len() > 20_000_000).unwrap_or(false) {
+        return Err("Bild zu gross.".into());
+    }
+    let mime = cover_mime.unwrap_or_else(|| "image/jpeg".to_string());
+    let is_mp3 = path.extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("mp3")).unwrap_or(false);
+    if is_mp3 {
+        let mut tag = id3::Tag::read_from_path(&path).unwrap_or_default();
+        if let Some(t) = &title { tag.set_title(t.as_str()); }
+        if let Some(a) = &artist { tag.set_artist(a.as_str()); }
+        if let Some(a) = &album { tag.set_album(a.as_str()); }
+        if let Some(data) = &cover_data {
+            tag.remove_picture_by_type(id3::frame::PictureType::CoverFront);
+            tag.add_frame(id3::frame::Picture {
+                mime_type: mime.clone(),
+                picture_type: id3::frame::PictureType::CoverFront,
+                description: String::new(),
+                data: data.clone(),
+            });
+        }
+        tag.write_to_path(&path, id3::Version::Id3v24).map_err(|e| e.to_string())?;
+    } else {
+        let write = |ext: &str, v: &Option<String>| -> Result<(), String> {
+            if let Some(v) = v {
+                std::fs::write(path.with_extension(ext), v).map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        };
+        write("title.txt", &title)?;
+        write("artistedit.txt", &artist)?;
+        write("album.txt", &album)?;
+        if let Some(data) = &cover_data {
+            std::fs::write(path.with_extension("jpg"), data).map_err(|e| e.to_string())?;
+        }
+    }
+    if cover_data.is_some() {
+        let _ = std::fs::remove_file(path.with_extension("cover_cache.jpg"));
+    }
+    Ok(())
+}
+
 pub(crate) fn apply_sidecar_tags(path: &Path, album: Option<&str>, cover_data: Option<&[u8]>) -> bool {
     let mut ok = true;
     if let Some(a) = album {
@@ -764,13 +867,15 @@ pub async fn add_track_to_playlist(
             .map(|s| s.to_string_lossy().to_string())
             .unwrap_or_default(),
     );
-    let mut dest = target_dir.join(format!("{base}.mp3"));
+    // Endung der Quelle behalten (FLAC/Opus/M4A sind keine MP3s)
+    let src_ext = src_path.extension().and_then(|e| e.to_str()).unwrap_or("mp3").to_ascii_lowercase();
+    let mut dest = target_dir.join(format!("{base}.{src_ext}"));
     let mut n = 2;
     while dest.exists() {
         if dest.canonicalize().ok() == src_path.canonicalize().ok() {
             return Err("Titel ist schon in dieser Playlist.".into());
         }
-        dest = target_dir.join(format!("{base} ({n}).mp3"));
+        dest = target_dir.join(format!("{base} ({n}).{src_ext}"));
         n += 1;
     }
     std::fs::copy(&src_path, &dest).map_err(|e| e.to_string())?;
@@ -966,7 +1071,7 @@ pub async fn download_track(
     std::fs::create_dir_all(&dest_dir).map_err(|e| e.to_string())?;
     let safe_title = safe_filename(&title);
     let out_template = dest_dir.join(format!("{safe_title}.%(ext)s"));
-    let ext = if format == "mp4" { "mp4" } else { "mp3" };
+    let ext = out_ext(&format);
     let out_path = dest_dir.join(format!("{safe_title}.{ext}"));
 
     let shell = app.shell();
@@ -991,6 +1096,16 @@ pub async fn download_track(
     }
 
     Err(friendly_download_error(&last_err))
+}
+
+/// Dateiendung je Download-Format: mp3, mp4 (Video), opus (Original), flac.
+pub(crate) fn out_ext(format: &str) -> &'static str {
+    match format {
+        "mp4" => "mp4",
+        "opus" => "opus",
+        "flac" => "flac",
+        _ => "mp3",
+    }
 }
 
 /// One try in the download cascade below: which bitrate/resolution to ask
@@ -1063,9 +1178,23 @@ pub(crate) fn build_ytdlp_args(out_template: &Path, video_id: &str, format: &str
         args.push("bestaudio/best".into());
         args.push("-x".into());
         args.push("--audio-format".into());
-        args.push("mp3".into());
-        args.push("--audio-quality".into());
-        args.push(format!("{}K", a.bitrate));
+        match format {
+            // Original: YouTubes Opus-Spur unveraendert uebernehmen (nur neu
+            // verpackt, kein zweites verlustbehaftetes Kodieren).
+            "opus" => args.push("opus".into()),
+            // FLAC: die beste Spur verlustfrei festhalten - kein weiterer
+            // Qualitaetsverlust, egal wie oft die Datei spaeter kopiert wird.
+            "flac" => args.push("flac".into()),
+            _ => {
+                args.push("mp3".into());
+                args.push("--audio-quality".into());
+                args.push(format!("{}K", a.bitrate));
+            }
+        }
+        if format == "opus" {
+            args.push("--audio-quality".into());
+            args.push("0".into());
+        }
         if !a.fallback {
             // Embeds the video thumbnail as the MP3's cover art (id3 APIC
             // frame, via the bundled ffmpeg) - skipped on the fallback try
@@ -1239,7 +1368,7 @@ pub async fn download_track_progress(
     // lief die Suche vorher gar nicht - Studio-Audio war dann wirkungslos.
     // Jetzt wird "Interpret - Titel" aus dem Titel gelesen.
     let (search_title, search_artist) = crate::discovery::split_artist_title(&title, &uploader);
-    if format == "mp3" && prefer_audio && !search_artist.is_empty() {
+    if format != "mp4" && prefer_audio && !search_artist.is_empty() {
         if let Some(alt) = crate::discovery::find_audio_alternative(&app, &search_title, &search_artist, &video_id).await {
             video_id = alt;
         }
@@ -1271,7 +1400,7 @@ pub async fn download_track_progress(
         attempts.drain(1..attempts.len() - 1);
     }
     let progress_re = regex::Regex::new(r"([\d.]+)%").unwrap();
-    let ext = if format == "mp4" { "mp4" } else { "mp3" };
+    let ext = out_ext(&format);
     let out_path = dest_dir.join(format!("{safe_title}.{ext}"));
     let mut last_err = String::new();
 

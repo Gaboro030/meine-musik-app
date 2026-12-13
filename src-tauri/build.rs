@@ -18,6 +18,9 @@ fn main() {
                     "removeListener",
                     // Android Auto: Bibliothek an PlaybackService.kt
                     "set_auto_library",
+                    // 0.6: Knoepfe/Warteschlange im Auto, Symbol je Theme
+                    "set_auto_state",
+                    "set_launcher_icon",
                 ])
                 .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
         ),

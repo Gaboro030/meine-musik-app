@@ -154,8 +154,8 @@
     const parts = [];
     if (sum.imported) parts.push(t("{count} Titel hinzugefügt", { count: sum.imported }));
     if (sum.existing) parts.push(t("{count} schon vorhanden", { count: sum.existing }));
-    if (sum.unsupported) parts.push(t("{count} in einem nicht unterstützten Format (z. B. FLAC/WAV) übersprungen", { count: sum.unsupported }));
-    if (!parts.length) return t("Keine Songs gefunden. Unterstützt werden MP3, M4A und MP4.");
+    if (sum.unsupported) parts.push(t("{count} in einem nicht unterstützten Format (z. B. WMA/AIFF) übersprungen", { count: sum.unsupported }));
+    if (!parts.length) return t("Keine Songs gefunden. Unterstützt werden MP3, M4A, FLAC, WAV, Opus und MP4.");
     let text = parts.join(" · ");
     if (sum.playlists && sum.playlists.length) {
       text += " – " + t("Playlists: {names}", { names: sum.playlists.slice(0, 6).join(", ") + (sum.playlists.length > 6 ? " …" : "") });

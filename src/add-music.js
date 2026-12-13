@@ -36,7 +36,10 @@
   try {
     const q = JSON.parse(localStorage.getItem(QUALITY_PRESET_KEY) || "null");
     if (q) {
-      if (q.format === "mp3" || q.format === "mp4") opts.format = q.format;
+      // Reson ist nur fuer Musik - aus einer alten Einstellung "Video" wird Audio
+      if (["mp3", "opus", "flac"].includes(q.format)) opts.format = q.format;
+      // Android laedt ohne ffmpeg: dort gibt es nur den Original-Stream (M4A)
+      if (isAndroid && (opts.format === "opus" || opts.format === "flac")) opts.format = "mp3";
       if (["128", "192", "256", "320"].includes(q.bitrate)) opts.bitrate = q.bitrate;
       if (["best", "1080", "720", "480"].includes(q.quality)) opts.quality = q.quality;
     }
@@ -66,13 +69,29 @@
   }
   function renderOptions() {
     fmtSel.value = opts.format;
-    fmtSel.options[0].textContent = isAndroid ? tr("Audio") : tr("Audio (MP3)");
-    fmtSel.options[1].textContent = tr("Video (MP4)");
+    const opt = (v) => fmtSel.querySelector(`option[value="${v}"]`);
+    opt("mp3").textContent = isAndroid ? tr("Audio") : tr("Audio (MP3)");
+    // Lossless: "Original" uebernimmt die Tonspur der Quelle ohne neues
+    // Kodieren, FLAC haelt sie verlustfrei fest. Beides braucht ffmpeg -
+    // auf Android ist "Audio" ohnehin schon der unveraenderte Stream.
+    opt("opus").textContent = tr("Original (ohne Neukodierung)");
+    opt("flac").textContent = tr("FLAC (verlustfrei)");
+    opt("opus").hidden = isAndroid;
+    opt("flac").hidden = isAndroid;
     const video = opts.format === "mp4";
+    const lossless = opts.format === "opus" || opts.format === "flac";
     if (video) fillSelect(qSel, [["best", tr("Beste")], ["1080", "1080p"], ["720", "720p"], ["480", "480p"]], opts.quality);
     else fillSelect(qSel, [["128", "128 kbps"], ["192", "192 kbps"], ["256", "256 kbps"], ["320", "320 kbps"]], opts.bitrate);
-    // Android laedt ohne ffmpeg den fertigen Stream - Qualitaet waehlt dort YouTube.
-    qWrap.classList.toggle("hidden", isAndroid);
+    // Android laedt ohne ffmpeg den fertigen Stream - Qualitaet waehlt dort
+    // YouTube. Bei Original/FLAC gibt es keine Bitrate zu waehlen.
+    qWrap.classList.toggle("hidden", isAndroid || lossless);
+    const note = document.getElementById("addLosslessNote");
+    if (note) {
+      note.classList.toggle("hidden", !lossless);
+      note.textContent = opts.format === "flac"
+        ? tr("FLAC speichert die beste verfügbare Tonspur verlustfrei – es geht nichts mehr verloren, die Datei ist aber groß. Besser als die Quelle (YouTube/Spotify) kann es nie klingen.")
+        : tr("Original speichert die Tonspur genau so, wie die Quelle sie liefert (meist Opus ~160 kbps) – ohne erneutes Umwandeln, also ohne zusätzlichen Verlust.");
+    }
     // Gespeicherter Wert von einem staerkeren Geraet: auf das hier Moegliche
     // begrenzen - angezeigt UND benutzt.
     opts.parallel = Math.min(Math.max(1, opts.parallel), PARALLEL[PARALLEL.length - 1]);
@@ -207,8 +226,8 @@
       const parts = [];
       if (sum.imported) parts.push(tr("{count} Titel hinzugefügt", { count: sum.imported }));
       if (sum.existing) parts.push(tr("{count} schon vorhanden", { count: sum.existing }));
-      if (sum.unsupported) parts.push(tr("{count} in einem nicht unterstützten Format (z. B. FLAC/WAV) übersprungen", { count: sum.unsupported }));
-      message(parts.length ? parts.join(" · ") : tr("Keine Songs gefunden. Unterstützt werden MP3, M4A und MP4."), !sum.imported && !sum.existing);
+      if (sum.unsupported) parts.push(tr("{count} in einem nicht unterstützten Format (z. B. WMA/AIFF) übersprungen", { count: sum.unsupported }));
+      message(parts.length ? parts.join(" · ") : tr("Keine Songs gefunden. Unterstützt werden MP3, M4A, FLAC, WAV, Opus und MP4."), !sum.imported && !sum.existing);
       if (typeof refreshLibrary === "function") refreshLibrary();
     } catch (err) {
       message(String((err && err.message) || err), true);
@@ -341,7 +360,7 @@
       else setRow(t, "run", { percent: d.percent || 0, speed: d.speed, eta: d.eta, note: d.phase === "retrying" ? d.note || tr("Erneuter Versuch …") : "" });
       renderDock();
     });
-    const useStudio = opts.format === "mp3" && opts.studio;
+    const useStudio = opts.format !== "mp4" && opts.studio;
     try {
       const alt = useStudio && t.altPromise ? await t.altPromise : null;
       await invoke("download_track_progress", {
@@ -410,7 +429,7 @@
     showDock("run");
     updateToolbar();
     await awaitPoToken();
-    if (opts.format === "mp3" && opts.studio) prefetchStudio(list);
+    if (opts.format !== "mp4" && opts.studio) prefetchStudio(list);
     let next = 0;
     const worker = async () => {
       while (next < list.length && !state.run.stopping) {

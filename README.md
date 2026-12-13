@@ -44,10 +44,11 @@ installiert sie auf Wunsch.
 
 ### Musik holen
 - Playlists, Alben und einzelne Songs von **YouTube Music, YouTube und Spotify**
-- **MP3** mit 128–320 kbps oder **MP4** bis 1080p, mit Titel, Interpret und quadratischem Cover
+- **MP3** mit 128–320 kbps, **Original** (Tonspur der Quelle ohne Neukodierung) oder **FLAC** (verlustfrei), mit Titel, Interpret und quadratischem Cover
 - **Studio-Audio**: nimmt die saubere Albumfassung statt des Musikvideo-Tons, wenn es sie gibt
 - Mehrere Titel gleichzeitig, Fortschritt je Titel, Pause und Abbrechen
 - Songs über eine **Zeile aus dem Songtext** finden
+- **Lossless**: FLAC, WAV, ALAC und Opus vom eigenen Gerät abspielen, mit Anzeige „Lossless“ / „Hi-Res Lossless“
 - Eigene Musik aus einem **Ordner** oder **ZIP** importieren. Unterordner werden zu Playlists,
   die Originale bleiben unverändert
 
@@ -55,8 +56,13 @@ installiert sie auf Wunsch.
 - Aufgeräumte Oberfläche mit Seitenleiste, Inhaltsbereich und Player-Leiste
 - **Fortschrittslinie**, die auf Wunsch im Takt der Musik leuchtet (oder die klassische Wellenform)
 - **Vollbild-Player am Handy** mit großem Cover und großer Steuerung
-- Crossfade, DJ-Übergänge im Takt, Lautstärke-Ausgleich, Stille überspringen
-- Equalizer, Songtexte, Visualizer, Mini-Player
+- **DJ-Übergänge**: gleicht das Tempo an, legt die Schläge übereinander, wechselt auf der Takt-Eins, Bass-Tausch, Filter oder Echo
+- Crossfade, Lautstärke-Ausgleich, Stille überspringen
+- **Endlos-Radio**, **Smart-Playlists** nach Regeln, **Einschlaf-Timer** und **Wecker**
+- **Tempo, Tonhöhe, Hall und Karaoke** (Stimme ausblenden), Presets wie „Slowed + Reverb“
+- **Tag-Editor** für Titel, Interpret, Album und Cover
+- **Reson Wrapped**: jedes Jahr am 1. Januar dein Jahresrückblick
+- Equalizer, Songtexte, Visualizer, schwebender **Mini-Player**
 - Maustasten Zurück/Vor und Alt+Pfeil blättern durch die besuchten Seiten
 - Frei belegbare Hotkeys, auch global im Hintergrund
 
@@ -69,6 +75,7 @@ installiert sie auf Wunsch.
 - **Internet-Link**: klappt auch über mobile Daten, ohne Portfreigabe und ohne Konto
 - **Sprachchat**: Musik in Discord, WhatsApp oder ins Spiel schicken, deine Stimme bleibt hörbar
 - **Discord-Status**: „Hört … von …“ mit Cover und Fortschritt
+- **Gemeinsame Playlists**: zusammen mit Freunden füllen, fehlende Songs lädt Reson automatisch
 
 ### Ordnung halten
 - **Geräte-Sync**: Playlists samt Songs vom PC aufs Handy und zurück, schon vorhandene Titel
@@ -78,7 +85,10 @@ installiert sie auf Wunsch.
 - Backup der Einstellungen und der kompletten Bibliothek
 
 ### Passt sich an
-- Hell, dunkel oder wie das System, eigene Akzentfarbe, über 25 Themes und ein Editor für eigene
+- Themes Reson, Spotify, zwei AMOLED und **Liquid Glass** / **Frosted Glass** mit echter Lichtbrechung (WebGL, kein Weichzeichner)
+- **Theme-Editor**: Farben, Schrift, Größe, Ecken, Abstände, Glas – als Code teilbar
+- Das **Logo passt sich dem Theme an**, auch in Taskleiste, Infobereich und auf dem Android-Startbildschirm
+- **Android**: Widget für den Startbildschirm, Android Auto mit Start-Reiter, Herz-/Zufall-/Radio-Knöpfen und Warteschlange
 - **Mit dem System starten** und **beim Schließen im Infobereich weiterspielen** (Windows/Linux)
 - Spart Strom: Ist das Fenster versteckt, ruhen Animationen und Anzeigen, nur die Musik läuft
 - Deutsch und Englisch
@@ -346,6 +356,6 @@ Ablauf und Download-Logik des Downloaders stammen aus Emre1001s
 ## Hinweise
 
 - Nur Musik herunterladen, an der du die Rechte hast oder die du privat nutzen darfst.
-- Abspielen kann Reson MP3, M4A und MP4. Andere Formate (z. B. FLAC, WAV) überspringt der
-  Import und sagt dir, wie viele es waren.
+- Abspielen kann Reson MP3, M4A, FLAC, WAV, Opus/Ogg (und den Ton von MP4). Andere Formate
+  (z. B. WMA, AIFF) überspringt der Import und sagt dir, wie viele es waren.
 - Bei manchen Formaten zeigt die Titeldauer noch „—“ (kein vollständiger Decoder eingebaut).

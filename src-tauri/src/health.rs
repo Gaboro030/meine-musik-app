@@ -27,8 +27,8 @@ pub struct HealthReport {
 // Laengste/spezifischste Endung zuerst - ".cover_cache.jpg" muss vor dem
 // allgemeineren ".jpg" geprueft werden, sonst wuerde dessen Basisname noch
 // die eigentlich nicht dazugehoerende ".cover_cache"-Silbe enthalten.
-const SIDECAR_SUFFIXES: &[&str] = &[".cover_cache.jpg", ".jpg", ".webp", ".album.txt", ".artist.txt", ".lyrics.json"];
-const AUDIO_EXTS: &[&str] = &["mp3", "m4a", "mp4"];
+const SIDECAR_SUFFIXES: &[&str] = &[".cover_cache.jpg", ".jpg", ".webp", ".album.txt", ".artistedit.txt", ".artist.txt", ".title.txt", ".lyrics.json"];
+const AUDIO_EXTS: &[&str] = crate::audioinfo::AUDIO_EXTS;
 
 /// Sidecar-Dateien (Cover/.jpg, Album/Interpret-Sidecars, Lyrics-Cache), zu
 /// denen der eigentliche Track nicht mehr existiert - z.B. weil der Track

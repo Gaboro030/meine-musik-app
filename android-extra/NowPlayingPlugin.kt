@@ -55,6 +55,18 @@ class NetzSperrenArgs {
 }
 
 @InvokeArg
+class AutoStateArgs {
+    /** JSON: {liked, shuffle, repeat, radio, queue: [{id, title, artist}]} */
+    var state: String = ""
+}
+
+@InvokeArg
+class LauncherIconArgs {
+    /** reson | spotify | amoled | glass | hell */
+    var variant: String = "reson"
+}
+
+@InvokeArg
 class AutoLibraryArgs {
     /** JSON aus nowplaying-native.js: [{name, tracks: [{file, title, artist}]}] */
     var library: String = ""
@@ -138,6 +150,42 @@ class NowPlayingPlugin(private val activity: Activity) : Plugin(activity) {
         data.put("action", w.first)
         w.second?.let { data.put("value", it) }
         trigger("media-control", data)
+    }
+
+    /** Zustand (Herz, Zufall, Wiederholen, Radio, Warteschlange) fuer Android Auto. */
+    @Command
+    fun setAutoState(invoke: Invoke) {
+        val args = invoke.parseArgs(AutoStateArgs::class.java)
+        PlaybackService.zustandSetzen(args.state)
+        invoke.resolve()
+    }
+
+    /**
+     * Startbildschirm-Symbol passend zum Theme: genau einen der Eingaenge
+     * (activity-alias im Manifest, siehe merge-android-extras.mjs)
+     * einschalten. Erst den neuen an, dann die anderen aus - so gibt es nie
+     * einen Moment ohne Symbol. DONT_KILL_APP: die laufende App bleibt offen.
+     */
+    @Command
+    fun setLauncherIcon(invoke: Invoke) {
+        val args = invoke.parseArgs(LauncherIconArgs::class.java)
+        val varianten = listOf("reson", "spotify", "amoled", "glass", "hell")
+        val ziel = if (args.variant in varianten) args.variant else "reson"
+        val pm = activity.packageManager
+        val pkg = activity.packageName
+        try {
+            val an = android.content.ComponentName(pkg, "$pkg.Icon_$ziel")
+            pm.setComponentEnabledSetting(an, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+            for (v in varianten) {
+                if (v == ziel) continue
+                val cn = android.content.ComponentName(pkg, "$pkg.Icon_$v")
+                pm.setComponentEnabledSetting(cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+            }
+            invoke.resolve()
+        } catch (e: Exception) {
+            // Aeltere Pakete ohne Eingaenge: einfach nichts tun
+            invoke.reject(e.message ?: "Symbol nicht gewechselt")
+        }
     }
 
     /** Kopie der Bibliothek fuer Android Auto (PlaybackService). */

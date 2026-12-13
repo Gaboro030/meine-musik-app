@@ -90,6 +90,19 @@
       case "search":
         nachDemLaden(() => playFromSearch(payload.value));
         break;
+      // Eigene Knoepfe im Auto / System-Player
+      case "like":
+        if (typeof pbLike !== "undefined") pbLike.click();
+        break;
+      case "shuffle":
+        if (typeof pbShuffle !== "undefined") pbShuffle.click();
+        break;
+      case "repeat":
+        if (typeof pbRepeat !== "undefined") pbRepeat.click();
+        break;
+      case "radio":
+        nachDemLaden(() => window.ResonRadio && window.ResonRadio.toggle());
+        break;
       case "seek": {
         // Ziehen an der Leiste im System-Player. Kommt in Millisekunden.
         const ziel = Number(payload.position);
@@ -116,8 +129,19 @@
   let gesendet = "";
   function bibliothekMelden() {
     if (!android || !Array.isArray(library)) return;
-    const json = JSON.stringify(
-      library.map((pl) => ({
+    // Ab 0.5.4 mit Zusatzlisten fuer den Start-Reiter im Auto
+    const paar = (pl, file) => [pl, file];
+    const alle = [];
+    library.forEach((pl) => (pl.tracks || []).forEach((t) => alle.push([pl.name, t])));
+    const liked = typeof likedTracks !== "undefined"
+      ? [...likedTracks].map((k) => { const i = k.indexOf("::"); return paar(k.slice(0, i), k.slice(i + 2)); }).slice(0, 300)
+      : [];
+    const recent = alle.slice().sort((a, b) => (b[1].added || 0) - (a[1].added || 0)).slice(0, 60).map(([pl, t]) => paar(pl, t.file));
+    const mixes = window.ResonSmart
+      ? window.ResonSmart.list().map((sp) => ({ name: sp.name, items: window.ResonSmart.evaluate(sp.id).slice(0, 200).map((e) => paar(e.pl, e.track.file)) }))
+      : [];
+    const json = JSON.stringify({
+      playlists: library.map((pl) => ({
         name: pl.name,
         tracks: (pl.tracks || []).map((t) => ({
           file: t.file,
@@ -125,8 +149,11 @@
           artist: t.artist || "",
           duration: Math.round(t.duration || 0),
         })),
-      }))
-    );
+      })),
+      liked,
+      recent,
+      mixes,
+    });
     if (json === gesendet) return;
     gesendet = json;
     invoke("plugin:now-playing|set_auto_library", { library: json }).catch(() => {
@@ -134,6 +161,61 @@
     });
   }
   document.addEventListener("reson-library-changed", bibliothekMelden);
+  document.addEventListener("reson-smart-changed", bibliothekMelden);
+  if (typeof pbLike !== "undefined") pbLike.addEventListener("click", () => setTimeout(bibliothekMelden, 200));
+
+  /* Farben fuers Startbildschirm-Widget: Hintergrund und Akzent des Themes */
+  function themeFarben() {
+    const cs = getComputedStyle(document.documentElement);
+    const hex = (v) => (/^#[0-9a-f]{6}$/i.test(v.trim()) ? v.trim() : "");
+    const licht = document.documentElement.dataset.scheme === "light";
+    return {
+      bg: hex(cs.getPropertyValue("--sp-elevated")) || hex(cs.getPropertyValue("--sp-bg")) || (licht ? "#f2f2f7" : "#1c1c1e"),
+      accent: hex(cs.getPropertyValue("--sp-green")) || "#f2a93b",
+    };
+  }
+  let themaTimer = 0;
+  new MutationObserver(() => {
+    clearTimeout(themaTimer);
+    themaTimer = setTimeout(zustandMelden, 600);
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-scheme", "data-theme-name"] });
+
+  /* Zustand fuer die Knoepfe im Auto + Warteschlange ("Als Naechstes") */
+  let zustandGesendet = "";
+  function zustandMelden() {
+    if (!android || typeof nowPlayingMeta === "undefined") return;
+    const id = (pl, file) => JSON.stringify(["t", pl || "", file || ""]);
+    const queue = [];
+    (typeof userQueue !== "undefined" ? userQueue : []).slice(0, 20).forEach((q) => {
+      if (q.file) queue.push({ id: id(q.playlist, q.file), title: q.title, artist: q.artist || "" });
+    });
+    if (queue.length < 20 && typeof playingPlaylist !== "undefined" && playingPlaylist && typeof peekNextEntry === "function") {
+      // Folgende Titel der Playlist in Abspielreihenfolge
+      const tr = playingPlaylist.tracks;
+      const order = typeof isShuffle !== "undefined" && isShuffle && shuffleOrder.length ? shuffleOrder : tr.map((_, i) => i);
+      const pos = order.indexOf(currentTrackIndex);
+      for (let i = 1; i <= order.length && queue.length < 20; i++) {
+        const t = tr[order[(pos + i) % order.length]];
+        if (t && pos >= 0) queue.push({ id: id(playingPlaylist.name, t.file), title: t.title, artist: t.artist || "" });
+      }
+    }
+    const state = JSON.stringify({
+      liked: !!(typeof isLiked !== "undefined" && isLiked),
+      shuffle: !!(typeof isShuffle !== "undefined" && isShuffle),
+      repeat: typeof repeatMode !== "undefined" ? repeatMode : "all",
+      radio: !!(window.ResonRadio && window.ResonRadio.on),
+      queue,
+      theme: themeFarben(),
+    });
+    if (state === zustandGesendet) return;
+    zustandGesendet = state;
+    invoke("plugin:now-playing|set_auto_state", { state }).catch(() => { zustandGesendet = ""; });
+  }
+  ["play", "pause", "loadedmetadata"].forEach((ev) => audioEl.addEventListener(ev, () => setTimeout(zustandMelden, 150)));
+  ["reson-radio", "reson-library-changed"].forEach((ev) => document.addEventListener(ev, () => setTimeout(zustandMelden, 150)));
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("#pbLike, #pbShuffle, #pbRepeat, .queue-panel, #npFullMenu")) setTimeout(zustandMelden, 200);
+  }, true);
   if (Array.isArray(library) && library.length) bibliothekMelden();
 
   // Hat das Auto die App eben erst gestartet, ist die Bibliothek noch
@@ -163,6 +245,16 @@
     }
     if (!Array.isArray(id)) return;
     if (id[0] === "s") return shuffleWholeLibrary();
+    if (id[0] === "radio") return window.ResonRadio && window.ResonRadio.set(true);
+    if (id[0] === "ls") {
+      // Lieblingssongs gemischt
+      const e = [];
+      library.forEach((pl, plIdx) => pl.tracks.forEach((track, trackIdx) => {
+        if (likedTracks.has(`${pl.name}::${track.file}`)) e.push({ track, plIdx, trackIdx });
+      }));
+      return playMoodPlaylist(e);
+    }
+    if (id[0] === "ms") return window.ResonSmart && window.ResonSmart.play(id[1], true);
     const plIdx = library.findIndex((p) => p.name === id[1]);
     if (plIdx < 0) return;
     if (id[0] === "ps") return startShuffledPlayback(library[plIdx]);

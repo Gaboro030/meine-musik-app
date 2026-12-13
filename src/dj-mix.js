@@ -1,0 +1,656 @@
+/* ===== DJ-Übergänge =====
+   Mischt zwei Songs wie ein DJ statt sie nur ineinander zu blenden:
+
+   1. Analyse (djAnalyze): Tempo per Autokorrelation des Onset-Signals,
+      dann Feinabgleich von Tempo und Phase über einen Kamm-Filter
+      (Beatraster auf Bruchteile eines Frames genau), Takt-Eins über die
+      Bass-Schläge, erster/letzter hörbarer Moment. Ergebnisse landen
+      dauerhaft im localStorage, damit ein Song nur einmal analysiert wird.
+   2. Planung (plan): Der Übergang beginnt auf einer Takt-Eins des
+      laufenden Songs, möglichst an einer Phrasengrenze (16 Schläge), und
+      endet, bevor dessen Ton ausgeht. Der nächste Song steigt auf SEINER
+      ersten Takt-Eins ein (Stille am Anfang wird übersprungen).
+   3. Tempo: der nächste Song läuft während des Übergangs im Tempo des
+      laufenden (Tonhöhe bleibt), danach gleitet er unhörbar zurück.
+   4. Phase: eine Regelschleife hält die Schläge beider Songs auf wenige
+      Millisekunden übereinander (Rate nachführen, notfalls nachsetzen).
+   5. Mischen: alle Kurven (Lautstärke, Bass-Tausch, Filter, Echo) laufen
+      auf der Zeitachse des AudioContext. Damit sind sie sample-genau und
+      laufen auch dann sauber, wenn das Fenster versteckt ist und
+      JavaScript-Timer gedrosselt werden.
+
+   Stile: Bass-Tausch (klassisch), Filter-Sweep, Echo-Out. "Auto" nimmt
+   Bass-Tausch, wenn die Tempi zusammenpassen, sonst Echo-Out (das klingt
+   auch bei völlig verschiedenen Tempi sauber).
+
+   Braucht player.js (audioEl, Decks, Gains, peekNextEntry, ...). */
+(function () {
+  "use strict";
+
+  /* ---------- Einstellungen ---------- */
+  const STYLE_KEY = "djStyle";
+  const LEN_KEY = "djLengthBeats";
+  let djStyle = localStorage.getItem(STYLE_KEY) || "auto";
+  let djLength = Number(localStorage.getItem(LEN_KEY)) || 16;
+
+  /* ---------- Dauerhafter Analyse-Speicher ---------- */
+  const STORE_KEY = "djAnalysisV2";
+  let store = {};
+  try { store = JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch (_) { store = {}; }
+  let saveTimer = 0;
+  function persist() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      const keys = Object.keys(store);
+      if (keys.length > 4000) {
+        keys.sort((a, b) => (store[a].t || 0) - (store[b].t || 0));
+        for (const k of keys.slice(0, keys.length - 3500)) delete store[k];
+      }
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (_) {}
+    }, 800);
+  }
+  // Schlüssel: "Playlist/Datei" - die Adresse selbst wechselt je nach
+  // System (stream.localhost, 127.0.0.1:Port, ...).
+  function keyOf(url) {
+    if (!url) return "";
+    try {
+      const parts = new URL(url).pathname.split("/").filter(Boolean);
+      return decodeURIComponent(parts.slice(-2).join("/"));
+    } catch (_) {
+      return String(url);
+    }
+  }
+  function pack(info) {
+    const r = (v, n) => Math.round(v * n) / n;
+    return {
+      b: r(info.bpm, 1000), i: r(info.beatIntervalSec, 1e6), f: r(info.firstBeatSec, 1e4),
+      d: info.downbeat, s: r(info.firstSound, 100), e: r(info.lastSound, 100),
+      c: r(info.confidence, 100), L: r(info.duration, 10), t: Date.now(),
+    };
+  }
+  function unpack(p) {
+    if (!p) return null;
+    return {
+      bpm: p.b, beatIntervalSec: p.i, firstBeatSec: p.f, downbeat: p.d || 0,
+      firstSound: p.s || 0, lastSound: p.e || p.L, confidence: p.c || 0, duration: p.L,
+    };
+  }
+  function djInfoFor(url) {
+    const p = store[keyOf(url)];
+    return p ? unpack(p) : null;
+  }
+  function djRemember(url, info) {
+    if (!url || !info) return;
+    store[keyOf(url)] = pack(info);
+    persist();
+  }
+
+  /* ---------- Analyse ---------- */
+  function djAnalyze(x, sr) {
+    const hop = 512;
+    const n = Math.floor(x.length / hop);
+    if (n < 400) return null;
+    const fs = hop / sr;
+
+    // Energie gesamt + Bass (einpoliger Tiefpass ~150 Hz) pro Frame
+    const a = Math.exp((-2 * Math.PI * 150) / sr);
+    let y = 0;
+    const bass = new Float32Array(n);
+    const full = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      let sb = 0, sf = 0;
+      const o = i * hop;
+      for (let j = 0; j < hop; j++) {
+        const v = x[o + j];
+        y = (1 - a) * v + a * y;
+        sb += y * y;
+        sf += v * v;
+      }
+      bass[i] = sb / hop;
+      full[i] = sf / hop;
+    }
+
+    // Onset: positiver Anstieg der log. Energie, Bass stärker gewichtet
+    const onB = new Float32Array(n);
+    const raw = new Float32Array(n);
+    for (let i = 1; i < n; i++) {
+      const lb = Math.log(1 + 1000 * bass[i]) - Math.log(1 + 1000 * bass[i - 1]);
+      const lf = Math.log(1 + 1000 * full[i]) - Math.log(1 + 1000 * full[i - 1]);
+      onB[i] = lb > 0 ? lb : 0;
+      raw[i] = onB[i] + 0.6 * (lf > 0 ? lf : 0);
+    }
+    // Lokalen Mittelwert abziehen (±8 Frames) -> nur echte Spitzen bleiben
+    const on = new Float32Array(n);
+    const W = 8;
+    let run = 0;
+    for (let i = 0; i < Math.min(n, W); i++) run += raw[i];
+    for (let i = 0; i < n; i++) {
+      if (i + W < n) run += raw[i + W];
+      if (i - W - 1 >= 0) run -= raw[i - W - 1];
+      const cnt = Math.min(n - 1, i + W) - Math.max(0, i - W) + 1;
+      const v = raw[i] - run / cnt;
+      on[i] = v > 0 ? v : 0;
+    }
+
+    // Grobes Tempo: gewichtete Autokorrelation (60-190 BPM)
+    const minL = Math.max(2, Math.floor(60 / 190 / fs));
+    const maxL = Math.ceil(60 / 60 / fs);
+    const ac = new Float32Array(maxL * 2 + 3);
+    for (let L = minL; L <= Math.min(maxL * 2 + 2, n - 1); L++) {
+      let s = 0;
+      for (let i = 0; i + L < n; i++) s += on[i] * on[i + L];
+      ac[L] = s / (n - L);
+    }
+    const score = new Float32Array(maxL + 2);
+    let bestL = -1, bestS = 0;
+    for (let L = minL; L <= maxL; L++) {
+      const bpm = 60 / (L * fs);
+      const w = Math.exp(-0.5 * Math.pow(Math.log2(bpm / 122) / 0.85, 2));
+      score[L] = w * (ac[L] + 0.5 * (ac[2 * L] || 0));
+      if (score[L] > bestS) { bestS = score[L]; bestL = L; }
+    }
+    if (bestL < 0 || bestS <= 0) return null;
+    let P0 = bestL;
+    if (bestL > minL && bestL < maxL) {
+      const s0 = score[bestL - 1], s1 = score[bestL], s2 = score[bestL + 1];
+      const den = s0 - 2 * s1 + s2;
+      if (den < 0) P0 = bestL + (0.5 * (s0 - s2)) / den;
+    }
+
+    // Feinabgleich: Kamm über Periode + Phase (Faltung in 96 Phasen-Fächer)
+    const BINS = 96;
+    const hist = new Float32Array(BINS);
+    let best = { sharp: 0, P: P0, bin: 0 };
+    const step = P0 * 0.0004;
+    for (let P = P0 * 0.985; P <= P0 * 1.015; P += step) {
+      hist.fill(0);
+      for (let i = 0; i < n; i++) {
+        const v = on[i];
+        if (v === 0) continue;
+        hist[Math.floor(((i % P) / P) * BINS) % BINS] += v;
+      }
+      let mean = 0, mx = 0, mb = 0;
+      for (let b = 0; b < BINS; b++) {
+        // leicht geglättet (3 Fächer), damit Bruchteil-Phasen nicht zerfallen
+        const v = hist[b] + 0.5 * (hist[(b + 1) % BINS] + hist[(b + BINS - 1) % BINS]);
+        mean += hist[b];
+        if (v > mx) { mx = v; mb = b; }
+      }
+      mean /= BINS;
+      const sharp = mean > 0 ? mx / (2 * mean) : 0;
+      if (sharp > best.sharp) best = { sharp, P, bin: mb };
+    }
+    const P = best.P;
+    const intervalSec = P * fs;
+    let firstBeat = ((best.bin + 0.5) / BINS) * P * fs + 0.3 * fs;
+    firstBeat = firstBeat % intervalSec;
+
+    // Takt-Eins: welche der 4 Positionen trägt die kräftigsten Bass-Schläge
+    const beatCount = Math.floor((n * fs - firstBeat) / intervalSec);
+    const dScore = [0, 0, 0, 0];
+    for (let k = 0; k < beatCount; k++) {
+      const c = Math.round((firstBeat + k * intervalSec) / fs);
+      let m = 0;
+      for (let j = Math.max(0, c - 2); j <= Math.min(n - 1, c + 2); j++) if (onB[j] > m) m = onB[j];
+      dScore[k % 4] += m + 0.15 * Math.log(1 + 1000 * bass[Math.min(n - 1, c)]);
+    }
+    let downbeat = 0;
+    for (let b = 1; b < 4; b++) if (dScore[b] > dScore[downbeat]) downbeat = b;
+
+    // Erster/letzter hörbarer Moment (-42 dB unter dem lautesten Frame)
+    let mxE = 0;
+    for (let i = 0; i < n; i++) if (full[i] > mxE) mxE = full[i];
+    const th = mxE * Math.pow(10, -4.2);
+    let fsI = 0, lsI = n - 1;
+    while (fsI < n - 1 && full[fsI] < th) fsI++;
+    while (lsI > 0 && full[lsI] < th) lsI--;
+
+    return {
+      bpm: 60 / intervalSec,
+      beatIntervalSec: intervalSec,
+      firstBeatSec: firstBeat,
+      downbeat,
+      firstSound: fsI * fs,
+      lastSound: (lsI + 1) * fs,
+      confidence: best.sharp,
+      duration: x.length / sr,
+    };
+  }
+
+  /* ---------- Nächsten Song vorab analysieren ---------- */
+  let prefetching = null;
+  async function djPrefetchNext() {
+    if (!djBeatmatchEnabled || prefetching) return;
+    const next = typeof peekNextEntry === "function" ? peekNextEntry() : null;
+    if (!next || !next.streamUrl || djInfoFor(next.streamUrl)) return;
+    const url = next.streamUrl;
+    prefetching = url;
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) return;
+      const size = Number(resp.headers.get("content-length")) || 0;
+      if (size > WAVEFORM_MAX_BYTES) return;
+      const buf = await resp.arrayBuffer();
+      if (buf.byteLength > WAVEFORM_MAX_BYTES) return;
+      const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!Off) return;
+      const decoded = await new Off(1, 1, 44100).decodeAudioData(buf);
+      const info = djAnalyze(decoded.getChannelData(0), decoded.sampleRate);
+      if (info) djRemember(url, info);
+    } catch (_) {
+      // ohne Analyse: normaler Crossfade
+    } finally {
+      prefetching = null;
+    }
+  }
+
+  /* ---------- Übergang ---------- */
+  const NEUTRAL = { low: 0, mid: 0, hp: 10, lp: 22000, echo: 0, fb: 0 };
+  let st = { phase: "idle" };
+  let timer = 0;
+
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  const sinIn = (u) => Math.sin(clamp01(u) * Math.PI / 2);
+  const cosOut = (u) => Math.cos(clamp01(u) * Math.PI / 2);
+  const expSweep = (from, to, u) => from * Math.pow(to / from, clamp01(u));
+
+  /* Kurven pro Stil als Funktion der Schlag-Position x des laufenden Songs
+     (0 = Beginn des Übergangs). A = laufend, B = neu. */
+  function curves(style, L) {
+    const h = L / 2;
+    if (style === "echo") {
+      return {
+        gA: (x) => (x < 2 ? 1 : x < 2.25 ? 1 - (x - 2) / 0.25 : 0),
+        gB: (x) => (x < 2 ? 0 : sinIn((x - 2) / 1.5)),
+        aHp: (x) => expSweep(10, 700, x / 2),
+        aEcho: (x) => (x < 0 ? 0 : x < 1 ? 0.7 * x : x < 2.2 ? 0.7 : 0),
+        aFb: (x) => (x < 0 ? 0 : x < 9 ? 0.55 : 0.55 * Math.max(0, 1 - (x - 9) / 4)),
+        bLow: () => 0,
+        bHp: () => 10,
+        aLow: () => 0,
+        end: 3.6,
+      };
+    }
+    if (style === "filter") {
+      return {
+        gA: (x) => (x < 0.55 * L ? 1 : cosOut((x - 0.55 * L) / (0.45 * L))),
+        gB: (x) => sinIn(x / (0.5 * L)),
+        aHp: (x) => (x < 0 ? 10 : expSweep(10, 2000, x / L)),
+        aLow: (x) => (x < h ? 0 : x < h + 1 ? -26 * (x - h) : -26),
+        bLow: (x) => (x < h ? -20 : x < h + 1 ? -20 + 20 * (x - h) : 0),
+        bHp: (x) => (x < 0 ? 1400 : expSweep(1400, 10, x / (0.75 * L))),
+        aEcho: () => 0,
+        aFb: () => 0,
+        end: L,
+      };
+    }
+    // Bass-Tausch
+    return {
+      gA: (x) => (x < h ? 1 : cosOut((x - h) / (L - h))),
+      gB: (x) => sinIn(x / (h * 0.75)),
+      aLow: (x) => (x < h ? 0 : x < h + 1 ? -28 * (x - h) : -28),
+      bLow: (x) => (x < h ? -28 : x < h + 1 ? -28 + 28 * (x - h) : 0),
+      aHp: (x) => (x < h ? 10 : expSweep(10, 380, (x - h) / (L - h))),
+      bHp: () => 10,
+      aEcho: () => 0,
+      aFb: () => 0,
+      end: L,
+    };
+  }
+
+  /* Alle Kurven ab der aktuellen Position auf die AudioContext-Zeitachse
+     legen. Wird beim Start, nach Pause/Play und nach Sprüngen neu gelegt. */
+  function schedule() {
+    if (st.phase !== "running" || !audioGraphReady) return;
+    const now = audioCtx.currentTime;
+    const p = st.elA.playbackRate || 1;
+    const x0 = (st.elA.currentTime - st.TA) / st.IA;
+    const xEnd = st.c.end + 0.5;
+    const span = xEnd - x0;
+    if (span <= 0.05) return;
+    const dur = (span * st.IA) / p;
+    const N = 160;
+    const put = (param, fn, min) => {
+      const arr = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const v = fn(x0 + (span * i) / (N - 1));
+        arr[i] = min != null ? Math.max(min, v) : v;
+      }
+      try {
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(arr[0], now);
+        param.setValueCurveAtTime(arr, now + 0.005, dur);
+      } catch (_) {
+        param.setValueAtTime(arr[arr.length - 1], now);
+      }
+    };
+    put(st.gA.gain, st.c.gA, 0);
+    put(st.gB.gain, st.c.gB, 0);
+    put(st.dA.low.gain, st.c.aLow);
+    put(st.dA.hp.frequency, st.c.aHp, 10);
+    put(st.dA.echoSend.gain, st.c.aEcho, 0);
+    put(st.dA.fb.gain, st.c.aFb, 0);
+    put(st.dB.low.gain, st.c.bLow);
+    put(st.dB.hp.frequency, st.c.bHp, 10);
+  }
+
+  function freeze() {
+    if (!audioGraphReady || st.phase !== "running") return;
+    const now = audioCtx.currentTime;
+    [st.gA.gain, st.gB.gain, st.dA.low.gain, st.dA.hp.frequency, st.dA.echoSend.gain, st.dB.low.gain, st.dB.hp.frequency].forEach((pa) => {
+      const v = pa.value;
+      pa.cancelScheduledValues(now);
+      pa.setValueAtTime(v, now);
+    });
+  }
+
+  function neutralize(deck, keepEchoTail) {
+    if (!deck || !audioGraphReady) return;
+    const now = audioCtx.currentTime;
+    const set = (pa, v) => { pa.cancelScheduledValues(now); pa.setTargetAtTime(v, now, 0.04); };
+    set(deck.low.gain, NEUTRAL.low);
+    set(deck.mid.gain, NEUTRAL.mid);
+    set(deck.hp.frequency, NEUTRAL.hp);
+    set(deck.lp.frequency, NEUTRAL.lp);
+    set(deck.echoSend.gain, 0);
+    deck.fb.gain.cancelScheduledValues(now);
+    if (keepEchoTail) {
+      deck.fb.gain.setValueAtTime(deck.fb.gain.value, now);
+      deck.fb.gain.setTargetAtTime(0, now + 1.5, 0.6);
+    } else {
+      deck.fb.gain.setTargetAtTime(0, now, 0.05);
+    }
+  }
+
+  /* Erwartete Position des neuen Songs für eine Position des laufenden. */
+  const expB = (tA) => st.cueB + (tA - st.TB0) * st.kB;
+
+  function plan() {
+    const infoA = currentTrackBeatInfo;
+    if (!infoA || !infoA.lastSound || !(infoA.confidence > 0)) return null;
+    const next = peekNextEntry();
+    if (!next || !next.streamUrl) return null;
+    const infoB = djInfoFor(next.streamUrl);
+    if (!infoB) {
+      djPrefetchNext();
+      return null;
+    }
+    const elA = audioEl;
+    // Grundtempo der App, nicht die momentane Rate: die gleitet nach einem
+    // Uebergang noch ein paar Sekunden zurueck.
+    const p = typeof playbackRate === "number" && playbackRate > 0 ? playbackRate : elA.playbackRate || 1;
+    const IA = infoA.beatIntervalSec;
+
+    // Tempo-Verhältnis inkl. halbem/doppeltem Tempo
+    let m = 1, r = infoA.bpm / infoB.bpm;
+    for (const mm of [2, 0.5]) {
+      const rr = infoA.bpm / (infoB.bpm * mm);
+      if (Math.abs(rr - 1) < Math.abs(r - 1)) { r = rr; m = mm; }
+    }
+    const confident = infoA.confidence >= 2.6 && infoB.confidence >= 2.6;
+    const beatmatch = confident && Math.abs(r - 1) <= 0.08;
+    let style = djStyle;
+    if (style === "auto") style = beatmatch ? "bass" : "echo";
+    if (!beatmatch && style !== "echo") style = "echo";
+    const L = style === "echo" ? 4 : djLength;
+    const c = curves(style, L);
+
+    // Einstieg in A: letzte Takt-Eins, nach der der Übergang noch vor dem
+    // Ende des hörbaren Tons fertig wird. Phrasengrenze bevorzugt.
+    const endLimit = Math.min(infoA.lastSound, elA.duration || infoA.duration) - 0.05;
+    const latestStart = endLimit - c.end * IA;
+    const f = infoA.firstBeatSec, d = infoA.downbeat || 0;
+    let k = Math.floor((latestStart - f) / IA);
+    while (k > 0 && ((k - d) % 4 + 4) % 4 !== 0) k--;
+    for (let back = 0; back <= 12; back += 4) {
+      if ((((k - back - d) % 16) + 16) % 16 === 0) { k -= back; break; }
+    }
+    const TA = f + k * IA;
+    if (!(TA > elA.currentTime + 1.5)) return null; // schon zu spät für einen sauberen Plan
+
+    // Einstieg in B: erste Takt-Eins ab dem ersten hörbaren Ton
+    const IB = infoB.beatIntervalSec;
+    const fB = infoB.firstBeatSec, dB = infoB.downbeat || 0;
+    let kB = Math.max(0, Math.ceil((infoB.firstSound - 0.05 - fB) / IB));
+    while (((kB - dB) % 4 + 4) % 4 !== 0) kB++;
+    let cueB = fB + kB * IB;
+    if (cueB > 30) cueB = Math.max(0, infoB.firstSound - 0.05); // Analyse unplausibel
+
+    const kBrate = beatmatch ? r : 1; // Medienzeit B pro Medienzeit A
+    return {
+      next, elA, elB: otherAudioEl(), TA, IA, L, c, style, beatmatch,
+      cueB, kB: kBrate, rateB: p * kBrate,
+      TB0: style === "echo" ? TA + 2 * IA : TA,
+      bpmA: infoA.bpm, bpmB: infoB.bpm,
+    };
+  }
+
+  function startTimer() {
+    if (!timer) timer = setInterval(tick, 30);
+  }
+  function stopTimer() {
+    clearInterval(timer);
+    timer = 0;
+  }
+
+  function loadB() {
+    const o = st.elB;
+    o.pause();
+    o.src = st.next.streamUrl;
+    o.preservesPitch = true;
+    o.load();
+    applyReplayGainFor(o === audioElA ? rgA : rgB, st.next.streamUrl);
+    const g = st.gB.gain;
+    g.cancelScheduledValues(audioCtx.currentTime);
+    g.setValueAtTime(0, audioCtx.currentTime);
+    crossfadePrepared = st.next;
+  }
+
+  function startB() {
+    const o = st.elB;
+    const tA = st.elA.currentTime;
+    const pos = Math.max(0, expB(tA));
+    st.phase = "starting";
+    try { o.currentTime = pos; } catch (_) {}
+    o.playbackRate = st.rateB;
+    o.play()
+      .then(() => {
+        if (st.phase !== "starting") return;
+        crossfadeOverlapActive = true;
+        st.phase = "running";
+        st.lastSeekAt = performance.now();
+        st.err = 0;
+        schedule();
+        if (window.showToast) {
+          const label = st.style === "bass" ? t("Bass-Tausch") : st.style === "filter" ? t("Filter") : t("Echo");
+          showToast(`${t("DJ-Übergang")} · ${Math.round(st.bpmA)} → ${Math.round(st.bpmB)} BPM · ${label}`);
+        }
+      })
+      .catch(() => {
+        // B startet nicht: normaler Weg über ended -> nextTrack
+        djCancel();
+      });
+  }
+
+  /* Phasenregelung: B auf das Raster von A ziehen. */
+  function lock() {
+    if (!st.beatmatch) return;
+    const o = st.elB;
+    if (o.paused || o.seeking || o.readyState < 3) return;
+    const errMedia = o.currentTime - expB(st.elA.currentTime);
+    const err = errMedia / st.rateB; // Sekunden echte Zeit, + = B zu früh
+    st.err = st.err * 0.6 + err * 0.4;
+    const now = performance.now();
+    if (Math.abs(err) > 0.07 && now - st.lastSeekAt > 600) {
+      st.lastSeekAt = now;
+      try { o.currentTime = Math.max(0, expB(st.elA.currentTime) + 0.012 * st.rateB); } catch (_) {}
+      st.err = 0;
+      return;
+    }
+    const corr = Math.max(-0.035, Math.min(0.035, st.err * 1.2));
+    const target = st.rateB * (1 - corr);
+    if (Math.abs(o.playbackRate - target) > 0.0008) o.playbackRate = target;
+  }
+
+  function tick() {
+    if (st.phase === "idle") return stopTimer();
+    if (audioEl !== st.elA) return djCancel();
+    const tA = st.elA.currentTime;
+    if (st.phase === "planned") {
+      if (st.elB.readyState < 2) return; // lädt noch
+      const startAt = Math.max(st.TB0 - 2.5, st.TB0 - st.cueB / st.kB);
+      if (tA >= startAt && !st.elA.paused) startB();
+      return;
+    }
+    if (st.phase !== "running") return;
+    // Weit zurückgesprungen: Plan verwerfen, später neu planen
+    if (tA < st.TB0 - 8) return djCancel();
+    lock();
+    const x = (tA - st.TA) / st.IA;
+    if (x >= st.c.end) finish();
+  }
+
+  function finish() {
+    st.phase = "finishing";
+    stopTimer();
+    completeCrossfadeHandoff();
+  }
+
+  /* Wird von completeCrossfadeHandoff() aufgerufen - egal ob wir den
+     Wechsel ausgelöst haben oder das ended-Event des alten Songs. */
+  function djOnHandoff() {
+    if (st.phase === "idle") return;
+    const dA = st.dA, dB = st.dB, elB = st.elB;
+    st = { phase: "idle" };
+    stopTimer();
+    neutralize(dA, true);
+    neutralize(dB, false);
+    glideRate(elB);
+  }
+
+  /* Neues Lied gleitet unhörbar vom angepassten ins eigene Tempo zurück. */
+  function glideRate(el) {
+    const target = typeof playbackRate === "number" ? playbackRate : 1;
+    const from = el.playbackRate;
+    if (Math.abs(from - target) < 0.001) { el.playbackRate = target; return; }
+    const t0 = performance.now();
+    const DUR = 9000;
+    const step = () => {
+      if (audioEl !== el) return;
+      const u = Math.min(1, (performance.now() - t0) / DUR);
+      el.playbackRate = from + (target - from) * (u * u * (3 - 2 * u));
+      if (u < 1) setTimeout(step, 120);
+    };
+    step();
+  }
+
+  function djCancel() {
+    if (st.phase === "idle") return;
+    const s = st;
+    st = { phase: "idle" };
+    stopTimer();
+    if (s.elB) {
+      s.elB.pause();
+      s.elB.playbackRate = typeof playbackRate === "number" ? playbackRate : 1;
+    }
+    if (audioGraphReady) {
+      const now = audioCtx.currentTime;
+      if (s.gB) { s.gB.gain.cancelScheduledValues(now); s.gB.gain.setValueAtTime(0, now); }
+      if (s.gA && audioEl === s.elA) {
+        s.gA.gain.cancelScheduledValues(now);
+        s.gA.gain.setTargetAtTime(1, now, 0.03);
+      }
+      neutralize(s.dA, false);
+      neutralize(s.dB, false);
+    }
+    if (s.elA === audioEl) {
+      crossfadeOverlapActive = false;
+      if (crossfadePrepared && s.next && crossfadePrepared.streamUrl === s.next.streamUrl) crossfadePrepared = null;
+    }
+  }
+
+  /* Aus maybeStartFadeOut(): true = der DJ-Übergang kümmert sich (normaler
+     Crossfade/Gapless bleibt aus), false = normaler Weg. */
+  function djMaybeTransition() {
+    if (!djBeatmatchEnabled || !audioGraphReady) return false;
+    if (st.phase !== "idle") {
+      tick();
+      return true;
+    }
+    const remaining = audioEl.duration - audioEl.currentTime;
+    const info = currentTrackBeatInfo;
+    if (!info || !info.lastSound) return false;
+    const lead = Math.max(20, djLength * info.beatIntervalSec + 15);
+    if (remaining > lead + 40) {
+      if (remaining < lead + 120) djPrefetchNext();
+      return true;
+    }
+    const pl = plan();
+    if (!pl) return false;
+    st = Object.assign(pl, {
+      phase: "planned",
+      gA: pl.elA === audioElA ? gainA : gainB,
+      gB: pl.elB === audioElA ? gainA : gainB,
+      dA: pl.elA === audioElA ? deckA : deckB,
+      dB: pl.elB === audioElA ? deckA : deckB,
+    });
+    // Echo im Takt: punktierte Achtel (3/4 Schlag) des laufenden Songs
+    const realBeat = st.IA / (st.elA.playbackRate || 1);
+    st.dA.delay.delayTime.setValueAtTime(Math.min(3.9, realBeat * 0.75), audioCtx.currentTime);
+    loadB();
+    startTimer();
+    return true;
+  }
+
+  // Pause/Play/Sprünge des laufenden Songs während des Übergangs
+  audioEl.addEventListener("pause", () => { if (st.phase === "running") freeze(); });
+  audioEl.addEventListener("play", () => { if (st.phase === "running") { schedule(); startTimer(); } });
+  audioEl.addEventListener("seeked", () => {
+    if (st.phase === "idle") return;
+    if (st.elA.currentTime < st.TB0 - 8) return djCancel();
+    if (st.phase === "running") {
+      st.lastSeekAt = 0;
+      schedule();
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && st.phase === "running") schedule();
+  });
+
+  /* ---------- Einstellungen verdrahten ---------- */
+  function wireSeg(id, attr, get, set) {
+    const wrap = document.getElementById(id);
+    if (!wrap) return;
+    const render = () => wrap.querySelectorAll(`[${attr}]`).forEach((b) => {
+      const on = b.getAttribute(attr) === String(get());
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-checked", String(on));
+    });
+    wrap.addEventListener("click", (e) => {
+      const b = e.target.closest(`[${attr}]`);
+      if (!b) return;
+      set(b.getAttribute(attr));
+      render();
+    });
+    render();
+  }
+  wireSeg("djStyleSwitch", "data-dj-style", () => djStyle, (v) => { djStyle = v; localStorage.setItem(STYLE_KEY, v); });
+  wireSeg("djLengthSwitch", "data-dj-len", () => djLength, (v) => { djLength = Number(v) || 16; localStorage.setItem(LEN_KEY, String(djLength)); });
+
+  window.djAnalyze = djAnalyze;
+  window.djInfoFor = djInfoFor;
+  window.djRemember = djRemember;
+  window.djPrefetchNext = djPrefetchNext;
+  window.djMaybeTransition = djMaybeTransition;
+  window.djCancel = djCancel;
+  // Zum Nachsehen in den Entwicklerwerkzeugen: aktueller Uebergang
+  window.djDebug = () => ({ phase: st.phase, style: st.style, beatmatch: st.beatmatch, TA: st.TA, cueB: st.cueB, rateB: st.rateB, err: st.err });
+  window.djOnHandoff = djOnHandoff;
+  window.ResonDJ = {
+    infoFor: djInfoFor,
+    bpmFor: (url) => { const i = djInfoFor(url); return i && i.confidence >= 2.6 ? i.bpm : null; },
+    allKeys: () => Object.keys(store),
+    bpmByKey: (k) => (store[k] && store[k].c >= 2.6 ? store[k].b : null),
+    keyOf,
+  };
+})();

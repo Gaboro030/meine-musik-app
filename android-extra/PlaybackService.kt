@@ -43,6 +43,8 @@ import android.os.Looper
 import android.os.Process
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import android.net.Uri
 import androidx.media.MediaBrowserServiceCompat
 import androidx.media.app.NotificationCompat.MediaStyle
 import android.support.v4.media.MediaBrowserCompat.MediaItem
@@ -51,7 +53,9 @@ import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
+import java.io.FileOutputStream
 import java.util.Locale
 import java.util.UUID
 
@@ -109,6 +113,18 @@ class PlaybackService : MediaBrowserServiceCompat() {
         private const val LEER = "__leer__"
         private const val PLAYLISTS = "__playlists__"
         private const val ALLE = "__alle__"
+        private const val HOME = "__home__"
+
+        /**
+         * Zustand fuer Android Auto aus der Seite (NowPlayingPlugin.setAutoState):
+         * liked, shuffle, repeat ("off"/"all"/"one"), radio, queue [{id,title,artist}].
+         */
+        @Volatile var autoZustand: JSONObject = JSONObject()
+
+        fun zustandSetzen(json: String) {
+            autoZustand = try { JSONObject(json) } catch (e: Exception) { JSONObject() }
+            instanz?.zustandGeaendert()
+        }
         /** Mehr zeigt das Auto ohnehin nicht sinnvoll an. */
         private const val MAX_ALLE = 500
 
@@ -132,7 +148,8 @@ class PlaybackService : MediaBrowserServiceCompat() {
                 PlaybackStateCompat.ACTION_SEEK_TO or
                 PlaybackStateCompat.ACTION_STOP or
                 PlaybackStateCompat.ACTION_PLAY_FROM_MEDIA_ID or
-                PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH
+                PlaybackStateCompat.ACTION_PLAY_FROM_SEARCH or
+                PlaybackStateCompat.ACTION_SKIP_TO_QUEUE_ITEM
 
         private fun bibliothekDatei(context: Context) = File(context.filesDir, "auto-library.json")
 
@@ -151,6 +168,13 @@ class PlaybackService : MediaBrowserServiceCompat() {
 
     private data class AutoTitel(val file: String, val title: String, val artist: String)
     private data class AutoPlaylist(val name: String, val tracks: List<AutoTitel>)
+    private data class AutoMix(val name: String, val items: List<Pair<String, String>>)
+
+    /** Zusatzlisten fuer den Start-Reiter im Auto (aus der Seite). */
+    private var lieblinge: List<Pair<String, String>> = emptyList()
+    private var neueste: List<Pair<String, String>> = emptyList()
+    private var mixe: List<AutoMix> = emptyList()
+    private var lastPlaying = false
 
     private var bibliothek: List<AutoPlaylist> = emptyList()
     private var bibliothekStand = -1L
@@ -179,6 +203,18 @@ class PlaybackService : MediaBrowserServiceCompat() {
                 if (mediaId != null) melden("playMedia", mediaId)
             }
             override fun onPlayFromSearch(query: String?, extras: Bundle?) = melden("search", query ?: "")
+            // Eigene Knoepfe im Auto: Herz, Zufall, Wiederholen, Radio
+            override fun onCustomAction(action: String?, extras: Bundle?) {
+                val a = action ?: return
+                if (a == "like" || a == "shuffle" || a == "repeat" || a == "radio") melden(a)
+            }
+            // Warteschlange im Auto: Eintrag antippen
+            override fun onSkipToQueueItem(id: Long) {
+                val q = autoZustand.optJSONArray("queue") ?: return
+                val e = q.optJSONObject(id.toInt()) ?: return
+                val mid = e.optString("id")
+                if (mid.isNotEmpty()) melden("playMedia", mid)
+            }
             override fun onSeekTo(pos: Long) {
                 lastPosition = pos
                 sendBroadcast(
@@ -194,7 +230,7 @@ class PlaybackService : MediaBrowserServiceCompat() {
         // Eintraege der Bibliothek nicht antippen - auch bevor hier je etwas
         // lief, muss das also schon stehen.
         mediaSession.setPlaybackState(
-            PlaybackStateCompat.Builder()
+            eigeneKnoepfe(PlaybackStateCompat.Builder())
                 .setActions(AKTIONEN)
                 .setState(PlaybackStateCompat.STATE_NONE, 0L, 0f)
                 .build()
@@ -361,6 +397,11 @@ class PlaybackService : MediaBrowserServiceCompat() {
      * mit der Minutenangabe.
      */
     private fun sessionAktualisieren(playing: Boolean, cover: Bitmap) {
+        // Startbildschirm-Widget mitziehen (Farben aus dem Theme der App)
+        try {
+            val th = autoZustand.optJSONObject("theme")
+            ResonWidget.aktualisieren(this, lastTitle, lastArtist, playing, cover, th?.optString("bg"), th?.optString("accent"))
+        } catch (e: Exception) { }
         mediaSession.setMetadata(
             MediaMetadataCompat.Builder()
                 .putString(MediaMetadataCompat.METADATA_KEY_TITLE, lastTitle)
@@ -371,8 +412,9 @@ class PlaybackService : MediaBrowserServiceCompat() {
                 .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, cover)
                 .build()
         )
+        lastPlaying = playing
         mediaSession.setPlaybackState(
-            PlaybackStateCompat.Builder()
+            eigeneKnoepfe(PlaybackStateCompat.Builder())
                 // Ohne diese Liste blendet Android die entsprechenden
                 // Knoepfe aus oder laesst sie wirkungslos.
                 .setActions(AKTIONEN)
@@ -384,6 +426,68 @@ class PlaybackService : MediaBrowserServiceCompat() {
                 )
                 .build()
         )
+    }
+
+    /** Herz / Zufall / Wiederholen / Radio als eigene Knoepfe (Auto + System-Player). */
+    private fun eigeneKnoepfe(b: PlaybackStateCompat.Builder): PlaybackStateCompat.Builder {
+        val z = autoZustand
+        if (z.length() == 0) return b
+        fun knopf(id: String, name: String, icon: Int) =
+            b.addCustomAction(PlaybackStateCompat.CustomAction.Builder(id, name, icon).build())
+        knopf("like", text("Merken", "Like"), if (z.optBoolean("liked")) R.drawable.ic_auto_heart_on else R.drawable.ic_auto_heart)
+        knopf("shuffle", text("Zufall", "Shuffle"), if (z.optBoolean("shuffle")) R.drawable.ic_auto_shuffle_on else R.drawable.ic_auto_shuffle)
+        knopf(
+            "repeat", text("Wiederholen", "Repeat"),
+            when (z.optString("repeat")) {
+                "one" -> R.drawable.ic_auto_repeat_one
+                "all" -> R.drawable.ic_auto_repeat_on
+                else -> R.drawable.ic_auto_repeat
+            }
+        )
+        knopf("radio", text("Endlos-Radio", "Endless radio"), if (z.optBoolean("radio")) R.drawable.ic_auto_radio_on else R.drawable.ic_auto_radio)
+        return b
+    }
+
+    /** Neuer Zustand von der Seite: Knoepfe und Warteschlange auffrischen. */
+    fun zustandGeaendert() {
+        haupt.post {
+            try {
+                val q = autoZustand.optJSONArray("queue")
+                if (q != null && q.length() > 0) {
+                    val items = (0 until minOf(q.length(), 40)).mapNotNull { i ->
+                        val o = q.optJSONObject(i) ?: return@mapNotNull null
+                        MediaSessionCompat.QueueItem(
+                            MediaDescriptionCompat.Builder()
+                                .setMediaId(o.optString("id"))
+                                .setTitle(o.optString("title"))
+                                .setSubtitle(o.optString("artist"))
+                                .build(),
+                            i.toLong()
+                        )
+                    }
+                    mediaSession.setQueue(items)
+                    mediaSession.setQueueTitle(text("Als Nächstes", "Up next"))
+                } else {
+                    mediaSession.setQueue(null)
+                }
+                val th = autoZustand.optJSONObject("theme")
+                if (th != null) ResonWidget.aktualisieren(this, lastTitle, lastArtist, lastPlaying, null, th.optString("bg"), th.optString("accent"))
+                if (lastTitle.isNotEmpty()) {
+                    mediaSession.setPlaybackState(
+                        eigeneKnoepfe(PlaybackStateCompat.Builder())
+                            .setActions(AKTIONEN)
+                            .setState(
+                                if (lastPlaying) PlaybackStateCompat.STATE_PLAYING else PlaybackStateCompat.STATE_PAUSED,
+                                lastPosition,
+                                if (lastPlaying) 1.0f else 0.0f
+                            )
+                            .build()
+                    )
+                }
+            } catch (e: Exception) {
+                // Anzeige im Auto ist Komfort - nie die Wiedergabe gefaehrden
+            }
+        }
     }
 
     private fun buildNotification(playing: Boolean, cover: Bitmap): Notification {
@@ -505,11 +609,22 @@ class PlaybackService : MediaBrowserServiceCompat() {
         val pls = bibliothekLesen()
         return when (parentId) {
             ROOT -> listOf(
-                ordner(PLAYLISTS, text("Playlists", "Playlists"), null),
+                ordner(HOME, text("Start", "Home"), null),
+                ordner(PLAYLISTS, text("Playlists", "Playlists"), null, raster = true),
                 ordner(ALLE, text("Alle Titel", "All songs"), null),
             )
+            HOME -> {
+                val liste = mutableListOf(
+                    abspielbar(id("radio"), text("Endlos-Radio", "Endless radio"), text("Ähnliche Songs ohne Ende", "Similar songs, never ending")),
+                    abspielbar(id("s"), text("Alles mischen", "Shuffle all"), null),
+                )
+                if (lieblinge.isNotEmpty()) liste.add(ordner(id("liked"), text("Lieblingssongs", "Liked songs"), text("${lieblinge.size} Titel", "${lieblinge.size} songs"), kachelUri("♥ Lieblingssongs")))
+                if (neueste.isNotEmpty()) liste.add(ordner(id("recent"), text("Zuletzt hinzugefügt", "Recently added"), null, kachelUri("Neu")))
+                mixe.forEach { m -> liste.add(ordner(id("m", m.name), m.name, text("Smart-Playlist", "Smart playlist"), kachelUri(m.name))) }
+                liste
+            }
             PLAYLISTS -> pls.map { pl ->
-                ordner(id("p", pl.name), pl.name, text("${pl.tracks.size} Titel", "${pl.tracks.size} songs"))
+                ordner(id("p", pl.name), pl.name, text("${pl.tracks.size} Titel", "${pl.tracks.size} songs"), kachelUri(pl.name))
             }
             ALLE -> {
                 val alle = pls.flatMap { pl -> pl.tracks.map { pl to it } }
@@ -520,6 +635,16 @@ class PlaybackService : MediaBrowserServiceCompat() {
             }
             else -> {
                 val teile = try { JSONArray(parentId) } catch (e: Exception) { return emptyList() }
+                val index = pls.flatMap { pl -> pl.tracks.map { (pl.name to it.file) to (pl to it) } }.toMap()
+                fun titelListe(paare: List<Pair<String, String>>) = paare.mapNotNull { index[it] }.map { (pl, t) -> titel(pl, t) }
+                when (teile.optString(0)) {
+                    "liked" -> return listOf(abspielbar(id("ls"), text("Zufällig abspielen", "Shuffle play"), null)) + titelListe(lieblinge)
+                    "recent" -> return titelListe(neueste)
+                    "m" -> {
+                        val m = mixe.firstOrNull { it.name == teile.optString(1) } ?: return emptyList()
+                        return listOf(abspielbar(id("ms", m.name), text("Zufällig abspielen", "Shuffle play"), m.name)) + titelListe(m.items)
+                    }
+                }
                 if (teile.optString(0) != "p") return emptyList()
                 val pl = pls.firstOrNull { it.name == teile.optString(1) } ?: return emptyList()
                 listOf(abspielbar(id("ps", pl.name), text("Zufällig abspielen", "Shuffle play"), pl.name)) +
@@ -530,10 +655,40 @@ class PlaybackService : MediaBrowserServiceCompat() {
 
     private fun id(vararg teile: String) = JSONArray(teile.toList()).toString()
 
-    private fun ordner(mediaId: String, title: String, subtitle: String?) = MediaItem(
-        MediaDescriptionCompat.Builder().setMediaId(mediaId).setTitle(title).setSubtitle(subtitle).build(),
-        MediaItem.FLAG_BROWSABLE
-    )
+    private fun ordner(mediaId: String, title: String, subtitle: String?, icon: Uri? = null, raster: Boolean = false): MediaItem {
+        val b = MediaDescriptionCompat.Builder().setMediaId(mediaId).setTitle(title).setSubtitle(subtitle)
+        if (icon != null) b.setIconUri(icon)
+        if (raster) {
+            // Inhalt dieses Reiters als Kacheln (Playlists mit Bild)
+            b.setExtras(Bundle().apply {
+                putInt("android.media.browse.CONTENT_STYLE_BROWSABLE_HINT", 2)
+                putInt("android.media.browse.CONTENT_STYLE_PLAYABLE_HINT", 1)
+            })
+        }
+        return MediaItem(b.build(), MediaItem.FLAG_BROWSABLE)
+    }
+
+    /**
+     * Kachelbild fuer Playlists im Auto: dasselbe Farbverlauf-Bild wie das
+     * Ersatz-Cover, als Datei im Cache und ueber den FileProvider an das
+     * Auto freigegeben (Bitmaps direkt mitzuschicken sprengt bei vielen
+     * Playlists die Groessengrenze der Uebertragung).
+     */
+    private fun kachelUri(name: String): Uri? = try {
+        val dir = File(cacheDir, "auto-art").apply { mkdirs() }
+        val datei = File(dir, "k${(name.hashCode().toLong() and 0xFFFFFFFFL)}.png")
+        if (!datei.isFile) {
+            val bmp = Bitmap.createScaledBitmap(ersatzCover(name), 256, 256, true)
+            FileOutputStream(datei).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", datei)
+        for (pkg in VERTRAUT) {
+            try { grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) { }
+        }
+        uri
+    } catch (e: Exception) {
+        null
+    }
 
     private fun abspielbar(mediaId: String, title: String, subtitle: String?) = MediaItem(
         MediaDescriptionCompat.Builder().setMediaId(mediaId).setTitle(title).setSubtitle(subtitle).build(),
@@ -550,8 +705,28 @@ class PlaybackService : MediaBrowserServiceCompat() {
         val stand = if (datei.isFile) datei.lastModified() else 0L
         if (stand == bibliothekStand) return bibliothek
         bibliothekStand = stand
+        lieblinge = emptyList()
+        neueste = emptyList()
+        mixe = emptyList()
         bibliothek = try {
-            val arr = JSONArray(datei.readText())
+            val text = datei.readText().trim()
+            // Ab 0.6 ein Objekt mit Zusatzlisten, vorher nur die Playlists
+            val arr = if (text.startsWith("{")) {
+                val obj = JSONObject(text)
+                fun paare(a: JSONArray?): List<Pair<String, String>> =
+                    if (a == null) emptyList() else (0 until a.length()).mapNotNull { i ->
+                        val e = a.optJSONArray(i) ?: return@mapNotNull null
+                        e.optString(0) to e.optString(1)
+                    }
+                lieblinge = paare(obj.optJSONArray("liked"))
+                neueste = paare(obj.optJSONArray("recent"))
+                val m = obj.optJSONArray("mixes")
+                if (m != null) mixe = (0 until m.length()).mapNotNull { i ->
+                    val o = m.optJSONObject(i) ?: return@mapNotNull null
+                    AutoMix(o.optString("name"), paare(o.optJSONArray("items")))
+                }
+                obj.optJSONArray("playlists") ?: JSONArray()
+            } else JSONArray(text)
             (0 until arr.length()).map { i ->
                 val pl = arr.getJSONObject(i)
                 val tr = pl.optJSONArray("tracks") ?: JSONArray()

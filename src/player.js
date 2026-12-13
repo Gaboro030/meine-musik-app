@@ -529,6 +529,8 @@ audioEl.addEventListener("timeupdate", () => {
     playCountedForTrack = key;
     bumpPlayCount(nowPlayingMeta.playlist, nowPlayingMeta.file);
     bumpPlayHistory();
+    // Fuer Wrapped, Smart-Playlists und Radio (features.js / wrapped.js)
+    document.dispatchEvent(new CustomEvent("reson-played", { detail: Object.assign({}, nowPlayingMeta) }));
   }
 });
 
@@ -556,7 +558,10 @@ audioEl.addEventListener("timeupdate", () => {
   if (audioEl.paused) return;
   if (lastListenTick !== null) {
     const delta = audioEl.currentTime - lastListenTick;
-    if (delta > 0 && delta < 2) pendingListenSeconds += delta;
+    if (delta > 0 && delta < 2) {
+      pendingListenSeconds += delta;
+      if (window.ResonWrapped) window.ResonWrapped.addSeconds(delta, nowPlayingMeta);
+    }
   }
   lastListenTick = audioEl.currentTime;
   if (performance.now() - lastListenFlushAt > 30000) flushListenTime();
@@ -1448,7 +1453,7 @@ const QUALITY_PRESET_KEY = "downloadQualityPreset";
 function getQualityPreset() {
   try {
     const p = JSON.parse(localStorage.getItem(QUALITY_PRESET_KEY) || "null");
-    if (p && (p.format === "mp3" || p.format === "mp4")) return p;
+    if (p && ["mp3", "opus", "flac"].includes(p.format)) return p;
   } catch (_) { /* fällt durch auf Standard */ }
   return { format: "mp3", bitrate: "320", quality: "best" };
 }
@@ -1588,6 +1593,7 @@ function renderSidebar() {
     const btn = document.createElement("button");
     btn.className = "playlist-item";
     btn.dataset.index = idx;
+    btn.title = pl.name; // lange Namen sind abgekuerzt - so steht der ganze Name im Hinweis
 
     const img = document.createElement("img");
     img.className = "playlist-item-cover";
@@ -3354,6 +3360,11 @@ function openTrackMoreMenu(anchorBtn, track, index) {
       openAddMenu(anchorBtn, { source_playlist: currentPlaylist.name, filename: track.file }));
   }
   mkItem("Warteschlange anzeigen", "history", () => openQueuePanel());
+  if (currentPlaylist && window.ResonTagEditor) {
+    const plName = currentPlaylist.name;
+    mkItem("Infos & Cover bearbeiten", "tag", () =>
+      window.ResonTagEditor.open({ playlist: plName, file: track.file, title: track.title, artist: track.artist }));
+  }
   if (phone && currentPlaylist && Number.isInteger(index)) {
     mkItem("Aus Playlist entfernen", "trash", () => deleteTrack(index));
   }
@@ -3864,7 +3875,9 @@ function nearestBeatTime(beatInfo, targetSec) {
 async function analyzeCurrentTrackAudio(streamUrl) {
   const token = ++waveformToken;
   waveformPeaks = null;
-  currentTrackBeatInfo = beatInfoCache.has(streamUrl) ? beatInfoCache.get(streamUrl) : null;
+  currentTrackBeatInfo = beatInfoCache.has(streamUrl)
+    ? beatInfoCache.get(streamUrl)
+    : (typeof djInfoFor === "function" ? djInfoFor(streamUrl) : null);
   drawWaveform();
   const abort = typeof AbortController === "function" ? new AbortController() : null;
   try {
@@ -3909,10 +3922,18 @@ async function analyzeCurrentTrackAudio(streamUrl) {
     }
 
     if (!beatInfoCache.has(streamUrl)) {
-      const info = detectBeatInfo(data, decoded.sampleRate);
+      // Schon dauerhaft analysiert? Dann nicht nochmal rechnen.
+      let info = typeof djInfoFor === "function" ? djInfoFor(streamUrl) : null;
+      if (!info) {
+        info = typeof djAnalyze === "function" ? djAnalyze(data, decoded.sampleRate) : detectBeatInfo(data, decoded.sampleRate);
+        if (info && typeof djRemember === "function") djRemember(streamUrl, info);
+      }
       beatInfoCache.set(streamUrl, info);
       if (token === waveformToken) currentTrackBeatInfo = info;
     }
+    // Den nächsten Song gleich mit analysieren, damit der DJ-Übergang
+    // rechtzeitig beide Beatraster kennt.
+    if (token === waveformToken && typeof djPrefetchNext === "function") setTimeout(djPrefetchNext, 4000);
   } catch (_) {
     // Bleibt beim Flach-Platzhalter/ohne Beat-Info - rein kosmetisch bzw.
     // faellt auf normalen Crossfade zurueck, kein Fehler-Toast noetig.
@@ -3989,6 +4010,86 @@ let beatHistory = [];
 let lastBeatAt = 0;
 let lastGlowT = 0;
 var beatAnalyser = null; // entsteht in initAudioGraph()
+
+/* Beat-Erkennung pro Bild, deutlich empfindlicher als frueher:
+   - Spektraler Fluss statt reiner Energie: nur der ANSTIEG gegenueber dem
+     letzten Bild zaehlt. So loest auch ein leiser Kick in einem lauten Mix
+     aus, und ein Dauerbass leuchtet nicht dauerhaft.
+   - Zwei Baender: Bass (Kick, ca. 40-240 Hz) und Tiefmitten (Snare/Clap,
+     ca. 240 Hz-1 kHz, schwaecher gewichtet). Songs ohne harten Kick
+     (Pop, HipHop mit 808, Akustik) leuchten so trotzdem mit.
+   - Adaptive Schwelle: Mittelwert + k * Streuung des Flusses der letzten
+     ~1,2 s. k haengt an der Empfindlichkeit (Einstellungen).
+   - Dazu ein weicher Dauerpegel aus der Bass-Huelle, damit die Linie
+     zwischen den Schlaegen mit der Musik "atmet" statt tot zu sein. */
+const BEAT_SENS_KEY = "beatSensitivity";
+let beatSensitivity = (() => {
+  const v = Number(localStorage.getItem(BEAT_SENS_KEY));
+  return isFinite(v) && v > 0 ? Math.min(1, v) : 0.75;
+})();
+let beatPrevBands = null;
+let beatFluxHist = [];
+let beatEnvPeak = 0.2;
+let beatEnvFloor = 0;
+function detectBeatFrame(buf) {
+  const now = performance.now();
+  const dt = lastGlowT ? Math.min(4, (now - lastGlowT) / 16.667) : 1;
+  lastGlowT = now;
+  const binHz = (audioCtx ? audioCtx.sampleRate : 48000) / (beatAnalyser ? beatAnalyser.fftSize : 1024);
+  const bassTo = Math.max(2, Math.round(240 / binHz));
+  const midTo = Math.max(bassTo + 2, Math.round(1000 / binHz));
+  if (!beatPrevBands || beatPrevBands.length !== midTo + 1) beatPrevBands = new Float32Array(midTo + 1);
+  let bassFlux = 0, midFlux = 0, bassEnv = 0;
+  for (let i = 1; i <= midTo; i++) {
+    const v = buf[i] / 255;
+    const d = v - beatPrevBands[i];
+    beatPrevBands[i] = v;
+    if (i <= bassTo) {
+      bassEnv += v;
+      if (d > 0) bassFlux += d;
+    } else if (d > 0) {
+      midFlux += d;
+    }
+  }
+  bassEnv /= bassTo;
+  const flux = bassFlux / bassTo + 0.45 * (midFlux / Math.max(1, midTo - bassTo));
+
+  beatFluxHist.push([now, flux]);
+  while (beatFluxHist.length && now - beatFluxHist[0][0] > 1200) beatFluxHist.shift();
+  let mean = 0;
+  for (const x of beatFluxHist) mean += x[1];
+  mean /= beatFluxHist.length;
+  let varSum = 0;
+  for (const x of beatFluxHist) varSum += (x[1] - mean) * (x[1] - mean);
+  const std = Math.sqrt(varSum / beatFluxHist.length);
+
+  // Empfindlichkeit 0..1 -> k 2,2 (traege) .. 0,55 (sehr empfindlich)
+  const k = 2.2 - beatSensitivity * 1.65;
+  const minFlux = 0.012 - beatSensitivity * 0.008;
+  const minGap = 210 - beatSensitivity * 70; // ms, schnelle Hi-Hat-Raster nicht als Kick
+  let hit = false;
+  let hitLevel = 0;
+  if (flux > mean + k * std && flux > minFlux && bassEnv > 0.04 && now - lastBeatAt > minGap) {
+    hit = true;
+    hitLevel = Math.min(1, 0.55 + (flux - mean) / (std * 4 + 0.02));
+    beatLevel = Math.max(beatLevel, hitLevel);
+    lastBeatAt = now;
+  } else {
+    beatLevel *= Math.pow(0.9, dt);
+  }
+
+  // Huelle: langsam fallender Spitzenwert und langsam folgender Boden.
+  beatEnvPeak = Math.max(bassEnv, beatEnvPeak * Math.pow(0.996, dt));
+  beatEnvFloor += (bassEnv - beatEnvFloor) * 0.01 * dt;
+  const span = Math.max(0.05, beatEnvPeak - beatEnvFloor * 0.85);
+  const breath = Math.max(0, Math.min(1, (bassEnv - beatEnvFloor * 0.85) / span));
+  const level = Math.max(beatLevel, breath * breath * (0.2 + beatSensitivity * 0.3));
+  return { hit, hitLevel, level };
+}
+function setBeatSensitivity(v) {
+  beatSensitivity = Math.min(1, Math.max(0.05, v));
+  localStorage.setItem(BEAT_SENS_KEY, String(beatSensitivity));
+}
 let inSmoothFrame = false; // waehrend eines Animationsbilds: paintProgress zeichnet die Striche nicht selbst
 function smoothProgressFrame() {
   smoothRafId = 0;
@@ -4019,30 +4120,13 @@ function smoothProgressFrameBody() {
     }
     beatAnalyser.getByteFrequencyData(beatBuf);
     {
-      // Bass-Energie (Baender 1-4, ca. 43-170 Hz) gegen den Durchschnitt
-      // der letzten ~0,7 s: ein Schlag ist ein deutlicher Sprung darueber.
-      let e = 0;
-      for (let i = 1; i <= 4; i++) e += beatBuf[i];
-      e /= 4 * 255;
-      // Durchschnitt ueber die letzten 0,7 s - nach ZEIT, nicht nach Bildern
-      // (bei 144/240 Hz waeren 43 Bilder viel zu kurz).
-      const now = performance.now();
-      beatHistory.push([now, e]);
-      while (beatHistory.length && now - beatHistory[0][0] > 700) beatHistory.shift();
-      const mean = beatHistory.reduce((a, x) => a + x[1], 0) / beatHistory.length;
-      const dtGlow = lastGlowT ? Math.min(4, (now - lastGlowT) / 16.667) : 1;
-      lastGlowT = now;
-      if (e > mean * 1.15 && e - mean > 0.04 && e > 0.25 && now - lastBeatAt > 250) {
-        beatLevel = Math.min(1, 0.6 + (e - mean) * 4);
-        lastBeatAt = now;
-        if (beatSpikesEnabled) {
-          spikeBeat = beatLevel;
-          spikesOnBeat(beatLevel);
-        }
-      } else {
-        beatLevel *= Math.pow(0.93, dtGlow); // nachgluehen, unabhaengig von der Bildrate
+      const r = detectBeatFrame(beatBuf);
+      if (r.hit && beatSpikesEnabled) {
+        spikeBeat = r.hitLevel;
+        spikesOnBeat(r.hitLevel);
       }
-      pbProgressWrap.style.setProperty("--beat", beatLevel.toFixed(3));
+      pbProgressWrap.style.setProperty("--beat", r.level.toFixed(3));
+      window.__resonBeat = r.level; // Vollbild-Player am Handy liest das im eigenen Bild-Takt
     }
     if (beatSpikesEnabled && progressStyle !== "wave") drawBeatSpikes(beatBuf);
   }
@@ -4269,6 +4353,14 @@ function setBeatGlowEnabled(on) {
     startSmoothProgress();
     render();
   });
+  const sens = document.getElementById("beatSensitivitySlider");
+  const sensOut = document.getElementById("beatSensitivityReadout");
+  if (sens) {
+    const show = () => { if (sensOut) sensOut.textContent = `${Math.round(beatSensitivity * 100)}%`; };
+    sens.value = String(Math.round(beatSensitivity * 100));
+    show();
+    sens.addEventListener("input", () => { setBeatSensitivity(Number(sens.value) / 100); show(); });
+  }
   // Erst nach dem Durchlauf des Skripts: progressStyle wird weiter unten
   // gesetzt (paintProgress), hier waere es noch undefined.
   queueMicrotask(render);
@@ -4879,6 +4971,43 @@ let visualizerAnalyser = null;
 let gainA = null, gainB = null; // ein Gain pro <audio>-Element - die beiden Crossfade-Rampen
 let rgA = null, rgB = null; // ReplayGain pro Element, VOR den Crossfade-Rampen (siehe applyReplayGainFor)
 let audioGraphReady = false;
+let deckA = null, deckB = null; // DJ-Kanalzuege, siehe makeDjDeck()
+let fxInput = null, fxOutput = null; // Effekt-Einschub, siehe features.js
+function makeDjDeck() {
+  const low = audioCtx.createBiquadFilter();
+  low.type = "lowshelf";
+  low.frequency.value = 220;
+  low.gain.value = 0;
+  const mid = audioCtx.createBiquadFilter();
+  mid.type = "peaking";
+  mid.frequency.value = 1200;
+  mid.Q.value = 0.8;
+  mid.gain.value = 0;
+  const hp = audioCtx.createBiquadFilter();
+  hp.type = "highpass";
+  hp.frequency.value = 10;
+  hp.Q.value = 0.9;
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.value = 22000;
+  lp.Q.value = 0.9;
+  low.connect(mid).connect(hp).connect(lp);
+  const echoSend = audioCtx.createGain();
+  echoSend.gain.value = 0;
+  const delay = audioCtx.createDelay(4);
+  delay.delayTime.value = 0.375;
+  const fb = audioCtx.createGain();
+  fb.gain.value = 0;
+  const echoTone = audioCtx.createBiquadFilter();
+  echoTone.type = "highpass";
+  echoTone.frequency.value = 350;
+  lp.connect(echoSend).connect(delay);
+  delay.connect(fb).connect(delay);
+  delay.connect(echoTone);
+  return { input: low, output: lp, low, mid, hp, lp, echoSend, delay, fb, echoOut: echoTone };
+}
+const activeDeck = () => (audioEl === audioElA ? deckA : deckB);
+const otherDeck = () => (audioEl === audioElA ? deckB : deckA);
 /* Wurde bisher bei jedem Start auf 0 zurueckgesetzt - eine einmal
    eingestellte Klangfarbe war nach dem naechsten Oeffnen der App weg.
    initAudioGraph() liest diese Werte beim Aufbau des Graphen aus, das
@@ -5242,11 +5371,30 @@ function initAudioGraph() {
   userVolumeGain = audioCtx.createGain();
   userVolumeGain.gain.value = volumeToGain(volumePos);
 
-  sourceA.connect(rgA).connect(gainA).connect(eqInput);
-  sourceB.connect(rgB).connect(gainB).connect(eqInput);
-  eqOutput.connect(normalizerCompressor).connect(eqLimiter).connect(masterGain);
+  // DJ-Kanalzug pro Deck (Bass-Regler, Hochpass, Echo-Send) zwischen
+  // ReplayGain und Crossfade-Gain. In Ruhestellung klanglich neutral; nur
+  // die DJ-Uebergaenge (dj-mix.js) fahren ihn. Das Echo haengt HINTER
+  // dem Hochpass, aber VOR dem Deck-Gain, damit die Echo-Fahne nach dem
+  // Ausblenden des Decks weiterklingt.
+  deckA = makeDjDeck();
+  deckB = makeDjDeck();
+  sourceA.connect(rgA).connect(deckA.input);
+  deckA.output.connect(gainA).connect(eqInput);
+  deckA.echoOut.connect(eqInput);
+  sourceB.connect(rgB).connect(deckB.input);
+  deckB.output.connect(gainB).connect(eqInput);
+  deckB.echoOut.connect(eqInput);
+  // Effekt-Einschub (features.js: Karaoke, Tonhoehe, Hall) zwischen EQ und
+  // Normalisierung. Ohne Effekte ist fxInput direkt mit fxOutput verbunden.
+  fxInput = audioCtx.createGain();
+  fxOutput = audioCtx.createGain();
+  eqOutput.connect(fxInput);
+  fxInput.connect(fxOutput);
+  fxOutput.connect(normalizerCompressor).connect(eqLimiter).connect(masterGain);
   masterGain.connect(visualizerAnalyser).connect(userVolumeGain).connect(audioCtx.destination);
   rebuildEqChain();
+  // Klang-Effekte (features.js) einhaengen, sobald der Graph steht
+  setTimeout(() => { if (window.ResonFx) window.ResonFx.graphReady(); }, 0);
   audioGraphReady = true;
   // Ab jetzt gilt der End-Gain: Elemente auf 1, sonst wäre doppelt gedämpft.
   pushVolumeGain();
@@ -6078,6 +6226,7 @@ let crossfadePrepared = null; // {kind: "user"|"guest"|"playlist", entry?, index
 let crossfadeOverlapActive = false;
 
 function cancelCrossfadePrep() {
+  if (typeof djCancel === "function") djCancel();
   if (!crossfadePrepared) return;
   crossfadePrepared = null;
   crossfadeOverlapActive = false;
@@ -6135,6 +6284,10 @@ function maybeStartFadeOut() {
   if (!audioEl.duration || !isFinite(audioEl.duration)) return;
   const remaining = audioEl.duration - audioEl.currentTime;
 
+  // DJ-Übergänge (dj-mix.js): mit Analyse beider Songs übernimmt der
+  // DJ-Motor komplett. Ohne (Analyse fehlt/zu spät) geht es normal weiter.
+  if (typeof djMaybeTransition === "function" && djMaybeTransition()) return;
+
   if (!crossfadeEnabled) {
     // Gapless: kein hoerbarer Fade, aber der naechste Titel wird trotzdem
     // rechtzeitig vorgeladen (nur src+load, noch stumm/pausiert), damit
@@ -6155,16 +6308,7 @@ function maybeStartFadeOut() {
     return;
   }
 
-  // DJ-Beat-Uebergaenge: statt strikt "crossfadeSeconds vor Schluss" den
-  // Uebergang auf den naechstgelegenen erkannten Beat des laufenden Tracks
-  // legen - weicht maximal ein halbes Beat-Intervall vom bisherigen
-  // Zeitpunkt ab, faengt sich aber merklich "im Takt" an statt an einem
-  // beliebigen Punkt. Ohne Beat-Info (Analyse noch nicht fertig/
-  // fehlgeschlagen) oder abgeschaltet: exakt das bisherige Verhalten.
-  const naiveFadeStart = audioEl.duration - crossfadeSeconds;
-  const fadeStart = djBeatmatchEnabled && currentTrackBeatInfo
-    ? Math.min(Math.max(nearestBeatTime(currentTrackBeatInfo, naiveFadeStart), 0), audioEl.duration - 0.1)
-    : naiveFadeStart;
+  const fadeStart = audioEl.duration - crossfadeSeconds;
 
   if (audioEl.currentTime >= fadeStart && remaining > 0) {
     fadingOut = true;
@@ -6225,6 +6369,7 @@ function completeCrossfadeHandoff() {
   audioEl = ghost;
   fadingOut = false;
   crossfadeOverlapActive = false;
+  if (typeof djOnHandoff === "function") djOnHandoff();
   if (audioGraphReady) {
     const now = audioCtx.currentTime;
     activeGain().gain.cancelScheduledValues(now);
@@ -6376,47 +6521,16 @@ function updateAmbientGlow(coverSrc) {
   img.src = coverSrc;
 }
 
-/* ===== Settings: App-Symbol (dunkel/hell) =====
-   Umgeschaltet wird das Symbol des laufenden Fensters (Titelleiste,
-   Taskleiste, Alt+Tab) - dafuer ist der Rust-Befehl set_app_icon da - und
-   das Zeichen in der Seitenleiste. Das Symbol der INSTALLIERTEN App
-   (Verknuepfung, Startmenue, Android-Startbildschirm) steckt fest im
-   gebauten Paket und laesst sich zur Laufzeit grundsaetzlich nicht
-   aendern; dort gilt immer die dunkle Standardfassung. */
-const APP_ICON_KEY = "appIconVariant";
-const APP_ICON_FILES = { dunkel: "icon.svg", hell: "icon-hell.svg" };
-const brandIcon = document.getElementById("brandIcon");
+/* ===== Settings: App-Symbol =====
+   Logo passend zum Theme oder fest dunkel/hell - die Arbeit macht logo.js
+   (laedt nach player.js, deshalb erst beim Klick nachsehen). */
 const appIconSwitch = document.getElementById("appIconSwitch");
-
-function currentAppIconVariant() {
-  return localStorage.getItem(APP_ICON_KEY) === "hell" ? "hell" : "dunkel";
-}
-
-function applyAppIcon(variant, persist) {
-  const v = variant === "hell" ? "hell" : "dunkel";
-  if (persist) localStorage.setItem(APP_ICON_KEY, v);
-  if (brandIcon) brandIcon.src = APP_ICON_FILES[v];
-  const favicon = document.querySelector('link[rel="icon"]');
-  if (favicon) favicon.href = APP_ICON_FILES[v];
-  if (appIconSwitch) {
-    appIconSwitch.querySelectorAll(".app-icon-choice").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.appIcon === v);
-    });
-  }
-  // Nur im echten App-Fenster vorhanden - im Browser-Test gibt es kein
-  // Fenster-Symbol, das man setzen koennte.
-  if (window.__TAURI__ && window.__TAURI__.core) {
-    window.__TAURI__.core.invoke("set_app_icon", { variant: v }).catch(() => {});
-  }
-}
-
 if (appIconSwitch) {
   appIconSwitch.addEventListener("click", (e) => {
     const btn = e.target.closest(".app-icon-choice");
-    if (btn) applyAppIcon(btn.dataset.appIcon, true);
+    if (btn && window.ResonLogo) window.ResonLogo.setChoice(btn.dataset.appIcon);
   });
 }
-applyAppIcon(currentAppIconVariant(), false);
 
 /* ===== Settings: Dynamic Glow toggle ===== */
 const GLOW_ENABLED_KEY = "glowEnabled";
@@ -6562,8 +6676,10 @@ function isCurrentTrackVideo() {
 // Downloads: ohne lokales Video wird stattdessen live nach dem passenden
 // YouTube-Video gesucht (siehe openVideoView) - "auch bei heruntergeladenen
 // [MP3s]" sollte der Button funktionieren, nicht nur verschwinden.
+/* Reson ist nur fuer Musik: keine Video-Ansicht mehr. Der Knopf bleibt im
+   DOM (andere Teile spiegeln ihn), wird aber nie gezeigt. */
 function updateVideoButtonVisibility() {
-  pbVideo.classList.toggle("hidden", !nowPlayingMeta);
+  pbVideo.classList.add("hidden");
 }
 
 /* Bei einem lokalen mp4-Download: sofort umschalten, kein Netzwerk nötig
@@ -6752,17 +6868,20 @@ crossfadeSecondsSlider.addEventListener("input", () => {
   crossfadeSecondsReadout.textContent = `${crossfadeSeconds}s`;
 });
 
-/* ===== Mini-Player (Document Picture-in-Picture) =====
-   Nur Chromium-WebViews (Windows/Linux via WebView2/webkitgtk+Chromium)
-   unterstuetzen documentPictureInPicture - Toggle bleibt in Settings
-   einfach wirkungslos/versteckt, wenn die API fehlt. */
+/* ===== Mini-Player (eigenes schwebendes Fenster, siehe mini.rs) =====
+   Frueher Document-Picture-in-Picture: das verlangt einen Klick im selben
+   Moment und ging beim Minimieren deshalb nie auf. Jetzt ein echtes
+   Tauri-Fenster (Windows/Linux), das ueber Ereignisse gesteuert wird. */
 const pipToggleSwitch = document.getElementById("pipToggleSwitch");
+const miniOpenNowBtn = document.getElementById("miniOpenNowBtn");
 const PIP_ENABLED_KEY = "pipOnMinimize";
+const miniTauri = window.__TAURI__ && window.__TAURI__.event && window.__TAURI__.core ? window.__TAURI__ : null;
+const pipSupported = !!miniTauri && !/android/i.test(navigator.userAgent);
 let pipEnabled = localStorage.getItem(PIP_ENABLED_KEY) === "1";
-const pipSupported = "documentPictureInPicture" in window;
 if (!pipSupported) {
   pipToggleSwitch.disabled = true;
   pipToggleSwitch.title = t("Nicht unterstützt auf diesem System");
+  if (miniOpenNowBtn) miniOpenNowBtn.disabled = true;
 }
 function setPipEnabled(enabled) {
   pipEnabled = enabled && pipSupported;
@@ -6776,100 +6895,62 @@ pipToggleSwitch.addEventListener("click", () => {
 });
 setPipEnabled(pipEnabled);
 
-let pipWindow = null;
-// Schutz gegen doppeltes Oeffnen: blur UND visibilitychange koennen beide
-// feuern, bevor das await unten aufgeloest und pipWindow zugewiesen ist -
-// der simple "pipWindow"-Check allein greift da zu spaet.
-let pipOpening = false;
-// Entfernt die play/pause-Listener + den Refresh-Timer von genau DIESEM
-// PiP-Fenster - vorher wurden bei jedem Minimieren/Zurueckholen neue
-// Listener auf audioEl gehaengt, ohne die alten je zu entfernen (Leak bei
-// haeufigem Alt-Tab). Auf null gesetzt nach Ausfuehrung, damit ein
-// doppelter Aufruf (closeMiniPlayer() UND das eigene pagehide) harmlos ist.
-let pipCleanup = null;
-async function openMiniPlayer() {
-  if (!pipSupported || pipWindow || pipOpening) return;
-  pipOpening = true;
-  let win;
-  try {
-    win = await window.documentPictureInPicture.requestWindow({ width: 320, height: 130 });
-  } catch (_) {
-    pipOpening = false;
-    return;
-  }
-  pipOpening = false;
-  if (pipWindow) {
-    // Waehrend des awaits ist schon ein anderes PiP-Fenster entstanden -
-    // dieses hier sofort wieder schliessen statt zwei parallel laufen zu
-    // lassen.
-    win.close();
-    return;
-  }
-  pipWindow = win;
-  const style = pipWindow.document.createElement("style");
-  style.textContent = `
-    body { margin: 0; background: #101014; color: #fff; font-family: inherit; display: flex; align-items: center; gap: 12px; padding: 14px; box-sizing: border-box; height: 100%; }
-    img { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
-    .mp-info { min-width: 0; flex: 1; }
-    .mp-title { font-weight: 700; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mp-artist { font-size: 0.8rem; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mp-controls { display: flex; gap: 10px; align-items: center; flex-shrink: 0; }
-    button { background: none; border: none; color: #fff; font-size: 1.4rem; cursor: pointer; padding: 4px; }
-    button:hover { opacity: 0.7; }
-    button svg { width: 22px; height: 22px; display: block; }
-  `;
-  pipWindow.document.head.appendChild(style);
-  const cover = pipWindow.document.createElement("img");
-  const info = pipWindow.document.createElement("div");
-  info.className = "mp-info";
-  const titleEl = pipWindow.document.createElement("div");
-  titleEl.className = "mp-title";
-  const artistEl = pipWindow.document.createElement("div");
-  artistEl.className = "mp-artist";
-  info.append(titleEl, artistEl);
-  const controls = pipWindow.document.createElement("div");
-  controls.className = "mp-controls";
-  const prevBtn = pipWindow.document.createElement("button");
-  prevBtn.innerHTML = icon("prev");
-  const playBtn = pipWindow.document.createElement("button");
-  const nextBtn = pipWindow.document.createElement("button");
-  nextBtn.innerHTML = icon("next");
-  controls.append(prevBtn, playBtn, nextBtn);
-  pipWindow.document.body.append(cover, info, controls);
-
-  function refresh() {
-    cover.src = pbCover.src;
-    titleEl.textContent = pbTitle.textContent;
-    artistEl.textContent = pbArtist.textContent;
-    playBtn.innerHTML = audioEl.paused ? icon("play") : icon("pause");
-  }
-  refresh();
-  prevBtn.addEventListener("click", () => pbPrev.click());
-  nextBtn.addEventListener("click", () => pbNext.click());
-  playBtn.addEventListener("click", () => pbPlay.click());
-  audioEl.addEventListener("play", refresh);
-  audioEl.addEventListener("pause", refresh);
-  const metaTimer = setInterval(refresh, 1000);
-
-  pipCleanup = () => {
-    audioEl.removeEventListener("play", refresh);
-    audioEl.removeEventListener("pause", refresh);
-    clearInterval(metaTimer);
-    pipCleanup = null;
+let miniOpen = false;
+function miniState() {
+  const d = audioEl.duration;
+  return {
+    title: pbTitle.textContent,
+    artist: pbArtist.textContent,
+    cover: pbCover.src,
+    playing: !audioEl.paused,
+    position: audioEl.currentTime || 0,
+    duration: isFinite(d) ? d : 0,
+    rate: audioEl.playbackRate || 1,
+    liked: !!(typeof pbLike !== "undefined" && pbLike && pbLike.classList.contains("active")),
+    accent: getComputedStyle(document.documentElement).getPropertyValue("--sp-green").trim(),
+    lang: window.getLanguage ? window.getLanguage() : "de",
   };
-  pipWindow.addEventListener("pagehide", () => {
-    if (pipCleanup) pipCleanup();
-    pipWindow = null;
-  });
+}
+function pushMiniState() {
+  if (!miniOpen || !miniTauri) return;
+  miniTauri.event.emitTo("mini", "mini-state", miniState()).catch(() => {});
+}
+async function openMiniPlayer() {
+  if (!pipSupported) return;
+  try {
+    await miniTauri.core.invoke("mini_player_open");
+    miniOpen = true;
+    pushMiniState();
+  } catch (_) {
+    miniOpen = false;
+  }
 }
 function closeMiniPlayer() {
-  if (pipCleanup) pipCleanup();
-  if (pipWindow) pipWindow.close();
-  pipWindow = null;
+  if (!pipSupported || !miniOpen) return;
+  miniOpen = false;
+  miniTauri.core.invoke("mini_player_close").catch(() => {});
 }
-window.addEventListener("blur", () => {
-  if (pipEnabled && nowPlayingMeta && document.visibilityState === "hidden") openMiniPlayer();
-});
+if (pipSupported) {
+  miniTauri.event.listen("mini-cmd", (e) => {
+    const c = e.payload || {};
+    switch (c.action) {
+      case "ready": miniOpen = true; pushMiniState(); break;
+      case "playpause": pbPlay.click(); break;
+      case "next": pbNext.click(); break;
+      case "prev": pbPrev.click(); break;
+      case "like": if (typeof pbLike !== "undefined" && pbLike) pbLike.click(); setTimeout(pushMiniState, 60); break;
+      case "seek":
+        if (audioEl.duration && isFinite(audioEl.duration)) audioEl.currentTime = Math.max(0, Math.min(1, Number(c.value) || 0)) * audioEl.duration;
+        break;
+      case "close": closeMiniPlayer(); break;
+    }
+  });
+  ["play", "pause", "loadedmetadata", "seeked", "ratechange"].forEach((ev) => audioEl.addEventListener(ev, pushMiniState));
+  const miniMo = new MutationObserver(pushMiniState);
+  [pbTitle, pbArtist, pbCover].forEach((el) => miniMo.observe(el, { attributes: true, childList: true, characterData: true, subtree: true }));
+  setInterval(pushMiniState, 4000);
+}
+if (miniOpenNowBtn) miniOpenNowBtn.addEventListener("click", () => openMiniPlayer());
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden" && pipEnabled && nowPlayingMeta) openMiniPlayer();
   else if (document.visibilityState === "visible") closeMiniPlayer();

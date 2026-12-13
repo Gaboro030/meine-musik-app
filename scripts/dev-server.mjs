@@ -72,6 +72,15 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // Test-Modus: http://localhost:1420/?mock laedt scripts/dev-mock.js vor
+  // allem anderen - eine erfundene Bibliothek statt der Rust-Befehle, damit
+  // sich jede Ansicht im normalen Browser ansehen und pruefen laesst.
+  if (req.url === "/__dev-mock.js") {
+    res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" });
+    res.end(fs.readFileSync(path.join(__dirname, "dev-mock.js")));
+    return;
+  }
+  const mock = /[?&]mock\b/.test(req.url);
   let urlPath = decodeURIComponent(req.url.split("?")[0]);
   if (urlPath === "/") urlPath = "/index.html";
   const filePath = path.join(root, urlPath);
@@ -95,7 +104,8 @@ const server = http.createServer((req, res) => {
       "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
     };
     if (ext === ".html") {
-      const html = data.toString("utf-8").replace("</body>", LIVERELOAD_SNIPPET);
+      let html = data.toString("utf-8").replace("</body>", LIVERELOAD_SNIPPET);
+      if (mock) html = html.replace("<head>", '<head>\n  <script src="/__dev-mock.js"></script>');
       res.writeHead(200, headers);
       res.end(html);
       return;

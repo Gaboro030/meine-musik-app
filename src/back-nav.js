@@ -21,7 +21,8 @@
   const LAYERS = [
     ["#playlistView:not(.hidden)", () => navBackBtn.click()],
     ["#mobileMoreSheet:not(.hidden)", (el) => el.classList.add("hidden")],
-    ["#npFull:not(.hidden)", () => window.ResonFullPlayer && window.ResonFullPlayer.close()],
+    ["#npFull:not(.hidden):not(.closing)", () => window.ResonFullPlayer && window.ResonFullPlayer.close()],
+    ["#npFullMenu:not(.hidden)", (el) => el.classList.add("hidden")],
     ["#queuePanel:not(.hidden)", () => closeQueuePanel()],
     ["#lyricsOverlay:not(.hidden)", () => closeLyrics()],
     ["#visualizerOverlay:not(.hidden)", () => closeVisualizer()],
@@ -42,6 +43,9 @@
     // Eigener Escape-Handler des Update-Fensters entscheidet je Zustand
     // (waehrend der Installation bleibt es offen).
     [".upd-overlay.is-open", escape],
+    // Neue Blaetter ab 0.5.4 (Einschlaf-Timer, Klang, Tags, Wrapped, Theme-
+    // Editor ...): jedes bringt seine eigene Schliessen-Funktion mit.
+    [".reson-sheet:not(.hidden)", (el) => (el.__close ? el.__close() : el.classList.add("hidden"))],
   ];
 
   const open = new Map(); // el -> release()

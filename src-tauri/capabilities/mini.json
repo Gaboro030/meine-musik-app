@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "mini-player",
+  "description": "Schwebender Mini-Player (mini.rs / mini.html): Ereignisse mit dem Hauptfenster austauschen und das rahmenlose Fenster am Inhalt verschieben.",
+  "windows": ["mini"],
+  "platforms": ["windows", "linux", "macOS"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging"
+  ]
+}

@@ -1,4 +1,5 @@
 mod appicon;
+mod audioinfo;
 mod backup;
 mod cloudauth;
 mod commands;
@@ -29,6 +30,21 @@ mod desktop {
     }
     #[tauri::command]
     pub fn quit_app() {}
+}
+#[cfg(desktop)]
+mod mini;
+/// Handy: kein schwebendes Fenster (dort gibt es die Medien-Benachrichtigung
+/// und den Bild-im-Bild-Modus der Activity) - leere Huellen.
+#[cfg(mobile)]
+mod mini {
+    #[tauri::command]
+    pub fn mini_player_open() -> Result<(), String> {
+        Ok(())
+    }
+    #[tauri::command]
+    pub fn mini_player_close() {}
+    #[tauri::command]
+    pub fn mini_player_restore() {}
 }
 mod discord;
 mod discovery;
@@ -236,6 +252,7 @@ pub fn run() {
             commands::add_track_to_playlist,
             commands::remove_track_from_playlist,
             commands::bulk_update_tracks,
+            commands::update_track_tags,
             commands::upload_track,
             commands::fetch_thumbnail,
             commands::download_track,
@@ -306,6 +323,10 @@ pub fn run() {
             discord::discord_update,
             discord::discord_clear,
             appicon::set_app_icon,
+            appicon::set_app_icon_png,
+            mini::mini_player_open,
+            mini::mini_player_close,
+            mini::mini_player_restore,
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")

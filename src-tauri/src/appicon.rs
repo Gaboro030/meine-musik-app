@@ -51,3 +51,39 @@ pub fn set_app_icon(window: tauri::Window, variant: String) -> Result<(), String
     }
     Ok(())
 }
+
+/// Logo passend zum Theme: Die Oberflaeche zeichnet das Reson-Zeichen in den
+/// Farben des aktiven Themes (Canvas -> PNG) und schickt es hierher. Es wird
+/// zum Symbol aller Fenster (Titelleiste, Taskleiste, Alt+Tab) und des
+/// Infobereichs. So zieht das Logo auch ausserhalb der App mit, wenn man
+/// das Theme wechselt.
+#[tauri::command]
+pub fn set_app_icon_png(app: tauri::AppHandle, png_base64: String) -> Result<(), String> {
+    #[cfg(desktop)]
+    {
+        use base64::Engine;
+        use tauri::Manager;
+        let raw = png_base64.split(',').next_back().unwrap_or("");
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(raw)
+            .map_err(|e| e.to_string())?;
+        if bytes.len() > 2_000_000 {
+            return Err("Bild zu gross".into());
+        }
+        let img = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
+        let rgba = img.to_rgba8();
+        let (w, h) = rgba.dimensions();
+        let raw = rgba.into_raw();
+        for (_, win) in app.webview_windows() {
+            let _ = win.set_icon(tauri::image::Image::new_owned(raw.clone(), w, h));
+        }
+        if let Some(tray) = app.tray_by_id("main") {
+            let _ = tray.set_icon(Some(tauri::image::Image::new_owned(raw, w, h)));
+        }
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = (&app, &png_base64);
+    }
+    Ok(())
+}

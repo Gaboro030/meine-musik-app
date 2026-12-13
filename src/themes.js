@@ -84,6 +84,44 @@
     return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
   }
 
+  function glassPalette(o) {
+    if (o.dark) {
+      const a = Math.abs(o.surfaceA);
+      return {
+        "--sp-black": "rgba(255, 255, 255, 0.35)",
+        "--sp-bg": "rgba(255, 255, 255, 0.2)",
+        "--sp-elevated": `rgba(0, 0, 0, ${a})`,
+        "--sp-elevated-hover": `rgba(0, 0, 0, ${a + 0.05})`,
+        "--sp-border": `rgba(0, 0, 0, ${o.borderA})`,
+        "--sp-text": o.text,
+        "--sp-muted": o.muted,
+        "--sp-muted-2": o.muted2,
+        "--sp-green": o.accent,
+        "--sp-green-hover": darken(o.accent, 0.12),
+        "--sp-gradient-top": "rgba(0, 0, 0, 0.02)",
+        "--sp-surface": `rgba(0, 0, 0, ${a * 0.8})`,
+        "--sp-scrollbar": "rgba(0, 0, 0, 0.2)",
+        "--sp-on-accent": o.onAccent,
+      };
+    }
+    return {
+      "--sp-black": "rgba(6, 8, 12, 0.35)",
+      "--sp-bg": "rgba(8, 10, 16, 0.2)",
+      "--sp-elevated": `rgba(255, 255, 255, ${o.surfaceA})`,
+      "--sp-elevated-hover": `rgba(255, 255, 255, ${o.surfaceA + 0.07})`,
+      "--sp-border": `rgba(255, 255, 255, ${o.borderA})`,
+      "--sp-text": o.text || "#ffffff",
+      "--sp-muted": o.muted,
+      "--sp-muted-2": o.muted2,
+      "--sp-green": o.accent,
+      "--sp-green-hover": lighten(o.accent, 0.25),
+      "--sp-gradient-top": "rgba(255, 255, 255, 0.03)",
+      "--sp-surface": `rgba(255, 255, 255, ${o.surfaceA * 0.8})`,
+      "--sp-scrollbar": "rgba(255, 255, 255, 0.22)",
+      "--sp-on-accent": o.onAccent,
+    };
+  }
+
   /* ===== Themes: Palette + Schrift + Radius + Effekt-Klasse ===== */
   const THEMES = {
     /* Reson - das eigene Standard-Design: fast schwarze, leicht warme
@@ -99,103 +137,28 @@
       pal: derivePalette({ bg: "#121212", elevated: "#181818", elevatedHover: "#282828", muted: "#a7a7a7", muted2: "#727272", accent: "#1db954", accentHover: "#1ed760", gradTop: "#2a2a2a", border: "rgba(255,255,255,0.08)", surface: "rgba(255,255,255,0.06)", scrollbar: "#3f3f3f", black: "#000000" }),
       font: "inter", radius: [12, 8, 4],
     },
-    "neon-purple": {
-      pal: derivePalette({ bg: "#0d0518", elevated: "#170a28", elevatedHover: "#241238", muted: "#b49ecf", muted2: "#7d6a99", accent: "#a855f7", accentHover: "#c084fc", gradTop: "#2b1052", scrollbar: "#3d2660", black: "#05010a" }),
-      font: "inter", radius: [16, 10, 6], fx: "fx-glowpulse",
-    },
-    "cyberpunk-cyan": {
-      pal: derivePalette({ bg: "#0b1416", elevated: "#101f22", elevatedHover: "#162a2e", muted: "#8fc6cf", muted2: "#5b878f", accent: "#22e0ff", accentHover: "#6ce9ff", gradTop: "#0d3a44", scrollbar: "#1e4d56", black: "#05090a" }),
-      font: "mono", radius: [0, 0, 0], fx: "fx-scanlines",
-    },
-    "crimson-red": {
-      pal: derivePalette({ bg: "#140808", elevated: "#1f0d0d", elevatedHover: "#2e1414", muted: "#cf9ea3", muted2: "#8f6367", accent: "#e63946", accentHover: "#ff5c67", gradTop: "#431016", scrollbar: "#52201f", black: "#0a0303" }),
-      font: "inter", radius: [12, 8, 4],
-    },
-    "sunset-orange": {
-      pal: derivePalette({ bg: "#171008", elevated: "#22170a", elevatedHover: "#33220e", muted: "#cfb18f", muted2: "#8f7457", accent: "#ff8c1a", accentHover: "#ffa64d", gradTop: "#4a2a08", scrollbar: "#52351a", black: "#0d0803" }),
-      font: "inter", radius: [14, 10, 6], fx: "fx-sunsetbg",
-    },
-    "ocean-blue": {
-      pal: derivePalette({ bg: "#06121f", elevated: "#0a1c30", elevatedHover: "#10294a", muted: "#93b6d6", muted2: "#5b7a96", accent: "#2f9dff", accentHover: "#66b8ff", gradTop: "#0d3055", scrollbar: "#1c3f5e", black: "#030a12" }),
-      font: "inter", radius: [14, 10, 6],
-    },
-    "rose-pink": {
-      pal: derivePalette({ bg: "#180a12", elevated: "#24101c", elevatedHover: "#33182a", muted: "#d3a0bc", muted2: "#91647e", accent: "#ff5ca8", accentHover: "#ff85bf", gradTop: "#47122f", scrollbar: "#54223c", black: "#0f0509" }),
-      font: "rounded", radius: [20, 14, 8],
-    },
-    "arctic-white": {
-      pal: derivePalette({ bg: "#f0f1f3", elevated: "#ffffff", elevatedHover: "#e5e7ea", muted: "#52525b", muted2: "#8a8a94", accent: "#169c46", accentHover: "#1db954", gradTop: "#dcdee2", text: "#121212", border: "rgba(0,0,0,0.12)", surface: "rgba(0,0,0,0.05)", scrollbar: "#c3c6cc", black: "#ffffff" }),
-      font: "system", radius: [12, 8, 4],
-    },
-    "matrix-green": {
-      pal: derivePalette({ bg: "#030803", elevated: "#061206", elevatedHover: "#0a1f0a", muted: "#6fbf6f", muted2: "#3f7a3f", accent: "#00ff41", accentHover: "#66ff8c", gradTop: "#052505", text: "#d8ffd8", scrollbar: "#14421a", black: "#000000" }),
-      font: "mono", radius: [2, 2, 2], fx: "fx-scanlines",
-    },
-    "gold-luxus": {
-      pal: derivePalette({ bg: "#12100a", elevated: "#1c1810", elevatedHover: "#292213", muted: "#cbbb8d", muted2: "#8c7f5c", accent: "#d4af37", accentHover: "#e6c65c", gradTop: "#3b2f10", scrollbar: "#4c3f1c", black: "#0a0805" }),
-      font: "serif", radius: [10, 6, 3],
-    },
-    "midnight-blue": {
-      pal: derivePalette({ bg: "#0a0e1a", elevated: "#111726", elevatedHover: "#1a2338", muted: "#9aa5cf", muted2: "#626c94", accent: "#7c9eff", accentHover: "#a3bcff", gradTop: "#1c2747", scrollbar: "#263252", black: "#05070f" }),
-      font: "inter", radius: [14, 10, 6],
-    },
-    "rgb-wave": {
-      pal: derivePalette({ bg: "#121212", elevated: "#181818", elevatedHover: "#282828", muted: "#a7a7a7", muted2: "#727272", accent: "#1db954", accentHover: "#1ed760", gradTop: "#2a2a2a", border: "rgba(255,255,255,0.08)", surface: "rgba(255,255,255,0.06)", scrollbar: "#3f3f3f", black: "#000000" }),
-      font: "inter", radius: [12, 8, 4], keepAttr: true, // styles.css animiert per data-theme
-    },
-    "mocha-braun": {
-      pal: derivePalette({ bg: "#151009", elevated: "#201811", elevatedHover: "#2e2218", muted: "#c2a68b", muted2: "#85705c", accent: "#c98d4e", accentHover: "#dfa76b", gradTop: "#3d2a17", scrollbar: "#46331f", black: "#0c0806" }),
-      font: "serif", radius: [10, 8, 5],
-    },
-    /* ===== Neue Themes ===== */
     "amoled-schwarz": {
       pal: derivePalette({ bg: "#000000", elevated: "#0a0a0a", elevatedHover: "#161616", muted: "#9a9a9a", muted2: "#5c5c5c", accent: "#ffffff", accentHover: "#e0e0e0", gradTop: "#111111", text: "#ffffff", border: "rgba(255,255,255,0.14)", surface: "rgba(255,255,255,0.06)", scrollbar: "#2a2a2a", black: "#000000" }),
       font: "system", radius: [8, 6, 3],
     },
-    vaporwave: {
-      pal: derivePalette({ bg: "#160a2e", elevated: "#221244", elevatedHover: "#2f1a5c", muted: "#c4a6e8", muted2: "#8468ad", accent: "#ff71ce", accentHover: "#ff9ede", gradTop: "#3d1670", scrollbar: "#45297a", black: "#0b0518" }),
-      font: "rounded", radius: [18, 12, 8], fx: "fx-vaporwave",
-    },
-    "retro-terminal": {
-      pal: derivePalette({ bg: "#0d0a02", elevated: "#161105", elevatedHover: "#221a08", muted: "#c2993d", muted2: "#7a6126", accent: "#ffb000", accentHover: "#ffc94d", gradTop: "#2e2405", text: "#ffd98a", scrollbar: "#3d3110", black: "#070500" }),
-      font: "mono", radius: [0, 0, 0], fx: "fx-scanlines",
-    },
-    "lavendel-pastell": {
-      pal: derivePalette({ bg: "#f3f0fa", elevated: "#ffffff", elevatedHover: "#e9e3f7", muted: "#6b6383", muted2: "#9a92b3", accent: "#8a6fd6", accentHover: "#a48ce6", gradTop: "#ddd2f2", text: "#2a2438", border: "rgba(120,90,200,0.18)", surface: "rgba(120,90,200,0.07)", scrollbar: "#cfc4e8", black: "#ffffff" }),
-      font: "rounded", radius: [18, 12, 8],
-    },
-    "mint-frost": {
-      pal: derivePalette({ bg: "#0a1a16", elevated: "#0f2620", elevatedHover: "#16352d", muted: "#96c9b9", muted2: "#5e8a7c", accent: "#7fe8c3", accentHover: "#a5f0d5", gradTop: "#134336", text: "#eafff7", scrollbar: "#1f4a3e", black: "#04100c" }),
-      font: "system", radius: [16, 10, 6],
-    },
-    "deep-forest": {
-      pal: derivePalette({ bg: "#0e1410", elevated: "#152018", elevatedHover: "#1e2f22", muted: "#a3bda9", muted2: "#68806e", accent: "#4c9a5f", accentHover: "#63b877", gradTop: "#1b3a24", scrollbar: "#2a4531", black: "#070b08" }),
-      font: "serif", radius: [10, 8, 5],
-    },
-    /* ===== Noch mehr neue Themes ===== */
     "amoled-deep-black": {
       pal: derivePalette({ bg: "#000000", elevated: "#080808", elevatedHover: "#151515", muted: "#9e9e9e", muted2: "#585858", accent: "#ffffff", accentHover: "#d0d0d0", gradTop: "#0d0d0d", text: "#ffffff", border: "rgba(255,255,255,0.10)", surface: "rgba(255,255,255,0.05)", scrollbar: "#272727", black: "#000000" }),
       font: "system", radius: [6, 4, 2],
     },
-    "tokyo-night": {
-      pal: derivePalette({ bg: "#0d0e1a", elevated: "#14162a", elevatedHover: "#1e2140", muted: "#a0a8d0", muted2: "#6b7299", accent: "#ff3cac", accentHover: "#ff6bc1", gradTop: "#1a1b3a", scrollbar: "#2a2d52", black: "#05050a" }),
-      font: "inter", radius: [12, 8, 5], fx: "fx-glowpulse",
+    /* Glas: Flaechen sind durchsichtig, das eigentliche Glas rechnet
+       glass.js per WebGL darunter. Paletten deshalb mit Transparenz statt
+       aus derivePalette (das rechnet nur mit deckenden Hex-Farben). */
+    // Wie bei Apple: Hintergrund schwarz oder weiss (System/Hell/Dunkel),
+    // alles darauf ist Glas. Akzent = Systemblau.
+    "glass-clear": {
+      pal: glassPalette({ accent: "#0a84ff", onAccent: "#ffffff", muted: "#c7c7cc", muted2: "#8e8e93", surfaceA: 0.08, borderA: 0.16 }),
+      light: glassPalette({ accent: "#007aff", onAccent: "#ffffff", text: "#111114", muted: "#3c3c43", muted2: "#6e6e73", surfaceA: -0.04, borderA: 0.12, dark: true }),
+      font: "inter", radius: [22, 14, 8], glass: "clear",
     },
-    "forest-emerald": {
-      pal: derivePalette({ bg: "#05140b", elevated: "#0a1f13", elevatedHover: "#102e1c", muted: "#b8cdb9", muted2: "#7a9280", accent: "#d4af37", accentHover: "#e6c34f", gradTop: "#123320", scrollbar: "#1f4a2e", black: "#020a05" }),
-      font: "serif", radius: [10, 8, 5],
-    },
-    "dracula-classic": {
-      pal: derivePalette({ bg: "#282a36", elevated: "#343746", elevatedHover: "#414458", muted: "#b9bbd3", muted2: "#7b7d99", accent: "#bd93f9", accentHover: "#d0aefc", gradTop: "#3a3d52", scrollbar: "#4a4d68", black: "#191a21" }),
-      font: "mono", radius: [8, 6, 4],
-    },
-    "sunset-crimson": {
-      pal: derivePalette({ bg: "#170a14", elevated: "#241222", elevatedHover: "#351b30", muted: "#d8a8b0", muted2: "#966b73", accent: "#ff5733", accentHover: "#ff7a5c", gradTop: "#401a30", scrollbar: "#52233f", black: "#0a0308" }),
-      font: "inter", radius: [14, 10, 6], fx: "fx-sunsetbg",
-    },
-    "nordic-frost": {
-      pal: derivePalette({ bg: "#161b22", elevated: "#202730", elevatedHover: "#2b333e", muted: "#a3b3bf", muted2: "#6b7d89", accent: "#88c0d0", accentHover: "#a3d3e0", gradTop: "#263340", scrollbar: "#34424f", black: "#0d1117" }),
-      font: "system", radius: [10, 8, 5],
+    "glass-frost": {
+      pal: glassPalette({ accent: "#0a84ff", onAccent: "#ffffff", muted: "#d1d1d6", muted2: "#98989d", surfaceA: 0.1, borderA: 0.2 }),
+      light: glassPalette({ accent: "#007aff", onAccent: "#ffffff", text: "#111114", muted: "#3c3c43", muted2: "#6e6e73", surfaceA: -0.05, borderA: 0.14, dark: true }),
+      font: "inter", radius: [24, 16, 10], glass: "frost",
     },
     custom: { pal: null, font: "inter", radius: [12, 8, 4] }, // aus localStorage
   };
@@ -236,6 +199,11 @@
   const CUSTOM_DEFAULTS = {
     accent: "#1db954", bg: "#121212", elevated: "#181818",
     text: "#ffffff", muted: "#a7a7a7", font: "inter", radius: 12, animBg: false,
+    // ab 0.5.4 (Theme-Editor):
+    elevatedHover: "", border: "", borderAlpha: 10, gradTop: "", accentHover: "",
+    fontCustom: "", fontScale: 100, titleWeight: 700,
+    glass: "none", glassStrength: 100, glassTint: 40,
+    playerBar: "elevated", progressColor: "", density: "normal",
   };
   function loadCustom() {
     try {
@@ -245,10 +213,23 @@
     }
   }
   function customPalette(c) {
-    return derivePalette({
+    if (c.glass && c.glass !== "none") {
+      const pal = glassPalette({
+        accent: c.accent, onAccent: luminance(c.accent) > 0.35 ? "#111111" : "#ffffff",
+        muted: c.muted, muted2: mix(c.muted, "#000000", 0.25), surfaceA: 0.08, borderA: (Number(c.borderAlpha) || 16) / 100,
+      });
+      pal["--sp-text"] = c.text;
+      return pal;
+    }
+    const pal = derivePalette({
       bg: c.bg, elevated: c.elevated, muted: c.muted,
       accent: c.accent, text: c.text,
+      elevatedHover: c.elevatedHover || undefined,
+      accentHover: c.accentHover || undefined,
+      gradTop: c.gradTop || undefined,
+      border: c.border ? rgba(c.border, (Number(c.borderAlpha) || 10) / 100) : undefined,
     });
+    return pal;
   }
 
   /* ===== Erscheinungsbild: System / Hell / Dunkel =====
@@ -297,7 +278,10 @@
     const pal = custom ? customPalette(custom) : theme.light && !wantsDark() ? theme.light : theme.pal;
     // Hell oder dunkel? Steuert color-scheme (native Regler, Scrollbalken)
     // und die Stellen im CSS, die bei hellen Flaechen anders aussehen muessen.
-    const scheme = luminance(pal["--sp-bg"]) > 0.4 ? "light" : "dark";
+    const isHex = /^#[0-9a-f]{6}$/i.test(pal["--sp-bg"]);
+    const scheme = theme.glass
+      ? (theme.light && !wantsDark() ? "light" : "dark")
+      : theme.scheme || (!isHex ? "dark" : luminance(pal["--sp-bg"]) > 0.4 ? "light" : "dark");
     root.dataset.scheme = scheme;
     root.style.colorScheme = scheme;
 
@@ -343,9 +327,42 @@
       root.style.setProperty("--radius-sm", sm + "px");
     }
     if (aspects.effects) {
-      if (custom && custom.animBg) document.body.classList.add("fx-custom-anim");
+      if (custom && custom.animBg && (!custom.glass || custom.glass === "none")) document.body.classList.add("fx-custom-anim");
       else if (theme.fx) document.body.classList.add(theme.fx);
     }
+
+    // Glas (glass.js): echte Lichtbrechung per WebGL
+    const glassKind = custom ? (custom.glass && custom.glass !== "none" ? custom.glass : null) : theme.glass;
+    if (window.ResonGlass) {
+      if (glassKind && aspects.effects) {
+        const tintA = custom ? (Number(custom.glassTint) || 40) / 100 : null;
+        window.ResonGlass.enable(glassKind, custom
+          ? { tint: hexToRgb(custom.bg).map((v) => v / 255), tintAmount: tintA, light: luminance(custom.bg) > 0.4 }
+          : { light: scheme === "light" });
+        if (custom) window.ResonGlass.setStrength((Number(custom.glassStrength) || 100) / 100);
+      } else {
+        window.ResonGlass.disable();
+      }
+    }
+
+    // Schriftgroesse, Titelgewicht, Dichte (nur eigenes Theme)
+    if (custom) {
+      root.style.setProperty("--app-font-scale", String((Number(custom.fontScale) || 100) / 100));
+      root.style.setProperty("--title-weight", String(custom.titleWeight || 700));
+      root.dataset.density = custom.density || "normal";
+      if (custom.fontCustom && aspects.font) root.style.setProperty("--app-font", `'${custom.fontCustom.replace(/['";]/g, "")}', ${FONTS[custom.font] || FONTS.inter}`);
+      if (custom.progressColor) root.style.setProperty("--progress-color", custom.progressColor);
+      else root.style.removeProperty("--progress-color");
+      root.dataset.playerBar = custom.playerBar || "elevated";
+    } else {
+      root.style.removeProperty("--app-font-scale");
+      root.style.removeProperty("--title-weight");
+      root.style.removeProperty("--progress-color");
+      delete root.dataset.density;
+      delete root.dataset.playerBar;
+    }
+    root.dataset.themeName = name;
+    if (window.ResonLogo) window.ResonLogo.update(name, theme, custom);
   }
 
   // Einmalig: wer nie bewusst ein Theme gewaehlt hat, stand auf dem alten
@@ -357,8 +374,15 @@
     localStorage.setItem("themeResonMigrated", "1");
   }
 
+  // 0.5.4: nur noch wenige Themes. Wer eines der entfernten aktiv hatte,
+  // landet beim Reson-Standard.
+  {
+    const cur = localStorage.getItem(THEME_KEY);
+    if (cur && !THEMES[cur]) localStorage.setItem(THEME_KEY, "reson");
+  }
   function currentTheme() {
-    return localStorage.getItem(THEME_KEY) || "reson";
+    const v = localStorage.getItem(THEME_KEY) || "reson";
+    return THEMES[v] ? v : "reson";
   }
 
   // Ein Theme waehlen: Markierung + Speicher (applyTheme aus player.js) und
@@ -386,7 +410,8 @@
   const modeSwitch = document.getElementById("themeModeSwitch");
   function renderModeSwitch() {
     if (!modeSwitch) return;
-    const active = currentTheme() === "reson" ? themeMode() : "";
+    const th = THEMES[currentTheme()];
+    const active = th && th.light ? themeMode() : "";
     modeSwitch.querySelectorAll("[data-mode]").forEach((b) => {
       const on = b.dataset.mode === active;
       b.classList.toggle("active", on);
@@ -398,11 +423,14 @@
       const b = e.target.closest("[data-mode]");
       if (!b) return;
       localStorage.setItem(MODE_KEY, b.dataset.mode);
-      selectTheme("reson", b);
+      // Themes mit heller Fassung (Reson, Glas) bleiben, sonst auf Reson
+      const cur = currentTheme();
+      selectTheme(THEMES[cur] && THEMES[cur].light ? cur : "reson", b);
     });
   }
   darkMq.addEventListener("change", () => {
-    if (themeMode() === "system" && currentTheme() === "reson") withReveal(() => applyFullTheme("reson"));
+    const cur = currentTheme();
+    if (themeMode() === "system" && THEMES[cur] && THEMES[cur].light) withReveal(() => applyFullTheme(cur));
   });
 
   /* UI-Farbe: Farbfelder + freie Farbe. Leer = Akzent des Themes. */
@@ -516,123 +544,10 @@
     });
   }
 
+  /* Der grosse Theme-Editor steckt in theme-editor.js (eigenes Fenster,
+     am Handy als Vollbild-Blatt). */
   function openCustomEditor() {
-    if (document.getElementById("customThemeModal")) return;
-    const c = loadCustom();
-    // Die Live-Vorschau schaltet sofort auf "Eigenes Theme" um - beim
-    // Abbrechen muss also auch das vorher aktive Theme zurück.
-    const prevTheme = currentTheme();
-    const overlay = document.createElement("div");
-    overlay.id = "customThemeModal";
-    overlay.className = "custom-theme-overlay";
-
-    const modal = document.createElement("div");
-    modal.className = "custom-theme-modal";
-    // Jede sichtbare Beschriftung traegt data-i18n - der Editor war sonst
-    // als einziger Teil der App auch bei englischer Oberflaeche komplett
-    // deutsch (er entsteht erst beim Oeffnen, der Durchlauf beim Start
-    // konnte ihn also nie erwischt haben).
-    modal.innerHTML = `
-      <div class="custom-theme-header">
-        <h3 data-i18n="Eigenes Theme">Eigenes Theme</h3>
-        <button type="button" class="custom-theme-close" aria-label="Schließen" data-icon="x"></button>
-      </div>
-      <div class="custom-theme-body">
-        <label class="ct-row"><span data-i18n="Akzentfarbe">Akzentfarbe</span><input type="color" data-k="accent"></label>
-        <label class="ct-row"><span data-i18n="Hintergrund">Hintergrund</span><input type="color" data-k="bg"></label>
-        <label class="ct-row"><span data-i18n="Flächen / Karten">Flächen / Karten</span><input type="color" data-k="elevated"></label>
-        <label class="ct-row"><span data-i18n="Textfarbe">Textfarbe</span><input type="color" data-k="text"></label>
-        <label class="ct-row"><span data-i18n="Nebentext">Nebentext</span><input type="color" data-k="muted"></label>
-        <label class="ct-row"><span data-i18n="Schriftart">Schriftart</span>
-          <select data-k="font">
-            <option value="inter" data-i18n="Standard (Inter)">Standard (Inter)</option>
-            <option value="system" data-i18n="System">System</option>
-            <option value="serif" data-i18n="Serifen (elegant)">Serifen (elegant)</option>
-            <option value="mono" data-i18n="Monospace (Terminal)">Monospace (Terminal)</option>
-            <option value="rounded" data-i18n="Weich / Rund">Weich / Rund</option>
-          </select>
-        </label>
-        <label class="ct-row"><span><span data-i18n="Ecken-Radius">Ecken-Radius</span> <b class="ct-radius-val"></b></span>
-          <input type="range" min="0" max="24" step="1" data-k="radius">
-        </label>
-        <label class="ct-row ct-check"><input type="checkbox" data-k="animBg"><span data-i18n="Animierter Farbverlauf im Hintergrund">Animierter Farbverlauf im Hintergrund</span></label>
-      </div>
-      <div class="custom-theme-footer">
-        <button type="button" class="ct-reset" data-i18n="Zurücksetzen">Zurücksetzen</button>
-        <button type="button" class="ct-save" data-i18n="Speichern">Speichern</button>
-      </div>`;
-    overlay.appendChild(modal);
-    document.body.appendChild(overlay);
-    if (window.applyStaticI18n) window.applyStaticI18n();
-
-    const inputs = modal.querySelectorAll("[data-k]");
-    const radiusVal = modal.querySelector(".ct-radius-val");
-    function fill(values) {
-      inputs.forEach((inp) => {
-        const k = inp.dataset.k;
-        if (inp.type === "checkbox") inp.checked = !!values[k];
-        else inp.value = values[k];
-      });
-      radiusVal.textContent = values.radius + "px";
-    }
-    fill(c);
-
-    function collect() {
-      const out = {};
-      inputs.forEach((inp) => {
-        const k = inp.dataset.k;
-        out[k] = inp.type === "checkbox" ? inp.checked : inp.type === "range" ? Number(inp.value) : inp.value;
-      });
-      return out;
-    }
-    // Live-Vorschau bei jeder Änderung
-    inputs.forEach((inp) => {
-      inp.addEventListener("input", () => {
-        const vals = collect();
-        radiusVal.textContent = vals.radius + "px";
-        localStorage.setItem(CUSTOM_KEY, JSON.stringify(vals));
-        activateCustom();
-      });
-    });
-
-    // Erfassungsphase + preventDefault: der allgemeine Escape-Handler in
-    // player.js würde sonst zusätzlich noch die Ebene darunter schliessen.
-    function onKey(e) {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      cancel();
-    }
-    function close() {
-      document.removeEventListener("keydown", onKey, true);
-      overlay.remove();
-    }
-    // Abbruch = alter Stand, und zwar auf JEDEM Weg (✕, Klick daneben,
-    // Escape). Vorher blieb beim Klick daneben die halbe Vorschau stehen,
-    // und ✕ liess das Theme auf "Eigenes" stehen, auch wenn vorher ein
-    // ganz anderes aktiv war.
-    function cancel() {
-      localStorage.setItem(CUSTOM_KEY, JSON.stringify(c));
-      localStorage.setItem(THEME_KEY, prevTheme);
-      document.querySelectorAll(".theme-option").forEach((b) => {
-        b.classList.toggle("active", b.dataset.theme === prevTheme);
-      });
-      applyFullTheme(prevTheme);
-      close();
-    }
-    document.addEventListener("keydown", onKey, true);
-    if (window.hydrateIcons) window.hydrateIcons(modal);
-    modal.querySelector(".custom-theme-close").addEventListener("click", cancel);
-    modal.querySelector(".ct-save").addEventListener("click", () => {
-      localStorage.setItem(CUSTOM_KEY, JSON.stringify(collect()));
-      activateCustom();
-      close();
-    });
-    modal.querySelector(".ct-reset").addEventListener("click", () => {
-      localStorage.setItem(CUSTOM_KEY, JSON.stringify(CUSTOM_DEFAULTS));
-      fill(Object.assign({}, CUSTOM_DEFAULTS));
-      activateCustom();
-    });
-    overlay.addEventListener("mousedown", (e) => { if (e.target === overlay) cancel(); });
+    if (window.ResonThemeEditor) window.ResonThemeEditor.open();
   }
 
   function activateCustom() {
@@ -642,6 +557,22 @@
     });
     applyFullTheme("custom");
   }
+
+  window.ResonThemes = {
+    THEMES, FONTS, CUSTOM_DEFAULTS, CUSTOM_KEY,
+    apply: applyFullTheme,
+    current: currentTheme,
+    select: selectTheme,
+    loadCustom,
+    saveCustom(values) { localStorage.setItem(CUSTOM_KEY, JSON.stringify(values)); },
+    activateCustom,
+    paletteOf(name) {
+      const th = THEMES[name];
+      if (!th || !th.pal) return null;
+      return th.light && !wantsDark() ? th.light : th.pal;
+    },
+    withReveal,
+  };
 
   /* ===== Initial anwenden (player.js hat sein applyTheme schon gemacht) ===== */
   if (typeof applyTheme === "function") applyTheme(currentTheme()); // Markierung nach der Umstellung oben

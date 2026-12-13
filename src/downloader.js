@@ -104,7 +104,7 @@ const opts = { format: "mp3", bitrate: "192", quality: "best", studio: true, par
 try {
   const q = JSON.parse(localStorage.getItem(QUALITY_PRESET_KEY) || "null");
   if (q) {
-    if (q.format === "mp3" || q.format === "mp4") opts.format = q.format;
+    if (q.format === "mp3") opts.format = q.format; // nur Musik, kein Video mehr
     if (["128", "192", "256", "320"].includes(q.bitrate)) opts.bitrate = q.bitrate;
     if (["best", "1080", "720", "480"].includes(q.quality)) opts.quality = q.quality;
   }
@@ -170,7 +170,7 @@ function renderOptions() {
   $("optsSummary").textContent = optsSummary();
   if (isAndroid) {
     platformNote.lastChild && platformNote.lastChild.nodeType === 3 && platformNote.lastChild.remove();
-    platformNote.append(t("Auf Android wird Audio als M4A gespeichert und Video in Standard-Qualität – abgespielt wird beides ganz normal."));
+    platformNote.append(t("Auf Android wird Musik als M4A in Originalqualität gespeichert – abgespielt wird sie ganz normal."));
     platformNote.classList.remove("hidden");
   }
   requestAnimationFrame(placeAllIndicators);

@@ -245,6 +245,9 @@
       dropPending(sender.topic);
       render();
       toast(tr("{name} hat deine Freundschaftsanfrage angenommen.", { name: sender.name }));
+    } else if (typeof msg.type === "string" && msg.type.startsWith("shared-")) {
+      // Gemeinsame Playlists (shared.js) - nur unter echten Freunden
+      if (known && window.ResonShared) window.ResonShared.receive(msg, sender);
     } else if (msg.type === "invite") {
       // Nur von echten Freunden und nur auf einen echten Tunnel-Gastlink -
       // eine Einladung darf nie eine beliebige Adresse öffnen.
@@ -256,6 +259,13 @@
       ]);
     }
   }
+
+  // Fuer gemeinsame Playlists (shared.js)
+  window.ResonFriends = {
+    list: () => friends(),
+    send: (friend, payload) => sendTo(friend, payload),
+    me: () => ({ name: identity().name, topic: identity().topic }),
+  };
 
   /* Postfach abonnieren. ntfy.sh hält Nachrichten 12 Stunden vor - wer die
      App erst später öffnet, bekommt Anfragen und Einladungen trotzdem.

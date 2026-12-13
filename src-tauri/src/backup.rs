@@ -66,12 +66,12 @@ pub struct ImportSummary {
 }
 
 /// Abspielbare Formate (wie scan_playlist_dir in commands.rs).
-const AUDIO_EXTS: &[&str] = &["mp3", "m4a", "mp4"];
+const AUDIO_EXTS: &[&str] = crate::audioinfo::AUDIO_EXTS;
 /// Beidateien, die neben einem Titel liegen duerfen (Cover, Interpret/Album).
 const SIDE_EXTS: &[&str] = &["jpg", "jpeg", "png", "webp", "txt", "lrc"];
 /// Bekannte Audioformate, die Reson (noch) nicht abspielt - werden gezaehlt
 /// statt still verschluckt.
-const OTHER_AUDIO: &[&str] = &["flac", "wav", "ogg", "opus", "aac", "wma", "aiff", "alac", "webm"];
+const OTHER_AUDIO: &[&str] = &["aac", "wma", "aiff", "alac", "webm"];
 
 enum Kind {
     Audio,

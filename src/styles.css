@@ -6002,95 +6002,7 @@ html.beat-glow:not(.progress-wave) .pb-progress-handle::before {
   html.beat-glow .pb-progress-bar, html.beat-glow .pb-progress-handle::before { box-shadow: none; }
 }
 
-/* ========= VOLLBILD-PLAYER (Handy) ========= */
-.np-full {
-  position: fixed;
-  inset: 0;
-  z-index: 960;
-  display: flex;
-  flex-direction: column;
-  padding: calc(var(--safe-top) + 8px) max(20px, var(--safe-right)) calc(var(--safe-bottom) + 12px) max(20px, var(--safe-left));
-  background:
-    linear-gradient(180deg, rgba(var(--dyn-c1, 60, 60, 60), 0.55) 0%, transparent 70%), var(--sp-bg);
-  color: var(--sp-text);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  animation: np-up var(--dur-slow) var(--ease-out);
-}
-.np-full.hidden { display: none; }
-@keyframes np-up { from { transform: translateY(40px); opacity: 0; } }
-body.np-full-open { overflow: hidden; }
-.np-full-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; }
-.np-full-context { flex: 1; text-align: center; font-size: 0.8rem; font-weight: 600; color: var(--sp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-icon-btn { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--sp-text); }
-.np-icon-btn .ic { width: 26px; height: 26px; }
-.np-icon-btn:active { background: var(--sp-surface); }
-.np-full-cover-wrap { flex: 0 1 auto; display: flex; justify-content: center; margin: 14px 0 22px; }
-.np-full-cover {
-  width: min(100%, 52vh);
-  aspect-ratio: 1;
-  object-fit: cover;
-  border-radius: 14px;
-  background: var(--sp-elevated);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-}
-.np-full-meta { display: flex; align-items: flex-end; gap: 12px; }
-.np-full-text { min-width: 0; flex: 1; }
-.np-full-title { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-full-artist { margin-top: 4px; font-size: 1rem; color: var(--sp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.np-full-chips { display: flex; gap: 10px; margin: 18px 0 22px; overflow-x: auto; scrollbar-width: none; }
-.np-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 18px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--sp-text) 10%, transparent);
-  color: var(--sp-text);
-  font-weight: 600;
-  font-size: 0.92rem;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.np-chip .ic { width: 20px; height: 20px; }
-.np-chip.active { color: var(--sp-green); }
-.np-chip.hidden { display: none; }
-.np-full-progress { position: relative; padding: 14px 0; touch-action: none; cursor: pointer; outline: none; }
-.np-full-track { position: relative; height: 4px; border-radius: 999px; background: color-mix(in srgb, var(--sp-text) 22%, transparent); }
-.np-full-fill { position: absolute; inset: 0; border-radius: 999px; background: var(--sp-text); transform-origin: left center; transform: scaleX(0); will-change: transform; }
-.np-full-dot { position: absolute; left: 0; top: 50%; width: 14px; height: 14px; border-radius: 50%; background: var(--sp-text); transform: translate(-50%, -50%); will-change: transform; transition: width var(--dur-fast), height var(--dur-fast); }
-.np-full-progress.dragging .np-full-dot { width: 20px; height: 20px; }
-.np-full-progress.dragging .np-full-fill { background: var(--sp-green); }
-.np-full-progress:focus-visible .np-full-track { box-shadow: 0 0 0 2px var(--sp-green); }
-.np-full-times { display: flex; justify-content: space-between; font-size: 0.8rem; color: var(--sp-muted); font-variant-numeric: tabular-nums; }
-.np-full-controls { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 8px; }
-.np-ctrl { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--sp-text); }
-.np-ctrl .ic { width: 28px; height: 28px; }
-.np-ctrl.active { color: var(--sp-green); }
-.np-ctrl:active { transform: scale(0.94); }
-.np-ctrl-play { width: 80px; height: 80px; background: var(--sp-text); color: var(--sp-black); }
-.np-ctrl-play .ic { width: 34px; height: 34px; }
-.np-full-upnext {
-  margin-top: auto;
-  padding: 18px 0 4px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  background: none;
-  color: var(--sp-text);
-  font-weight: 600;
-  font-size: 0.95rem;
-  max-width: 100%;
-}
-.np-full-upnext span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.np-full-grip { width: 44px; height: 5px; border-radius: 999px; background: color-mix(in srgb, var(--sp-text) 30%, transparent); }
-@media (max-height: 640px) {
-  .np-full-cover { width: min(100%, 40vh); }
-  .np-full-chips { margin: 12px 0 14px; }
-}
-@media (prefers-reduced-motion: reduce) { .np-full { animation: none; } }
+/* ========= VOLLBILD-PLAYER (Handy): siehe extras.css ========= */
 /* Am Handy fuehrt das Cover in der Leiste zum Vollbild-Player */
 @media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
   .player-bar-left .pb-cover, .player-bar-left .pb-info { cursor: pointer; }
@@ -6305,16 +6217,7 @@ body.party-guest .player-bar-anchor > .player-bar:not(.party-guest-bar) { displa
   .mobile-more-sheet.hidden .mobile-more-card { transform: translateY(100%); }
   @starting-style { .mobile-more-sheet:not(.hidden) .mobile-more-card { transform: translateY(100%); } }
 
-  /* Vollbild-Player: waechst aus der Player-Leiste nach oben */
-  .np-full {
-    animation: none;
-    transform-origin: 50% 100%;
-    transition: transform var(--dur-sheet) var(--sheet-ease), opacity 260ms var(--ease-out), display var(--dur-sheet) allow-discrete;
-  }
-  .np-full.hidden { display: none; opacity: 0; transform: translateY(72px) scale(0.94); transition-duration: 240ms; }
-  @starting-style { .np-full:not(.hidden) { opacity: 0; transform: translateY(72px) scale(0.94); } }
-  .np-full-cover { transition: transform 420ms var(--sheet-ease); }
-  @starting-style { .np-full:not(.hidden) .np-full-cover { transform: scale(0.86); } }
+  /* Vollbild-Player: Cover-Uebergang per FLIP in now-playing-full.js */
 
   /* Ansichten: von rechts herein statt nur einzublenden */
   .view-section { animation-duration: 340ms; }

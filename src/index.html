@@ -11,6 +11,7 @@
   <title>Player – Reson</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="update-dialog.css" />
+  <link rel="stylesheet" href="extras.css" />
   <script src="theme-boot.js"></script>
   <script src="icons.js"></script>
 </head>
@@ -471,16 +472,17 @@
           <div class="add-local hidden" data-src-panel="local">
             <button type="button" class="add-local-btn" id="addFolder" data-icon="folder"><span><b data-i18n="Ordner wählen">Ordner wählen</b><small data-i18n="Unterordner werden zu Playlists">Unterordner werden zu Playlists</small></span></button>
             <button type="button" class="add-local-btn" id="addZip" data-icon="upload"><span><b data-i18n="ZIP wählen">ZIP wählen</b><small data-i18n="Backup oder ZIP mit Songs">Backup oder ZIP mit Songs</small></span></button>
-            <p class="add-note" data-i18n="Unterstützt werden MP3, M4A und MP4. Die Originale bleiben unverändert.">Unterstützt werden MP3, M4A und MP4. Die Originale bleiben unverändert.</p>
+            <p class="add-note" data-i18n="Unterstützt werden MP3, M4A, FLAC, WAV, Opus und MP4. Die Originale bleiben unverändert.">Unterstützt werden MP3, M4A, FLAC, WAV, Opus und MP4. Die Originale bleiben unverändert.</p>
           </div>
 
           <div class="add-options" id="addOptions">
             <label class="add-opt"><span data-i18n="Format">Format</span>
-              <select id="addFormat"><option value="mp3" data-i18n="Audio">Audio</option><option value="mp4" data-i18n="Video">Video</option></select>
+              <select id="addFormat"><option value="mp3" data-i18n="Audio">Audio</option><option value="opus">Original</option><option value="flac">FLAC</option></select>
             </label>
             <label class="add-opt" id="addQualityWrap"><span data-i18n="Qualität">Qualität</span>
               <select id="addQuality"></select>
             </label>
+            <p class="add-lossless-note hidden" id="addLosslessNote"></p>
             <label class="add-opt"><span data-i18n="Gleichzeitig">Gleichzeitig</span>
               <select id="addParallel"></select>
             </label>
@@ -580,86 +582,46 @@
                   <span class="theme-swatch theme-swatch-reson"></span> Reson
                 </button>
                 <button type="button" class="theme-option" data-theme="spotify-green">
-                  <span class="theme-swatch" style="background:#1db954"></span> Spotify-Green
-                </button>
-                <button type="button" class="theme-option" data-theme="neon-purple">
-                  <span class="theme-swatch" style="background:#a855f7"></span> Neon-Purple
-                </button>
-                <button type="button" class="theme-option" data-theme="cyberpunk-cyan">
-                  <span class="theme-swatch" style="background:#22e0ff"></span> Cyberpunk-Cyan
-                </button>
-                <button type="button" class="theme-option" data-theme="crimson-red">
-                  <span class="theme-swatch" style="background:#e63946"></span> Crimson-Red
-                </button>
-                <button type="button" class="theme-option" data-theme="sunset-orange">
-                  <span class="theme-swatch" style="background:#ff8c1a"></span> Sunset-Orange
-                </button>
-                <button type="button" class="theme-option" data-theme="ocean-blue">
-                  <span class="theme-swatch" style="background:#2f9dff"></span> Ocean-Blue
-                </button>
-                <button type="button" class="theme-option" data-theme="rose-pink">
-                  <span class="theme-swatch" style="background:#ff5ca8"></span> Rose-Pink
-                </button>
-                <button type="button" class="theme-option" data-theme="arctic-white">
-                  <span class="theme-swatch" style="background:#f0f1f3;border:1px solid #999"></span> Arctic-White
-                </button>
-                <button type="button" class="theme-option" data-theme="matrix-green">
-                  <span class="theme-swatch" style="background:#00ff41"></span> Matrix-Green
-                </button>
-                <button type="button" class="theme-option" data-theme="gold-luxus">
-                  <span class="theme-swatch" style="background:#d4af37"></span> Gold-Luxus
-                </button>
-                <button type="button" class="theme-option" data-theme="midnight-blue">
-                  <span class="theme-swatch" style="background:#7c9eff"></span> Midnight-Blue
-                </button>
-                <button type="button" class="theme-option" data-theme="rgb-wave">
-                  <span class="theme-swatch" style="background:linear-gradient(90deg,#ff004c,#00c3ff,#7b2fff)"></span> RGB-Wave
-                </button>
-                <button type="button" class="theme-option" data-theme="mocha-braun">
-                  <span class="theme-swatch" style="background:#c98d4e"></span> Mocha-Braun
+                  <span class="theme-swatch" style="background:#1db954"></span> Spotify
                 </button>
                 <button type="button" class="theme-option" data-theme="amoled-schwarz">
-                  <span class="theme-swatch" style="background:#000;border:1px solid #444"></span> AMOLED-Schwarz
-                </button>
-                <button type="button" class="theme-option" data-theme="vaporwave">
-                  <span class="theme-swatch" style="background:linear-gradient(135deg,#ff71ce,#01cdfe)"></span> Vaporwave
-                </button>
-                <button type="button" class="theme-option" data-theme="retro-terminal">
-                  <span class="theme-swatch" style="background:#ffb000"></span> Retro-Terminal
-                </button>
-                <button type="button" class="theme-option" data-theme="lavendel-pastell">
-                  <span class="theme-swatch" style="background:#b9a7e8"></span> Lavendel-Pastell
-                </button>
-                <button type="button" class="theme-option" data-theme="mint-frost">
-                  <span class="theme-swatch" style="background:#7fe8c3"></span> Mint-Frost
-                </button>
-                <button type="button" class="theme-option" data-theme="deep-forest">
-                  <span class="theme-swatch" style="background:#4c9a5f"></span> Deep-Forest
+                  <span class="theme-swatch" style="background:#000;border:1px solid #555"></span> AMOLED Schwarz
                 </button>
                 <button type="button" class="theme-option" data-theme="amoled-deep-black">
-                  <span class="theme-swatch" style="background:#000;border:1px solid #444"></span> Amoled-Deep-Black
+                  <span class="theme-swatch" style="background:radial-gradient(circle at 35% 35%,#333,#000 60%);border:1px solid #444"></span> AMOLED Deep Black
                 </button>
-                <button type="button" class="theme-option" data-theme="tokyo-night">
-                  <span class="theme-swatch" style="background:#ff3cac"></span> Tokyo Night
+                <button type="button" class="theme-option" data-theme="glass-clear">
+                  <span class="theme-swatch theme-swatch-glass"></span> Liquid Glass
                 </button>
-                <button type="button" class="theme-option" data-theme="forest-emerald">
-                  <span class="theme-swatch" style="background:#d4af37"></span> Forest Emerald
-                </button>
-                <button type="button" class="theme-option" data-theme="dracula-classic">
-                  <span class="theme-swatch" style="background:#bd93f9"></span> Dracula Classic
-                </button>
-                <button type="button" class="theme-option" data-theme="sunset-crimson">
-                  <span class="theme-swatch" style="background:#ff5733"></span> Sunset Crimson
-                </button>
-                <button type="button" class="theme-option" data-theme="nordic-frost">
-                  <span class="theme-swatch" style="background:#88c0d0"></span> Nordic Frost
+                <button type="button" class="theme-option" data-theme="glass-frost">
+                  <span class="theme-swatch theme-swatch-frost"></span> Frosted Glass
                 </button>
                 <button type="button" class="theme-option theme-option-custom" data-theme="custom">
-                  <span class="theme-swatch" style="background:conic-gradient(#ff004c,#ffb000,#1db954,#00c3ff,#7b2fff,#ff004c)"></span> Eigenes Theme
+                  <span class="theme-swatch" style="background:conic-gradient(#ff004c,#ffb000,#1db954,#00c3ff,#7b2fff,#ff004c)"></span> <span data-i18n="Eigenes Theme">Eigenes Theme</span>
                 </button>
               </div>
-            <div class="theme-popover-hint" data-i18n="Rechtsklick auf ein Theme = anpassen, was es ändert">Rechtsklick auf ein Theme = anpassen, was es ändert</div>
+            <button type="button" class="btn-secondary theme-editor-open" id="themeEditorOpenBtn" data-icon="brush"><span data-i18n="Eigenes Theme gestalten …">Eigenes Theme gestalten …</span></button>
             </div>
+            </div>
+          </div>
+          <div class="settings-group glass-settings" id="glassSettings">
+            <div class="settings-group-title" data-i18n="Glas">Glas</div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Lichtbrechung">Lichtbrechung</div>
+                <div class="settings-row-desc" data-i18n="Wie stark die Glaskanten das Bild dahinter biegen">Wie stark die Glaskanten das Bild dahinter biegen</div>
+              </div>
+            </div>
+            <div class="settings-slider-row">
+              <input type="range" id="glassStrengthSlider" min="0" max="200" step="10" value="100" data-i18n-aria-label="Lichtbrechung" aria-label="Lichtbrechung" />
+              <span id="glassStrengthReadout" class="pbtools-readout">100%</span>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Lichter bewegen sich">Lichter bewegen sich</div>
+                <div class="settings-row-desc" data-i18n="Sanfte Lichter wandern langsam hinter dem Glas. Aus spart etwas Akku.">Sanfte Lichter wandern langsam hinter dem Glas. Aus spart etwas Akku.</div>
+              </div>
+              <button type="button" id="glassMotionToggle" class="toggle-switch" role="switch" aria-checked="true" data-i18n-aria-label="Lichter bewegen sich" aria-label="Lichter bewegen sich"></button>
             </div>
           </div>
           <div class="settings-group">
@@ -714,9 +676,12 @@
             <div class="settings-row">
               <div>
                 <div class="settings-row-label" data-i18n="App-Symbol">App-Symbol</div>
-                <div class="settings-row-desc" data-i18n="Dunkle oder helle Fassung des Reson-Zeichens">Dunkle oder helle Fassung des Reson-Zeichens</div>
+                <div class="settings-row-desc" data-i18n="Passend zum Theme (auch in Taskleiste und Infobereich) oder fest dunkel/hell">Passend zum Theme (auch in Taskleiste und Infobereich) oder fest dunkel/hell</div>
               </div>
               <div class="app-icon-switch" id="appIconSwitch">
+                <button type="button" class="app-icon-choice app-icon-choice-theme" data-app-icon="theme" data-i18n-title="Passend zum Theme" title="Passend zum Theme">
+                  <img id="appIconThemePreview" src="icon.svg" alt="" width="30" height="30" />
+                </button>
                 <button type="button" class="app-icon-choice" data-app-icon="dunkel" data-i18n-title="Dunkel" title="Dunkel">
                   <img src="icon.svg" alt="" width="30" height="30" />
                 </button>
@@ -741,6 +706,10 @@
               </div>
               <button type="button" id="pipToggleSwitch" class="toggle-switch" role="switch" aria-checked="false"></button>
             </div>
+            <div class="settings-row" data-desktop-only>
+              <div class="settings-row-desc" data-i18n="Lässt sich verschieben, in der Größe ändern und per Doppelklick aufs Cover zurück ins große Fenster holen.">Lässt sich verschieben, in der Größe ändern und per Doppelklick aufs Cover zurück ins große Fenster holen.</div>
+              <button type="button" id="miniOpenNowBtn" class="settings-select" style="cursor:pointer" data-i18n="Jetzt öffnen">Jetzt öffnen</button>
+            </div>
           </div>
         </section>
         <section class="settings-section" data-cat="play">
@@ -764,6 +733,18 @@
               </div>
               <button type="button" id="beatGlowToggle" class="toggle-switch" role="switch" aria-checked="false" data-i18n-aria-label="Im Takt leuchten" aria-label="Im Takt leuchten"></button>
             </div>
+            <div class="settings-sub" data-depends="beatGlowToggle"><div class="settings-sub-in">
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Takt-Empfindlichkeit">Takt-Empfindlichkeit</div>
+                <div class="settings-row-desc" data-i18n="Höher = reagiert auch auf leise Schläge, Snares und ruhige Songs">Höher = reagiert auch auf leise Schläge, Snares und ruhige Songs</div>
+              </div>
+            </div>
+            <div class="settings-slider-row">
+              <input type="range" id="beatSensitivitySlider" min="5" max="100" step="5" value="75" data-i18n-aria-label="Takt-Empfindlichkeit" aria-label="Takt-Empfindlichkeit" />
+              <span id="beatSensitivityReadout" class="pbtools-readout">75%</span>
+            </div>
+            </div></div>
             <div class="settings-row">
               <div>
                 <div class="settings-row-label" data-i18n="Spitzen im Takt">Spitzen im Takt</div>
@@ -795,11 +776,36 @@
             </div></div>
             <div class="settings-row">
               <div>
-                <div class="settings-row-label" data-i18n="DJ-Beat-Übergänge (experimentell)">DJ-Beat-Übergänge (experimentell)</div>
-                <div class="settings-row-desc" data-i18n="Erkennt das Tempo (BPM) automatisch und startet den Übergang auf dem nächsten Beat statt an einem beliebigen Punkt">Erkennt das Tempo (BPM) automatisch und startet den Übergang auf dem nächsten Beat statt an einem beliebigen Punkt</div>
+                <div class="settings-row-label" data-i18n="DJ-Übergänge">DJ-Übergänge</div>
+                <div class="settings-row-desc" data-i18n="Mischt wie ein DJ: gleicht das Tempo an, legt die Schläge beider Songs übereinander, wechselt auf der Takt-Eins und tauscht den Bass. Passen die Tempi nicht, gibt es ein sauberes Echo-Out.">Mischt wie ein DJ: gleicht das Tempo an, legt die Schläge beider Songs übereinander, wechselt auf der Takt-Eins und tauscht den Bass. Passen die Tempi nicht, gibt es ein sauberes Echo-Out.</div>
               </div>
               <button type="button" id="djBeatmatchToggleSwitch" class="toggle-switch" role="switch" aria-checked="false"></button>
             </div>
+            <div class="settings-sub" data-depends="djBeatmatchToggleSwitch"><div class="settings-sub-in">
+            <div class="settings-row settings-row-stack">
+              <div>
+                <div class="settings-row-label" data-i18n="Stil">Stil</div>
+                <div class="settings-row-desc" data-i18n="Auto wählt je nach Tempo selbst">Auto wählt je nach Tempo selbst</div>
+              </div>
+              <div class="lang-switch segmented" id="djStyleSwitch" role="radiogroup" data-i18n-aria-label="Stil" aria-label="Stil">
+                <button type="button" class="lang-switch-btn" role="radio" data-dj-style="auto" data-i18n="Auto">Auto</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-dj-style="bass" data-i18n="Bass-Tausch">Bass-Tausch</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-dj-style="filter" data-i18n="Filter">Filter</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-dj-style="echo" data-i18n="Echo">Echo</button>
+              </div>
+            </div>
+            <div class="settings-row settings-row-stack">
+              <div>
+                <div class="settings-row-label" data-i18n="Länge">Länge</div>
+                <div class="settings-row-desc" data-i18n="Wie viele Schläge sich beide Songs überlappen">Wie viele Schläge sich beide Songs überlappen</div>
+              </div>
+              <div class="lang-switch segmented" id="djLengthSwitch" role="radiogroup" data-i18n-aria-label="Länge" aria-label="Länge">
+                <button type="button" class="lang-switch-btn" role="radio" data-dj-len="8" data-i18n="Kurz">Kurz</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-dj-len="16" data-i18n="Mittel">Mittel</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-dj-len="32" data-i18n="Lang">Lang</button>
+              </div>
+            </div>
+            </div></div>
           </div>
           <div class="settings-group">
             <div class="settings-group-title" data-i18n="Lautstärke">Lautstärke</div>
@@ -1365,6 +1371,8 @@
       <div class="mobile-more-grip" aria-hidden="true"></div>
       <button type="button" class="nav-item" data-view="friends"><span class="nav-icon" data-icon="users"></span><span data-i18n="Freunde">Freunde</span></button>
       <button type="button" class="nav-item" data-more-click="eqDockBtn"><span class="nav-icon" data-icon="sliders"></span><span data-i18n="Equalizer">Equalizer</span></button>
+      <button type="button" class="nav-item" data-more-click="pbSleep"><span class="nav-icon" data-icon="moon"></span><span data-i18n="Einschlaf-Timer & Wecker">Einschlaf-Timer &amp; Wecker</span></button>
+      <button type="button" class="nav-item" data-more-click="pbSound"><span class="nav-icon" data-icon="speed"></span><span data-i18n="Tempo, Tonhöhe & Karaoke">Tempo, Tonhöhe &amp; Karaoke</span></button>
       <button type="button" class="nav-item" data-more-click="settingsToggleBtn"><span class="nav-icon" data-icon="settings"></span><span data-i18n="Einstellungen">Einstellungen</span></button>
     </div>
   </div>
@@ -1480,41 +1488,73 @@
   <!-- Vollbild-Player (Handy): Tippen auf die Player-Leiste oeffnet ihn.
        Alle Knoepfe spiegeln nur die der Leiste - eine Wiedergabelogik. -->
   <div id="npFull" class="np-full hidden" role="dialog" aria-modal="true" data-i18n-aria-label="Wird gespielt" aria-label="Wird gespielt">
-    <div class="np-full-head">
-      <button type="button" class="np-icon-btn" id="npFullClose" data-icon="chevron-down" data-i18n-title="Schließen" title="Schließen" aria-label="Schließen"></button>
-      <span class="np-full-context" id="npFullContext"></span>
-      <button type="button" class="np-icon-btn" id="npFullQueue" data-icon="more" data-i18n-title="Warteschlange" title="Warteschlange" aria-label="Warteschlange"></button>
-    </div>
-    <div class="np-full-cover-wrap"><img id="npFullCover" class="np-full-cover" alt="" /></div>
-    <div class="np-full-meta">
-      <div class="np-full-text">
-        <div class="np-full-title" id="npFullTitle"></div>
-        <div class="np-full-artist" id="npFullArtist"></div>
+    <!-- Hintergrund: dasselbe Cover stark weichgezeichnet - die Farben des
+         Albums tragen die ganze Seite. Oben das Cover randlos, unten laeuft
+         es weich in diesen Hintergrund aus. -->
+    <div class="np-full-backdrop" aria-hidden="true"><img id="npFullBackdrop" alt="" /></div>
+    <div class="np-full-art" id="npFullArt"><img id="npFullCover" class="np-full-cover" alt="" /></div>
+    <div class="np-full-ui" id="npFullUi">
+      <div class="np-full-head">
+        <button type="button" class="np-full-grabber" id="npFullClose" data-i18n-title="Schließen" title="Schließen" aria-label="Schließen"><span class="np-full-grip" aria-hidden="true"></span></button>
+        <span class="np-full-context" id="npFullContext"></span>
+      </div>
+      <!-- Songtext-Modus: Cover und Titel klein oben, darunter der Text -->
+      <div class="np-full-mini" id="npFullMini">
+        <img id="npFullMiniCover" class="np-full-mini-cover" alt="" />
+        <div class="np-full-mini-text"><b id="npFullMiniTitle"></b><span id="npFullMiniArtist"></span></div>
+        <button type="button" class="np-round-btn" id="npFullMiniMore" data-icon="more" data-i18n-title="Mehr" title="Mehr" aria-label="Mehr"></button>
+      </div>
+      <div class="np-full-lyrics" id="npFullLyricsSlot"></div>
+      <div class="np-full-spacer"></div>
+      <div class="np-full-meta np-stagger">
+        <div class="np-full-text">
+          <div class="np-full-title" id="npFullTitle"></div>
+          <div class="np-full-artist" id="npFullArtist"></div>
+        </div>
+        <button type="button" class="np-round-btn" id="npFullMore" data-icon="more" data-i18n-title="Mehr" title="Mehr" aria-label="Mehr"></button>
+      </div>
+      <button type="button" class="np-full-upnext np-stagger" id="npFullUpNext">
+        <span class="np-full-upnext-ic" data-icon="music" aria-hidden="true"></span>
+        <span id="npFullUpNextText" data-i18n="Als Nächstes">Als Nächstes</span>
+        <span class="np-full-upnext-chev" data-icon="chevron-right" aria-hidden="true"></span>
+      </button>
+      <div class="np-full-progress np-stagger" id="npFullProgress" role="slider" tabindex="0" aria-label="Position im Song" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="np-full-track" id="npFullTrack">
+          <div class="np-full-fill" id="npFullFill"></div>
+          <div class="np-full-dot" id="npFullDot"></div>
+        </div>
+      </div>
+      <div class="np-full-times np-stagger"><span id="npFullCur">0:00</span><span class="np-full-quality" id="npFullQuality"></span><span id="npFullDur">0:00</span></div>
+      <div class="np-full-controls np-stagger">
+        <button type="button" class="np-ctrl" id="npFullPrev" data-i18n-title="Zurück" title="Zurück" data-icon="prev"></button>
+        <button type="button" class="np-ctrl np-ctrl-play" id="npFullPlay" data-i18n-title="Abspielen" title="Abspielen" data-icon="play"></button>
+        <button type="button" class="np-ctrl" id="npFullNext" data-i18n-title="Vor" title="Vor" data-icon="next"></button>
+      </div>
+      <div class="np-full-volume np-stagger" id="npFullVolume">
+        <span data-icon="volume-1" aria-hidden="true"></span>
+        <div class="np-full-vol-wrap" id="npFullVolWrap" role="slider" tabindex="0" data-i18n-aria-label="Lautstärke" aria-label="Lautstärke" aria-valuemin="0" aria-valuemax="100">
+          <div class="np-full-vol-track" id="npFullVolTrack"><div class="np-full-vol-fill" id="npFullVolFill"></div></div>
+        </div>
+        <span data-icon="volume-2" aria-hidden="true"></span>
+      </div>
+      <div class="np-full-bottom np-stagger">
+        <button type="button" class="np-bottom-btn" id="npFullLyrics" data-icon="lyrics" data-lyrics-icon data-i18n-title="Songtext" title="Songtext" aria-label="Songtext"></button>
+        <button type="button" class="np-bottom-btn" id="npFullSleep" data-icon="moon" data-i18n-title="Einschlaf-Timer" title="Einschlaf-Timer" aria-label="Einschlaf-Timer"><span class="np-bottom-badge" id="npFullSleepBadge"></span></button>
+        <button type="button" class="np-bottom-btn" id="npFullQueue" data-icon="list-music" data-i18n-title="Warteschlange" title="Warteschlange" aria-label="Warteschlange"></button>
       </div>
     </div>
-    <div class="np-full-chips">
-      <button type="button" class="np-chip" id="npFullLike" data-icon="heart"><span data-i18n="Merken">Merken</span></button>
-      <button type="button" class="np-chip" id="npFullLyrics" data-icon="lyrics" data-lyrics-icon><span data-i18n="Songtext">Songtext</span></button>
-      <button type="button" class="np-chip hidden" id="npFullVideo" data-icon="video"><span data-i18n="Video">Video</span></button>
-    </div>
-    <div class="np-full-progress" id="npFullProgress" role="slider" tabindex="0" aria-label="Position im Song" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-      <div class="np-full-track" id="npFullTrack">
-        <div class="np-full-fill" id="npFullFill"></div>
-        <div class="np-full-dot" id="npFullDot"></div>
+    <!-- "Mehr": seltenere Aktionen als Blatt statt einer Knopfreihe -->
+    <div class="np-full-menu hidden" id="npFullMenu">
+      <div class="np-full-menu-card" role="menu">
+        <button type="button" class="np-menu-item" id="npFullLike" data-icon="heart" role="menuitem"><span data-i18n="Merken">Merken</span></button>
+        <button type="button" class="np-menu-item" id="npFullShuffle" data-icon="shuffle" role="menuitem"><span data-i18n="Zufallswiedergabe">Zufallswiedergabe</span></button>
+        <button type="button" class="np-menu-item" id="npFullRepeat" data-icon="repeat" role="menuitem"><span data-i18n="Wiederholen">Wiederholen</span></button>
+        <button type="button" class="np-menu-item" id="npFullRadio" data-icon="radio" role="menuitem"><span data-i18n="Endlos-Radio">Endlos-Radio</span></button>
+        <button type="button" class="np-menu-item" id="npFullSound" data-icon="speed" role="menuitem"><span data-i18n="Tempo, Tonhöhe & Karaoke">Tempo, Tonhöhe &amp; Karaoke</span></button>
+        <button type="button" class="np-menu-item" id="npFullTags" data-icon="tag" role="menuitem"><span data-i18n="Infos & Cover bearbeiten">Infos &amp; Cover bearbeiten</span></button>
+        <button type="button" class="np-menu-item hidden" id="npFullVideo" data-icon="video" role="menuitem"><span data-i18n="Video">Video</span></button>
       </div>
     </div>
-    <div class="np-full-times"><span id="npFullCur">0:00</span><span id="npFullDur">0:00</span></div>
-    <div class="np-full-controls">
-      <button type="button" class="np-ctrl" id="npFullShuffle" data-i18n-title="Zufallswiedergabe" title="Zufallswiedergabe" data-icon="shuffle"></button>
-      <button type="button" class="np-ctrl" id="npFullPrev" data-i18n-title="Zurück" title="Zurück" data-icon="prev"></button>
-      <button type="button" class="np-ctrl np-ctrl-play" id="npFullPlay" data-i18n-title="Abspielen" title="Abspielen" data-icon="play"></button>
-      <button type="button" class="np-ctrl" id="npFullNext" data-i18n-title="Vor" title="Vor" data-icon="next"></button>
-      <button type="button" class="np-ctrl" id="npFullRepeat" data-i18n-title="Wiederholen" title="Wiederholen" data-icon="repeat"></button>
-    </div>
-    <button type="button" class="np-full-upnext" id="npFullUpNext">
-      <span class="np-full-grip" aria-hidden="true"></span>
-      <span id="npFullUpNextText" data-i18n="Als Nächstes">Als Nächstes</span>
-    </button>
   </div>
 
   <!-- Vollbild-Visualizer: grosses Cover + audioreaktive Frequenzbalken
@@ -1556,17 +1596,26 @@
   <script src="frame-bridge.js"></script>
   <script src="tauri-shim.js"></script>
   <script src="player.js"></script>
+  <script src="dj-mix.js"></script>
   <script src="hotkeys-native.js"></script>
   <script src="nowplaying-native.js"></script>
   <script src="discord-presence.js"></script>
   <script src="sprachchat.js"></script>
   <script src="cloudsync.js"></script>
+  <script src="glass.js"></script>
+  <script src="logo.js"></script>
   <script src="themes.js"></script>
+  <script src="theme-editor.js"></script>
   <script src="sync.js"></script>
   <script src="m3u-export.js"></script>
   <script src="backup.js"></script>
   <script src="desktop-settings.js"></script>
   <script src="now-playing-full.js"></script>
+  <script src="motion.js"></script>
+  <script src="anim.js"></script>
+  <script src="features.js"></script>
+  <script src="wrapped.js"></script>
+  <script src="shared.js"></script>
   <script src="party-guest.js"></script>
   <script src="add-music.js"></script>
   <script src="friends.js"></script>
