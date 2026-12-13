@@ -148,17 +148,18 @@
     /* Glas: Flaechen sind durchsichtig, das eigentliche Glas rechnet
        glass.js per WebGL darunter. Paletten deshalb mit Transparenz statt
        aus derivePalette (das rechnet nur mit deckenden Hex-Farben). */
-    // Wie bei Apple: Hintergrund schwarz oder weiss (System/Hell/Dunkel),
-    // alles darauf ist Glas. Akzent = Systemblau.
+    // Wie bei Apple Music: Hintergrund schwarz oder weiss (System/Hell/
+    // Dunkel), alles darauf ist Glas. Akzent = Rot-Pink, Systemschrift
+    // (auf Apple-Geraeten deren eigene, sonst Segoe/Roboto).
     "glass-clear": {
-      pal: glassPalette({ accent: "#0a84ff", onAccent: "#ffffff", muted: "#c7c7cc", muted2: "#8e8e93", surfaceA: 0.08, borderA: 0.16 }),
-      light: glassPalette({ accent: "#007aff", onAccent: "#ffffff", text: "#111114", muted: "#3c3c43", muted2: "#6e6e73", surfaceA: -0.04, borderA: 0.12, dark: true }),
-      font: "inter", radius: [22, 14, 8], glass: "clear",
+      pal: glassPalette({ accent: "#fa2d48", onAccent: "#ffffff", muted: "#c7c7cc", muted2: "#8e8e93", surfaceA: 0.08, borderA: 0.16 }),
+      light: glassPalette({ accent: "#fa233b", onAccent: "#ffffff", text: "#111114", muted: "#3c3c43", muted2: "#6e6e73", surfaceA: -0.04, borderA: 0.12, dark: true }),
+      font: "system", radius: [22, 14, 8], glass: "clear",
     },
     "glass-frost": {
-      pal: glassPalette({ accent: "#0a84ff", onAccent: "#ffffff", muted: "#d1d1d6", muted2: "#98989d", surfaceA: 0.1, borderA: 0.2 }),
-      light: glassPalette({ accent: "#007aff", onAccent: "#ffffff", text: "#111114", muted: "#3c3c43", muted2: "#6e6e73", surfaceA: -0.05, borderA: 0.14, dark: true }),
-      font: "inter", radius: [24, 16, 10], glass: "frost",
+      pal: glassPalette({ accent: "#fa2d48", onAccent: "#ffffff", muted: "#d1d1d6", muted2: "#98989d", surfaceA: 0.1, borderA: 0.2 }),
+      light: glassPalette({ accent: "#fa233b", onAccent: "#ffffff", text: "#111114", muted: "#3c3c43", muted2: "#6e6e73", surfaceA: -0.05, borderA: 0.14, dark: true }),
+      font: "system", radius: [24, 16, 10], glass: "frost",
     },
     custom: { pal: null, font: "inter", radius: [12, 8, 4] }, // aus localStorage
   };

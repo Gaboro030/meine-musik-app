@@ -1,0 +1,1040 @@
+/* =====================================================================
+   THEME-AUFBAU (v0.6)
+   Zwei Themes bekommen nicht nur andere Farben, sondern den Aufbau grosser
+   Musik-Apps - mit Resons EIGENEN Symbolen, eigener Schrift-Auswahl und
+   ohne fremde Logos oder Namen:
+   - Klarglas / Milchglas (glass-clear, glass-frost): schwebende Glas-Tab-
+     Leiste, Mini-Player als Glas-Pille darueber, grosse fette Titel,
+     eingerueckte Haarlinien, Rot-Pink-Akzent.
+   - Gruenfunk (spotify-green): Schwarz und Gruen, Tab-Leiste mit Verlauf
+     ueber dem Inhalt, Filter-Chips und Schnellzugriff-Kacheln auf der
+     Startseite (home-quick.js), Mini-Player als Karte.
+   ===================================================================== */
+
+/* Schnellzugriff/Chips gibt es nur im gruenen Theme */
+.hq-chips, .hq-grid { display: none; }
+
+/* ---------------------------------------------------------------------
+   KLARGLAS / MILCHGLAS
+   --------------------------------------------------------------------- */
+html[data-theme-name^="glass-"] {
+  --hair: color-mix(in srgb, var(--sp-text) 14%, transparent);
+}
+/* Seiten am Handy: deckender Grund (Glas-Paletten sind durchsichtig) */
+html[data-theme-name^="glass-"] .downloader-overlay.downloader-view:not(.hidden),
+html[data-theme-name^="glass-"] .modal-overlay .modal,
+html[data-theme-name^="glass-"] .modal-overlay:not(#confirmModal):not(#renameModal):not(#syncCodeModal) {
+  --page-bg: #000;
+}
+html.glass-light[data-theme-name^="glass-"] { --page-bg: #fff; }
+
+/* Grosse, fette Titel links */
+html[data-theme-name^="glass-"] :is(.library-heading, .home-greeting, .view-title) {
+  font-size: clamp(2rem, 4vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+html[data-theme-name^="glass-"] .home-section-title { font-size: 1.35rem; font-weight: 750; letter-spacing: -0.02em; }
+
+/* Listen: Haarlinien, die erst beim Text beginnen */
+html[data-theme-name^="glass-"] .track-row td { box-shadow: inset 0 -0.5px 0 var(--hair); }
+html[data-theme-name^="glass-"] .track-row td:first-child { box-shadow: none; }
+html[data-theme-name^="glass-"] .track-row:last-child td { box-shadow: none; }
+html[data-theme-name^="glass-"] .track-title { font-weight: 500; }
+html[data-theme-name^="glass-"] .track-thumb { border-radius: 6px; }
+
+/* Seitenleiste (PC): Symbole im Akzent, ruhige graue Auswahl */
+html[data-theme-name^="glass-"] .sidebar .nav-item .nav-icon { color: var(--sp-green); }
+html[data-theme-name^="glass-"] .sidebar .nav-item.active { background: color-mix(in srgb, var(--sp-text) 12%, transparent); color: var(--sp-text); }
+html[data-theme-name^="glass-"] .sidebar .nav-item.active::before { display: none; }
+html[data-theme-name^="glass-"] .playlist-list-title, html[data-theme-name^="glass-"] .sidebar h2,
+html[data-theme-name^="glass-"] .sidebar .sidebar-section-title {
+  font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; color: var(--sp-muted);
+}
+
+/* Playlist-Kopf: Cover mittig mit Schatten, Untertitel im Akzent */
+html[data-theme-name^="glass-"] .playlist-cover { border-radius: 10px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); }
+html[data-theme-name^="glass-"] .playlist-meta .playlist-label { color: var(--sp-green); }
+
+/* Inhalt schlicht wie bei Apple: Glas gibt es nur auf der Navigations-
+   ebene (glass.js). Flaechen im Inhalt sind graue Fuellungen. */
+html[data-theme-name^="glass-"] {
+  --gl-fill: rgba(118, 118, 128, 0.24);
+  --gl-fill-2: #1c1c1e;
+}
+html.glass-light[data-theme-name^="glass-"] {
+  --gl-fill: rgba(118, 118, 128, 0.12);
+  --gl-fill-2: #f2f2f7;
+}
+html[data-theme-name^="glass-"]:not(.glass-nogl) .main-content {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme-name^="glass-"] :is(.fy-tile, .mood-card, .stats-card) {
+  background: var(--gl-fill-2) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme-name^="glass-"] .fy-tile .ic, html[data-theme-name^="glass-"] .fy-tile [class*="icon"] { color: var(--sp-green); }
+html[data-theme-name^="glass-"] .main-content :is(.btn-primary, .btn-secondary) {
+  background: var(--gl-fill) !important;
+  color: var(--sp-green) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 12px;
+  font-weight: 600;
+}
+html[data-theme-name^="glass-"] .main-content .btn-primary { background: var(--sp-green) !important; color: #fff !important; }
+html[data-theme-name^="glass-"] :is(.playlist-search-input, .playlist-sort-select) {
+  background: var(--gl-fill) !important;
+  border: 0 !important;
+  border-radius: 10px;
+}
+/* Play und Zufall: zwei breite graue Knoepfe mit Akzent-Schrift */
+.btn-label { display: none; }
+html[data-theme-name^="glass-"] .playlist-actions { flex-wrap: wrap; row-gap: 12px; }
+html[data-theme-name^="glass-"] :is(#playAllBtn, #shuffleAllBtn) {
+  order: -1;
+  flex: none;
+  width: auto;
+  height: 48px;
+  gap: 8px;
+  border-radius: 12px;
+  background: var(--gl-fill) !important;
+  color: var(--sp-green) !important;
+  box-shadow: none !important;
+  font-size: 1rem;
+  font-weight: 600;
+}
+html[data-theme-name^="glass-"] :is(#playAllBtn, #shuffleAllBtn):hover { transform: none; filter: brightness(1.15); }
+html[data-theme-name^="glass-"] :is(#playAllBtn, #shuffleAllBtn) .btn-label { display: inline; font-size: 1rem; }
+html[data-theme-name^="glass-"] #shuffleAllBtn.active { color: var(--sp-green) !important; }
+
+/* Kacheln: Cover mit kleinen Ecken, Text ohne Kartenflaeche */
+html[data-theme-name^="glass-"] .card { background: transparent; padding: 0; }
+html[data-theme-name^="glass-"] .card img, html[data-theme-name^="glass-"] .card .card-cover { border-radius: 8px; }
+
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  /* Schwebende Glas-Tab-Leiste als Pille */
+  html[data-theme-name^="glass-"] .mobile-tabbar {
+    position: fixed;
+    left: 14px;
+    right: 14px;
+    bottom: max(calc(var(--safe-bottom, 0px) + 6px), 12px);
+    height: 62px;
+    padding: 0 6px;
+    border-radius: 999px;
+    border: 0;
+    z-index: 460;
+    gap: 2px;
+  }
+  html[data-theme-name^="glass-"] .mobile-tabbar .tabbar-item {
+    border-radius: 999px;
+    padding: 6px 0 4px;
+    gap: 2px;
+    font-size: 0.66rem;
+    font-weight: 600;
+    color: var(--sp-text);
+    background: transparent;
+  }
+  html[data-theme-name^="glass-"] .mobile-tabbar .tabbar-item .nav-icon .ic { width: 23px; height: 23px; }
+  /* Aktiver Reiter: Akzentfarbe in einer hellen Glaslinse */
+  html[data-theme-name^="glass-"] .mobile-tabbar .tabbar-item.active {
+    color: var(--sp-green);
+    background: color-mix(in srgb, var(--sp-text) 11%, transparent);
+  }
+  html[data-theme-name^="glass-"] .mobile-tabbar .tabbar-item.active .ic { stroke-width: 2.3; }
+  html[data-theme-name^="glass-"] .mobile-tabbar .tabbar-item.active .ic path:last-child { fill: currentColor; fill-opacity: 0.18; }
+
+  /* Mini-Player: Glas-Pille direkt ueber der Tab-Leiste, nur Play und Weiter */
+  html[data-theme-name^="glass-"] .player-bar-anchor {
+    position: fixed;
+    left: 14px;
+    right: 14px;
+    bottom: calc(max(calc(var(--safe-bottom, 0px) + 6px), 12px) + 62px + 8px);
+    margin: 0;
+    z-index: 455;
+  }
+  html[data-theme-name^="glass-"] .player-bar-anchor .player-bar:not(.party-guest-bar) {
+    height: 58px;
+    min-height: 58px;
+    margin: 0;
+    border-radius: 999px;
+    padding: 0 8px 0 9px;
+  }
+  html[data-theme-name^="glass-"] .player-bar:not(.party-guest-bar) .pb-cover { width: 42px; height: 42px; border-radius: 10px; }
+  html[data-theme-name^="glass-"] .player-bar:not(.party-guest-bar) #pbPrev { display: none !important; }
+  html[data-theme-name^="glass-"] .player-bar:not(.party-guest-bar) .pb-scrubber { display: none; }
+  html[data-theme-name^="glass-"] .player-bar:not(.party-guest-bar) .pb-play {
+    background: transparent !important;
+    color: var(--sp-text) !important;
+    box-shadow: none !important;
+  }
+
+  /* Inhalt laeuft unter beiden Leisten durch und haelt am Ende Platz frei */
+  html[data-theme-name^="glass-"] body { grid-template-rows: minmax(0, 1fr); }
+  html[data-theme-name^="glass-"] .app-shell {
+    padding-bottom: calc(62px + max(calc(var(--safe-bottom, 0px) + 6px), 12px) + 24px) !important;
+  }
+  html[data-theme-name^="glass-"].has-player .app-shell,
+  html[data-theme-name^="glass-"] body:has(.player-bar-anchor:not(.player-hidden)) .app-shell {
+    padding-bottom: calc(62px + 58px + max(calc(var(--safe-bottom, 0px) + 6px), 12px) + 40px) !important;
+  }
+  /* Seiten enden ueber der schwebenden Leiste */
+  html[data-theme-name^="glass-"] .downloader-overlay.downloader-view:not(.hidden),
+  html[data-theme-name^="glass-"] :is(.lyrics-overlay:not(.embedded), .queue-panel):not(.hidden) {
+    inset: 0;
+    background: var(--page-bg, #000);
+  }
+  html[data-theme-name^="glass-"] .downloader-view .add-scroll { padding-bottom: calc(62px + 58px + 60px); }
+  html[data-theme-name^="glass-"] .modal-overlay:not(#confirmModal):not(#renameModal):not(#syncCodeModal),
+  html[data-theme-name^="glass-"] .modal-overlay:not(#confirmModal):not(#renameModal):not(#syncCodeModal) .modal,
+  html[data-theme-name^="glass-"] .modal-overlay:not(#confirmModal):not(#renameModal):not(#syncCodeModal) .modal-header {
+    background: var(--page-bg, #000);
+  }
+  html[data-theme-name^="glass-"] .mobile-more-sheet:not(.hidden) { inset: 0; }
+  html[data-theme-name^="glass-"] .mobile-more-card { margin-bottom: calc(62px + max(calc(var(--safe-bottom, 0px) + 6px), 12px) + 8px); border-radius: 26px; margin-inline: 10px; width: auto; }
+
+  /* Grosser Titel am Handy */
+  html[data-theme-name^="glass-"] :is(.library-heading, .home-greeting) { font-size: 2.1rem; }
+}
+
+/* ---------------------------------------------------------------------
+   GRUENFUNK (spotify-green)
+   --------------------------------------------------------------------- */
+html[data-theme-name="spotify-green"] {
+  --gf-card: #1f1f1f;
+  --gf-card-hover: #2a2a2a;
+  --gf-tile: rgba(255, 255, 255, 0.08);
+  --gf-tile-hover: rgba(255, 255, 255, 0.16);
+}
+html[data-theme-name="spotify-green"] .hq-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 2px 0 14px;
+  padding-bottom: 2px;
+}
+html[data-theme-name="spotify-green"] .hq-chips::-webkit-scrollbar { display: none; }
+html[data-theme-name="spotify-green"] .hq-chip {
+  flex: none;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gf-tile);
+  color: var(--sp-text);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+html[data-theme-name="spotify-green"] .hq-chip:hover { background: var(--gf-tile-hover); }
+html[data-theme-name="spotify-green"] .hq-chip[aria-selected="true"] { background: var(--sp-green); color: #000; }
+
+/* Schnellzugriff: kompakte Kacheln, Cover links, Name daneben */
+html[data-theme-name="spotify-green"] .hq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 8px;
+  margin-bottom: 28px;
+}
+html[data-theme-name="spotify-green"] .hq-grid[hidden] { display: none; }
+html[data-theme-name="spotify-green"] .hq-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  padding: 0 10px 0 0;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--gf-tile);
+  color: var(--sp-text);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: start;
+  cursor: pointer;
+}
+html[data-theme-name="spotify-green"] .hq-tile:hover { background: var(--gf-tile-hover); }
+html[data-theme-name="spotify-green"] .hq-tile img { width: 56px; height: 56px; object-fit: cover; flex: none; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4); }
+html[data-theme-name="spotify-green"] .hq-tile span { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
+
+/* Startseite: Verlauf oben, fette Titel */
+html[data-theme-name="spotify-green"] .main-content {
+  background: linear-gradient(180deg, #232323 0, var(--sp-bg) 320px);
+}
+html[data-theme-name="spotify-green"] :is(.library-heading, .home-greeting) { font-size: 1.75rem; font-weight: 800; letter-spacing: -0.02em; }
+html[data-theme-name="spotify-green"] .home-section-title { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; }
+
+/* Karten: Flaeche erst beim Ueberfahren, Play-Knopf rund in Gruen */
+html[data-theme-name="spotify-green"] .card { background: transparent; border-radius: 6px; }
+html[data-theme-name="spotify-green"] .card:hover { background: var(--gf-card); }
+html[data-theme-name="spotify-green"] .card img, html[data-theme-name="spotify-green"] .card .card-cover { border-radius: 4px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
+html[data-theme-name="spotify-green"] .card-play-btn { background: var(--sp-green); color: #000; border-radius: 999px; box-shadow: 0 8px 16px rgba(0, 0, 0, 0.35); }
+html[data-theme-name="spotify-green"] .card-play-btn:hover { scale: 1.05; background: var(--sp-green-hover); }
+
+/* Seitenleiste (PC): "Bibliothek"-Liste mit Untertitel */
+html[data-theme-name="spotify-green"] .playlist-item-cover { border-radius: 4px; }
+html[data-theme-name="spotify-green"] .playlist-item-count::before { content: "Playlist \00B7 "; }
+html[data-theme-name="spotify-green"] .playlist-item.active { background: var(--gf-card-hover); }
+html[data-theme-name="spotify-green"] .playlist-item.active .playlist-item-name { color: var(--sp-green); }
+
+/* Player-Leiste (PC): duenne Linie, wird beim Ueberfahren gruen */
+@media (pointer: fine), (min-width: 901px) and (min-height: 501px) {
+  html[data-theme-name="spotify-green"]:not(.progress-wave) .pb-progress-bar { background: var(--sp-text); }
+  html[data-theme-name="spotify-green"]:not(.progress-wave) .pb-progress-wrap:hover .pb-progress-bar { background: var(--sp-green); }
+  html[data-theme-name="spotify-green"] .pb-play { background: var(--sp-text) !important; color: #000 !important; }
+}
+
+/* Playlist-Kopf: grosser Play-Knopf gruen */
+html[data-theme-name="spotify-green"] #playPlaylistBtn, html[data-theme-name="spotify-green"] .playlist-actions .btn-play-circle {
+  background: var(--sp-green); color: #000;
+}
+
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  /* Tab-Leiste ueber dem Inhalt, mit Verlauf nach Schwarz */
+  html[data-theme-name="spotify-green"] body { grid-template-rows: minmax(0, 1fr); }
+  html[data-theme-name="spotify-green"] .mobile-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 460;
+    border: 0;
+    background: linear-gradient(0deg, #000 0, rgba(0, 0, 0, 0.92) 45%, rgba(0, 0, 0, 0) 100%) !important;
+    padding-top: 22px;
+    height: auto;
+    min-height: calc(76px + var(--safe-bottom, 0px));
+  }
+  html[data-theme-name="spotify-green"] .mobile-tabbar .tabbar-item {
+    background: transparent !important;
+    color: #b3b3b3;
+    font-size: 0.66rem;
+    font-weight: 500;
+    gap: 3px;
+  }
+  html[data-theme-name="spotify-green"] .mobile-tabbar .tabbar-item.active { color: #fff; }
+  html[data-theme-name="spotify-green"] .mobile-tabbar .tabbar-item .nav-icon .ic { width: 25px; height: 25px; }
+  html[data-theme-name="spotify-green"] .mobile-tabbar .tabbar-item.active .ic { stroke-width: 2.4; }
+  html[data-theme-name="spotify-green"] .mobile-tabbar .tabbar-item.active .ic path:last-child { fill: currentColor; }
+
+  /* Mini-Player: Karte knapp ueber den Reitern, Herz und Play */
+  html[data-theme-name="spotify-green"] .player-bar-anchor {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: calc(58px + var(--safe-bottom, 0px));
+    margin: 0;
+    z-index: 465;
+  }
+  html[data-theme-name="spotify-green"] .player-bar-anchor .player-bar:not(.party-guest-bar) {
+    height: 56px;
+    min-height: 56px;
+    margin: 0;
+    border-radius: 8px;
+    padding: 0 6px 0 8px;
+    background: #3a2f35 !important;
+    background: color-mix(in srgb, var(--np-tint, #6b4a5a) 55%, #1a1a1a) !important;
+  }
+  html[data-theme-name="spotify-green"] .player-bar:not(.party-guest-bar) .pb-cover { width: 40px; height: 40px; border-radius: 4px; }
+  html[data-theme-name="spotify-green"] .player-bar:not(.party-guest-bar) .pb-title { font-size: 0.85rem; font-weight: 700; }
+  html[data-theme-name="spotify-green"] .player-bar:not(.party-guest-bar) .pb-artist { font-size: 0.8rem; color: rgba(255, 255, 255, 0.72); }
+  html[data-theme-name="spotify-green"] .player-bar:not(.party-guest-bar) :is(#pbPrev, #pbNext) { display: none !important; }
+  html[data-theme-name="spotify-green"] .player-bar:not(.party-guest-bar) #pbLike {
+    display: inline-grid !important;
+    place-items: center;
+    width: 40px;
+    height: 44px;
+    flex: none;
+  }
+  html[data-theme-name="spotify-green"] .player-bar:not(.party-guest-bar) .pb-play {
+    background: transparent !important;
+    color: #fff !important;
+    box-shadow: none !important;
+  }
+  html[data-theme-name="spotify-green"] .player-bar:not(.party-guest-bar) .pb-scrubber { left: 8px; right: 8px; }
+  html[data-theme-name="spotify-green"] .player-bar:not(.party-guest-bar) .pb-progress-bar { background: #fff !important; }
+
+  html[data-theme-name="spotify-green"] .app-shell {
+    padding-bottom: calc(76px + var(--safe-bottom, 0px) + 16px) !important;
+  }
+  html[data-theme-name="spotify-green"].has-player .app-shell,
+  html[data-theme-name="spotify-green"] body:has(.player-bar-anchor:not(.player-hidden)) .app-shell {
+    padding-bottom: calc(76px + 56px + var(--safe-bottom, 0px) + 24px) !important;
+  }
+  html[data-theme-name="spotify-green"] .downloader-overlay.downloader-view:not(.hidden),
+  html[data-theme-name="spotify-green"] :is(.lyrics-overlay:not(.embedded), .queue-panel):not(.hidden) { inset: 0; }
+  html[data-theme-name="spotify-green"] .downloader-view .add-scroll { padding-bottom: calc(76px + 56px + 40px); }
+  html[data-theme-name="spotify-green"] .mobile-more-sheet:not(.hidden) { inset: 0; }
+  html[data-theme-name="spotify-green"] .mobile-more-card { padding-bottom: calc(76px + var(--safe-bottom, 0px)); }
+
+  /* Startseite: zwei Spalten Schnellzugriff */
+  html[data-theme-name="spotify-green"] .hq-grid { grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 24px; }
+  html[data-theme-name="spotify-green"] .hq-tile { height: 52px; font-size: 0.78rem; gap: 8px; }
+  html[data-theme-name="spotify-green"] .hq-tile img { width: 52px; height: 52px; }
+  html[data-theme-name="spotify-green"] .main-content { background: transparent; }
+  html[data-theme-name="spotify-green"] .app-shell { background: linear-gradient(180deg, #1f2a23 0, #121212 280px); }
+  html[data-theme-name="spotify-green"] :is(.library-heading, .home-greeting) { font-size: 1.5rem; }
+  html[data-theme-name="spotify-green"] .home-section-title { font-size: 1.25rem; }
+}
+
+/* ---------------------------------------------------------------------
+   REITER JE THEME
+   Standard: Home · Bibliothek · Hinzufuegen · Mehr
+   Gruenfunk: Startseite · Suche · Bibliothek · Hinzufuegen, Profilbild = Mehr
+   Glas:      Home · Mediathek · Hinzufuegen in der Pille, Suche als eigene
+              runde Glastaste daneben, Profilbild = Mehr
+   --------------------------------------------------------------------- */
+.tl-gf, .tl-gl, .tabbar-search, .profile-btn { display: none; }
+.profile-btn {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 0;
+  place-items: center;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  color: #000;
+  background: var(--sp-green);
+}
+
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  html:is([data-theme-name="spotify-green"], [data-theme-name^="glass-"]) #mobileMoreBtn { display: none; }
+  html:is([data-theme-name="spotify-green"], [data-theme-name^="glass-"]) .tabbar-search { display: flex; }
+  html:is([data-theme-name="spotify-green"], [data-theme-name^="glass-"]) .profile-btn { display: inline-grid; }
+  /* Suchfeld nur, wenn die Suche offen ist */
+  html:is([data-theme-name="spotify-green"], [data-theme-name^="glass-"]):not(.search-open) .main-header .search-bar { display: none; }
+  html:is([data-theme-name="spotify-green"], [data-theme-name^="glass-"]).search-open .main-header .search-bar { animation: ui-enter var(--m-base) var(--ease-out); }
+  html:is([data-theme-name="spotify-green"], [data-theme-name^="glass-"]):not(.search-open) .main-header:not(:has(> :not(.search-bar):not(.hidden))) { display: none; }
+
+  /* Gruenfunk */
+  html[data-theme-name="spotify-green"] .tabbar-item[data-view="home"] .tl-default { display: none; }
+  html[data-theme-name="spotify-green"] .tabbar-item[data-view="home"] .tl-gf { display: inline; }
+  html[data-theme-name="spotify-green"] .profile-btn { order: -1; margin-right: 10px; width: 34px; height: 34px; }
+  html[data-theme-name="spotify-green"] .library-heading-row { justify-content: flex-start; align-items: center; }
+  html[data-theme-name="spotify-green"] #shuffleLibraryBtn { margin-left: auto; }
+
+  /* Glas */
+  html[data-theme-name^="glass-"] .tabbar-item[data-view="library"] .tl-default { display: none; }
+  html[data-theme-name^="glass-"] .tabbar-item[data-view="library"] .tl-gl { display: inline; }
+  html[data-theme-name^="glass-"] .mobile-tabbar { right: calc(14px + 62px + 10px); }
+  html[data-theme-name^="glass-"] .mobile-tabbar .tabbar-search {
+    position: fixed;
+    right: 14px;
+    bottom: max(calc(var(--safe-bottom, 0px) + 6px), 12px);
+    width: 62px;
+    height: 62px;
+    padding: 0;
+    border-radius: 999px;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+  html[data-theme-name^="glass-"] .mobile-tabbar .tabbar-search .tl { display: none; }
+  html[data-theme-name^="glass-"] .mobile-tabbar .tabbar-search .nav-icon .ic { width: 24px; height: 24px; }
+  html[data-theme-name^="glass-"] .mobile-tabbar .tabbar-search.active { color: var(--sp-green); }
+  html[data-theme-name^="glass-"] .profile-btn {
+    order: 3;
+    margin-left: auto;
+    background: transparent;
+    color: var(--sp-text);
+    border: 1px solid var(--hair);
+  }
+  html[data-theme-name^="glass-"] .library-heading-row { align-items: center; }
+  html[data-theme-name^="glass-"] #shuffleLibraryBtn { order: 4; flex-basis: 100%; }
+}
+
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  /* Keine Symbol-Kapsel aus dem Standard-Design in diesen Themes */
+  html:is([data-theme-name="spotify-green"], [data-theme-name^="glass-"]) .mobile-tabbar .tabbar-item .nav-icon,
+  html:is([data-theme-name="spotify-green"], [data-theme-name^="glass-"]) .mobile-tabbar .tabbar-item.active .nav-icon {
+    background: transparent !important;
+    box-shadow: none !important;
+    width: auto;
+    height: auto;
+  }
+  /* Reiter fuellen die Leiste gleichmaessig */
+  html:is([data-theme-name="spotify-green"], [data-theme-name^="glass-"]) .mobile-tabbar {
+    display: flex;
+    justify-content: space-around;
+    align-items: stretch;
+  }
+  html:is([data-theme-name="spotify-green"], [data-theme-name^="glass-"]) .mobile-tabbar > .tabbar-item:not(.tabbar-search),
+  html[data-theme-name="spotify-green"] .mobile-tabbar > .tabbar-search {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  html[data-theme-name^="glass-"] .mobile-tabbar > .tabbar-item:not(.tabbar-search) { margin: 6px 0; }
+}
+
+
+/* ---------------------------------------------------------------------
+   GLAS AM HANDY: Tab-Leiste schrumpft beim Runterscrollen zu einem Kreis
+   mit dem aktuellen Reiter, der Mini-Player rutscht daneben zwischen Kreis
+   und Suchtaste. Hochscrollen oder Antippen klappt sie wieder auf.
+   (mobile-ui.js setzt body.mobile-bars-hidden.)
+   --------------------------------------------------------------------- */
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  html[data-theme-name^="glass-"] .mobile-tabbar {
+    transition: right var(--m-slow) var(--ease-pop), padding var(--m-slow) var(--ease-pop);
+  }
+  html[data-theme-name^="glass-"] .player-bar-anchor {
+    transition: left var(--m-slow) var(--ease-pop), right var(--m-slow) var(--ease-pop), bottom var(--m-slow) var(--ease-pop);
+  }
+  html[data-theme-name^="glass-"] body.mobile-bars-hidden .mobile-tabbar {
+    right: calc(100% - 14px - 62px);
+    padding: 0;
+  }
+  html[data-theme-name^="glass-"] body.mobile-bars-hidden .mobile-tabbar > .tabbar-item:not(.tabbar-search):not(.active) { display: none; }
+  /* Kein Reiter aktiv (z. B. Playlist offen): Home steht im Kreis */
+  html[data-theme-name^="glass-"] body.mobile-bars-hidden .mobile-tabbar:not(:has(> .tabbar-item.active:not(.tabbar-search))) > .tabbar-item[data-view="home"] { display: flex; }
+  html[data-theme-name^="glass-"] body.mobile-bars-hidden .mobile-tabbar > .tabbar-item:not(.tabbar-search) { margin: 0; }
+  html[data-theme-name^="glass-"] body.mobile-bars-hidden .mobile-tabbar > .tabbar-item .tl { display: none !important; }
+  html[data-theme-name^="glass-"] body.mobile-bars-hidden .mobile-tabbar > .tabbar-item.active { background: transparent; }
+  html[data-theme-name^="glass-"] body.mobile-bars-hidden .player-bar-anchor {
+    left: calc(14px + 62px + 8px);
+    right: calc(14px + 62px + 8px);
+    bottom: calc(max(calc(var(--safe-bottom, 0px) + 6px), 12px) + 2px);
+  }
+  html[data-theme-name^="glass-"] body.mobile-bars-hidden .player-bar {
+    transform: none !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+  html[data-theme-name^="glass-"] body.mobile-bars-hidden .player-bar:not(.party-guest-bar) #pbNext { display: none !important; }
+}
+
+/* Play/Zufall: Symbol direkt vor dem Text */
+html[data-theme-name^="glass-"] :is(#playAllBtn, #shuffleAllBtn)::before { margin: 0 !important; flex: none; }
+html[data-theme-name^="glass-"] :is(#playAllBtn, #shuffleAllBtn) .btn-label { margin: 0; }
+/* Playlist-Kopf ohne farbige Kartenflaeche - schlichter Grund wie bei Apple */
+html[data-theme-name^="glass-"] .playlist-hero {
+  background: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+}
+
+/* =====================================================================
+   VOLLBILD-PLAYER JE THEME
+   Zusatztasten (Herz neben dem Titel, Zufall/Wiederholen in der Reihe,
+   Pfeil/Mehr im Kopf) nur dort, wo das Vorbild sie hat.
+   ===================================================================== */
+.np-head-btn, .np-fav, .np-ctrl-side { display: none; }
+
+/* ---------- Klarglas / Milchglas: Jetzt-laeuft-Seite ---------- */
+html[data-theme-name^="glass-"] .np-full {
+  --np-art: min(calc(100vw - 56px), 46dvh, 420px);
+}
+html[data-theme-name^="glass-"] .np-full-art {
+  top: calc(var(--safe-top, 0px) + 58px);
+  left: 50%;
+  right: auto;
+  width: var(--np-art);
+  height: var(--np-art);
+  margin-left: calc(var(--np-art) / -2);
+}
+html[data-theme-name^="glass-"] .np-full-cover {
+  border-radius: 12px;
+  -webkit-mask-image: none;
+  mask-image: none;
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.45);
+  transition: scale 420ms cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+/* Pausiert: Cover tritt ein Stueck zurueck */
+html[data-theme-name^="glass-"] .np-full.is-paused:not(.queue-mode):not(.lyrics-mode) .np-full-cover { scale: 0.84; }
+html[data-theme-name^="glass-"] .np-full-spacer { flex: 1 0 calc(var(--np-art) + 52px); }
+html[data-theme-name^="glass-"] .np-full-context { display: none; }
+html[data-theme-name^="glass-"] .np-full-upnext { display: none; }
+html[data-theme-name^="glass-"] .np-full-title { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.01em; }
+html[data-theme-name^="glass-"] .np-full-artist { font-size: 1.1rem; }
+html[data-theme-name^="glass-"] .np-fav { display: inline-grid; }
+html[data-theme-name^="glass-"] .np-full-meta .np-round-btn {
+  width: 34px;
+  height: 34px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 0;
+}
+html[data-theme-name^="glass-"] .np-full-meta .np-round-btn .ic { width: 18px; height: 18px; }
+html[data-theme-name^="glass-"] .np-fav.active { color: #fff; }
+/* Fortschritt: duenne Linie, Punkt erst beim Ziehen */
+html[data-theme-name^="glass-"] .np-full-track { height: 7px; background: rgba(255, 255, 255, 0.22); }
+html[data-theme-name^="glass-"] .np-full-progress:not(.dragging) .np-full-dot { opacity: 0; }
+html[data-theme-name^="glass-"] .np-full-progress.dragging .np-full-track { height: 12px; }
+html[data-theme-name^="glass-"] .np-full-times { font-size: 0.75rem; }
+/* Steuerung: grosse Symbole ohne Kreise */
+html[data-theme-name^="glass-"] .np-full-controls { justify-content: space-evenly; margin: 18px 0 14px; }
+html[data-theme-name^="glass-"] .np-ctrl .ic { width: 34px; height: 34px; }
+html[data-theme-name^="glass-"] .np-ctrl-play .ic, html[data-theme-name^="glass-"] .np-ctrl-play .morph-play { width: 50px; height: 50px; }
+html[data-theme-name^="glass-"] .np-full-bottom { justify-content: space-between; padding-inline: 18px; }
+
+/* ---------- Gruenfunk: Wird-gespielt-Seite ---------- */
+html[data-theme-name="spotify-green"] .np-full {
+  --np-art: min(calc(100vw - 48px), 50dvh, 440px);
+}
+html[data-theme-name="spotify-green"] .np-full-backdrop img { filter: blur(110px) saturate(1.3) brightness(0.55); }
+html[data-theme-name="spotify-green"] .np-full-backdrop::after {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0, rgba(0, 0, 0, 0.25) 45%, rgba(18, 18, 18, 0.92) 100%);
+}
+/* Kopf: Pfeil nach unten links, Kontext mittig, Mehr rechts */
+html[data-theme-name="spotify-green"] .np-full-head {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+}
+html[data-theme-name="spotify-green"] .np-full-grabber { display: none; }
+html[data-theme-name="spotify-green"] .np-head-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  flex: none;
+}
+html[data-theme-name="spotify-green"] .np-head-btn .ic { width: 24px; height: 24px; }
+html[data-theme-name="spotify-green"] .np-full-context {
+  flex: 1 1 auto;
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: none;
+  max-width: none;
+}
+html[data-theme-name="spotify-green"] .np-full-art {
+  top: calc(var(--safe-top, 0px) + 78px);
+  left: 50%;
+  right: auto;
+  width: var(--np-art);
+  height: var(--np-art);
+  margin-left: calc(var(--np-art) / -2);
+}
+html[data-theme-name="spotify-green"] .np-full-cover {
+  border-radius: 8px;
+  -webkit-mask-image: none;
+  mask-image: none;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+}
+html[data-theme-name="spotify-green"] .np-full-spacer { flex: 1 0 calc(var(--np-art) + 40px); }
+html[data-theme-name="spotify-green"] .np-full-upnext,
+html[data-theme-name="spotify-green"] .np-full-volume,
+html[data-theme-name="spotify-green"] #npFullMore { display: none; }
+html[data-theme-name="spotify-green"] .np-full-title { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.01em; }
+html[data-theme-name="spotify-green"] .np-full-artist { font-size: 1rem; color: rgba(255, 255, 255, 0.7); }
+html[data-theme-name="spotify-green"] .np-fav { display: inline-grid; background: none !important; border: 0; width: 40px; height: 40px; }
+html[data-theme-name="spotify-green"] .np-fav .ic { width: 26px; height: 26px; }
+html[data-theme-name="spotify-green"] .np-fav.active { color: var(--sp-green); }
+/* Fortschritt: weisse Linie mit Punkt */
+html[data-theme-name="spotify-green"] .np-full-track { height: 4px; background: rgba(255, 255, 255, 0.3); }
+html[data-theme-name="spotify-green"] .np-full-fill { background: #fff; }
+html[data-theme-name="spotify-green"] .np-full-dot { width: 12px; height: 12px; background: #fff; opacity: 1; }
+html[data-theme-name="spotify-green"] .np-full-times { font-size: 0.72rem; color: rgba(255, 255, 255, 0.7); }
+html[data-theme-name="spotify-green"] .np-full-quality { visibility: hidden; }
+/* Steuerreihe: Zufall, Zurueck, weisser Play-Kreis, Weiter, Wiederholen */
+html[data-theme-name="spotify-green"] .np-full-controls { justify-content: space-between; margin: 14px 0 16px; }
+html[data-theme-name="spotify-green"] .np-ctrl-side { display: grid; width: 48px; height: 48px; color: #fff; position: relative; }
+html[data-theme-name="spotify-green"] .np-ctrl-side .ic { width: 24px; height: 24px; stroke-width: 2.2; }
+html[data-theme-name="spotify-green"] .np-ctrl-side.active { color: var(--sp-green); }
+html[data-theme-name="spotify-green"] .np-ctrl-side.active::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--sp-green);
+}
+html[data-theme-name="spotify-green"] .np-ctrl:not(.np-ctrl-side):not(.np-ctrl-play) { width: 56px; height: 56px; }
+html[data-theme-name="spotify-green"] .np-ctrl:not(.np-ctrl-side):not(.np-ctrl-play) .ic { width: 32px; height: 32px; }
+html[data-theme-name="spotify-green"] .np-ctrl-play {
+  width: 66px;
+  height: 66px;
+  background: #fff !important;
+  color: #000 !important;
+}
+html[data-theme-name="spotify-green"] .np-ctrl-play .ic, html[data-theme-name="spotify-green"] .np-ctrl-play .morph-play { width: 30px; height: 30px; }
+html[data-theme-name="spotify-green"] .np-full-bottom { justify-content: space-between; }
+
+/* ---------- Klarglas: Playlist-Knoepfe wie Apple (Zufall-Kreis, Play-Pille, Plus-Kreis) ---------- */
+html[data-theme-name^="glass-"] .playlist-actions { justify-content: center; align-items: center; gap: 14px; }
+html[data-theme-name^="glass-"] #shuffleAllBtn {
+  order: -2;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--sp-text) !important;
+}
+html[data-theme-name^="glass-"] #shuffleAllBtn .btn-label { display: none; }
+html[data-theme-name^="glass-"] #shuffleAllBtn.active { color: var(--sp-green) !important; }
+html[data-theme-name^="glass-"] #playAllBtn {
+  order: -1;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 132px;
+  max-width: none;
+  height: 44px;
+  padding: 0 26px;
+  border-radius: 999px;
+  background: var(--sp-text) !important;
+  color: #000 !important;
+  font-size: 0.98rem;
+}
+html.glass-light[data-theme-name^="glass-"] #playAllBtn { color: #fff !important; }
+html[data-theme-name^="glass-"] #offlineDownloadBtn {
+  order: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--gl-fill) !important;
+  font-size: 0;
+  gap: 0;
+  justify-content: center;
+}
+html[data-theme-name^="glass-"] #offlineDownloadBtn > span:not(.btn-icon-download) { display: none; }
+html[data-theme-name^="glass-"] #bulkSelectBtn { order: 1; }
+html[data-theme-name^="glass-"] #playAllBtn::before { background-color: currentColor !important; }
+
+/* =====================================================================
+   APPLE: LINSE, GEL, KONTINUIERLICHE ECKEN, REGALE
+   ===================================================================== */
+/* Glaslinse unter dem aktiven Reiter (home-quick.js setzt Lage/Groesse).
+   Das Glas selbst rechnet glass.js; das Element ist nur die Form. */
+.tab-lens { display: none; }
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  html[data-theme-name^="glass-"] .mobile-tabbar { position: fixed; }
+  html[data-theme-name^="glass-"] .tab-lens {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 0;
+    border-radius: 999px;
+    pointer-events: none;
+    background: rgba(255, 255, 255, 0.06);
+    transition: transform 520ms cubic-bezier(0.34, 1.36, 0.64, 1), width 420ms cubic-bezier(0.34, 1.36, 0.64, 1), opacity 200ms ease;
+    z-index: 0;
+  }
+  html.glass-light[data-theme-name^="glass-"] .tab-lens { background: rgba(0, 0, 0, 0.05); }
+  html[data-theme-name^="glass-"] .mobile-tabbar .tabbar-item:not(.tabbar-search) { position: relative; z-index: 1; }
+  html[data-theme-name^="glass-"] .mobile-tabbar .tabbar-item.active { background: transparent !important; }
+  html[data-theme-name^="glass-"] body.mobile-bars-hidden .tab-lens { opacity: 0 !important; }
+
+  /* Gel: Glas gibt beim Druecken federnd nach */
+  html[data-theme-name^="glass-"] :is(.mobile-tabbar, .tabbar-search, .player-bar-anchor .player-bar, .profile-btn) {
+    transition: scale 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  html[data-theme-name^="glass-"] .mobile-tabbar:has(.tabbar-item:not(.tabbar-search):active) { scale: 1.035 0.965; transition-duration: 120ms; }
+  html[data-theme-name^="glass-"] .mobile-tabbar .tabbar-search:active { scale: 0.9; transition-duration: 120ms; }
+  html[data-theme-name^="glass-"] .player-bar-anchor .player-bar:active { scale: 0.975; transition-duration: 120ms; }
+  html[data-theme-name^="glass-"] .profile-btn:active { scale: 0.9; }
+}
+
+/* Kontinuierliche Ecken (Superellipse) - Chromium kennt corner-shape,
+   aeltere WebViews runden einfach normal. */
+html[data-theme-name^="glass-"] :is(.card img, .card .card-cover, .playlist-cover, .track-thumb, .playlist-item-cover,
+  .fy-tile, .sp-card, .mood-card, .nq-cover, .pb-cover, .np-full-cover, .np-full-mini-cover, .modal, .reson-sheet-card,
+  .playlist-search-input, .playlist-sort-select, .setup-card, .hq-tile) {
+  corner-shape: squircle;
+}
+html[data-theme-name^="glass-"] :is(.card img, .card .card-cover) { border-radius: 12px; }
+html[data-theme-name^="glass-"] .playlist-cover { border-radius: 16px; }
+html[data-theme-name^="glass-"] .track-thumb, html[data-theme-name^="glass-"] .playlist-item-cover { border-radius: 8px; }
+html[data-theme-name^="glass-"] .fy-tile { border-radius: 18px; }
+html[data-theme-name^="glass-"] .np-full-cover { border-radius: 18px; }
+
+/* Abschnittstitel mit Pfeil wie bei Apple */
+html[data-theme-name^="glass-"] .home-section-title::after {
+  content: " \203A";
+  color: var(--sp-muted);
+  font-weight: 600;
+}
+
+/* =====================================================================
+   SPOTIFY-MASSE FUER GRUENFUNK
+   ===================================================================== */
+html[data-theme-name="spotify-green"] :is(.card img, .card .card-cover, .playlist-cover, .track-thumb, .nq-cover, .np-full-cover) { border-radius: 4px; }
+html[data-theme-name="spotify-green"] .playlist-cover { border-radius: 4px; box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6); }
+html[data-theme-name="spotify-green"] :is(.fy-tile, .sp-card, .mood-card) { border-radius: 8px; }
+html[data-theme-name="spotify-green"] :is(.btn-primary, .btn-secondary, .hq-chip, .playlist-search-input, .playlist-sort-select) { border-radius: 999px; }
+html[data-theme-name="spotify-green"] .btn-secondary { background: transparent; border: 1px solid #7c7c7c; color: #fff; font-weight: 700; }
+html[data-theme-name="spotify-green"] .btn-secondary:hover { border-color: #fff; scale: 1.04; }
+html[data-theme-name="spotify-green"] .track-title { font-weight: 400; }
+html[data-theme-name="spotify-green"] .track-row.playing .track-title, html[data-theme-name="spotify-green"] .track-row.is-playing .track-title { color: var(--sp-green); }
+/* Playlist-Seite: grosser gruener Play-Kreis rechts, Zufall daneben */
+html[data-theme-name="spotify-green"] .playlist-actions { align-items: center; gap: 16px; }
+html[data-theme-name="spotify-green"] #playAllBtn {
+  order: 5;
+  margin-left: auto;
+  width: 56px;
+  height: 56px;
+  background: var(--sp-green) !important;
+  color: #000 !important;
+}
+html[data-theme-name="spotify-green"] #playAllBtn::before { background-color: #000 !important; }
+html[data-theme-name="spotify-green"] #playAllBtn:hover { scale: 1.05; background: var(--sp-green-hover) !important; }
+html[data-theme-name="spotify-green"] #shuffleAllBtn { order: 4; color: #b3b3b3; }
+html[data-theme-name="spotify-green"] #shuffleAllBtn.active { color: var(--sp-green); }
+/* Schnellzugriff-Kacheln: Spotify-Masse */
+html[data-theme-name="spotify-green"] .hq-tile { border-radius: 4px; }
+
+/* =====================================================================
+   HANDY: STARTSEITE ALS WISCHBARE REGALE (beide Vorbilder)
+   ===================================================================== */
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  html:is([data-theme-name^="glass-"], [data-theme-name="spotify-green"]) #homeView :is(#dailyMixGrid, #recentGrid, #discoverGrid).card-grid {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-template-rows: auto;
+    grid-auto-columns: 42%;
+    gap: 14px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 2px;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+    margin-inline: -2px;
+  }
+  html:is([data-theme-name^="glass-"], [data-theme-name="spotify-green"]) #homeView .card-grid::-webkit-scrollbar { display: none; }
+  html:is([data-theme-name^="glass-"], [data-theme-name="spotify-green"]) #homeView .card-grid > * { scroll-snap-align: start; }
+  /* Smart-Playlists und Stimmungen ebenfalls als Reihe */
+  html:is([data-theme-name^="glass-"], [data-theme-name="spotify-green"]) #homeView :is(.sp-cards, .mood-grid) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: 44%;
+    gap: 12px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  html:is([data-theme-name^="glass-"], [data-theme-name="spotify-green"]) #homeView :is(.sp-cards, .mood-grid) > * { scroll-snap-align: start; }
+  html[data-theme-name="spotify-green"] #homeView .card-grid { grid-auto-columns: 40%; }
+}
+
+/* =====================================================================
+   VOLLBILD-PLAYER: FEINSCHLIFF
+   ===================================================================== */
+.np-full.queue-mode .np-full-queue { flex-direction: column; }
+.nq-modes { display: none; }
+
+/* Klarglas: Kreise neben dem Titel als Glas (im Vollbild pausiert das
+   WebGL-Glas zum Stromsparen - hier Lichtkante per CSS, ohne Weichzeichner) */
+html[data-theme-name^="glass-"] .np-full-meta .np-round-btn,
+html[data-theme-name^="glass-"] .np-full-mini .np-round-btn,
+html[data-theme-name^="glass-"] .nq-mode {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.08)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.18),
+    0 4px 14px rgba(0, 0, 0, 0.18) !important;
+  border: 0 !important;
+  color: #fff;
+}
+
+/* Warteliste im Vollbild: Knopfreihe wie bei Apple */
+html[data-theme-name^="glass-"] .nq-modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px 8px 10px;
+}
+html[data-theme-name^="glass-"] .nq-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 52px;
+  border-radius: 14px;
+  corner-shape: squircle;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 180ms ease, color 180ms ease, scale 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+html[data-theme-name^="glass-"] .nq-mode .ic { width: 20px; height: 20px; }
+html[data-theme-name^="glass-"] .nq-mode:active { scale: 0.93; }
+html[data-theme-name^="glass-"] .nq-mode.active {
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: #111 !important;
+}
+html[data-theme-name^="glass-"] .nq-head { color: #fff; font-size: 1.05rem; text-transform: none; letter-spacing: -0.01em; font-weight: 700; }
+
+/* Songtext: Klarglas gross, fett, linksbuendig; inaktive Zeilen gedimmt */
+html[data-theme-name^="glass-"] .np-full-lyrics .lyrics-line {
+  text-align: left;
+  font-size: 1.85rem;
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+  opacity: 0.35;
+  transform-origin: left center;
+}
+html[data-theme-name^="glass-"] .np-full-lyrics .lyrics-line.active { opacity: 1; transform: none; }
+/* Gruenfunk: fett, etwas kleiner, linksbuendig, gesungene Zeilen weiss */
+html[data-theme-name="spotify-green"] .np-full-lyrics .lyrics-line {
+  text-align: left;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.3;
+  opacity: 1;
+  color: rgba(0, 0, 0, 0.55);
+}
+html[data-theme-name="spotify-green"] .np-full-lyrics .lyrics-line.active,
+html[data-theme-name="spotify-green"] .np-full-lyrics .lyrics-line.sung { color: #fff; transform: none; }
+html[data-theme-name="spotify-green"] .np-full-lyrics .lyrics-word-base { color: inherit; }
+
+/* Knopfreihe der Warteliste: Timer nur bei Gruenfunk, Radio/DJ nur bei Glas */
+.nq-mode-moon { display: none !important; }
+
+/* ---------- Gruenfunk: Warteliste wie Spotify (Knoepfe unten) ---------- */
+html[data-theme-name="spotify-green"] .nq-modes {
+  display: flex;
+  order: 2;
+  justify-content: space-around;
+  padding: 10px 8px calc(6px + var(--safe-bottom, 0px));
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+html[data-theme-name="spotify-green"] .nq-mode-moon { display: flex !important; }
+html[data-theme-name="spotify-green"] :is(.nq-mode-radio, .nq-mode-waveform) { display: none !important; }
+html[data-theme-name="spotify-green"] .nq-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 4px 10px;
+  position: relative;
+}
+html[data-theme-name="spotify-green"] .nq-mode .ic { width: 24px; height: 24px; }
+html[data-theme-name="spotify-green"] .nq-mode.active { color: var(--sp-green); }
+html[data-theme-name="spotify-green"] .nq-head { color: #fff; font-size: 1rem; font-weight: 700; text-transform: none; letter-spacing: 0; }
+html[data-theme-name="spotify-green"] .nq-row:hover { background: rgba(255, 255, 255, 0.07); }
+
+/* ---------- Gruenfunk: untere Reihe im Vollbild wie Spotify ---------- */
+/* links ein Knopf, rechts die beiden anderen zusammen */
+html[data-theme-name="spotify-green"] .np-full-bottom { justify-content: flex-start; gap: 4px; }
+html[data-theme-name="spotify-green"] .np-full-bottom > :nth-child(2) { margin-left: auto; }
+html[data-theme-name="spotify-green"] .np-bottom-btn { background: none !important; }
+html[data-theme-name="spotify-green"] .np-bottom-btn.active { color: var(--sp-green); }
+
+/* =====================================================================
+   PROFILBILD -> "MEHR": wie bei den Vorbildern
+   Gruenfunk: Seitenmenue von links (Spotify: Profil -> Einstellungen)
+   Klarglas:  grosses Kontoblatt von unten (Apple: Profil -> Konto)
+   ===================================================================== */
+.more-profile { display: none; }
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  html:is([data-theme-name="spotify-green"], [data-theme-name^="glass-"]) .more-profile {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 6px 14px 16px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid color-mix(in srgb, var(--sp-text) 10%, transparent);
+  }
+  .more-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    flex: none;
+    font-weight: 800;
+    font-size: 1.2rem;
+    background: var(--sp-green);
+    color: #000;
+  }
+  .more-profile-text { display: flex; flex-direction: column; min-width: 0; }
+  .more-profile-text b { font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .more-profile-text small { color: var(--sp-muted); font-size: 0.85rem; }
+
+  /* Gruenfunk: Seitenmenue */
+  html[data-theme-name="spotify-green"] .mobile-more-sheet:not(.hidden) {
+    inset: 0 !important;
+    align-items: stretch;
+    justify-content: flex-start;
+    z-index: 990;
+    background: rgba(0, 0, 0, 0.6);
+  }
+  html[data-theme-name="spotify-green"] .mobile-more-card {
+    width: min(86vw, 360px) !important;
+    max-height: none !important;
+    height: 100%;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    border: 0;
+    padding: calc(var(--safe-top, 0px) + 18px) 8px calc(var(--safe-bottom, 0px) + 18px) !important;
+    background: #1f1f1f !important;
+    transition: transform var(--m-slow) var(--ease-pop);
+  }
+  html[data-theme-name="spotify-green"] .mobile-more-sheet.hidden .mobile-more-card { transform: translateX(-100%); }
+  @starting-style { html[data-theme-name="spotify-green"] .mobile-more-sheet:not(.hidden) .mobile-more-card { transform: translateX(-100%); } }
+  html[data-theme-name="spotify-green"] .mobile-more-grip { display: none; }
+  html[data-theme-name="spotify-green"] .more-avatar { background: #f59b23; }
+  html[data-theme-name="spotify-green"] .mobile-more-card .nav-item { min-height: 52px; font-size: 1rem; background: none !important; }
+  html[data-theme-name="spotify-green"] .mobile-more-card .nav-item .nav-icon { color: #fff; }
+
+  /* Klarglas: grosses Kontoblatt von unten */
+  html[data-theme-name^="glass-"] .mobile-more-sheet:not(.hidden) {
+    inset: 0 !important;
+    z-index: 990;
+    align-items: flex-end;
+    background: rgba(0, 0, 0, 0.45);
+  }
+  html[data-theme-name^="glass-"] .mobile-more-card {
+    width: 100% !important;
+    margin: 0 !important;
+    min-height: 88dvh;
+    border-radius: 28px 28px 0 0 !important;
+    corner-shape: squircle;
+    padding: 10px 16px calc(var(--safe-bottom, 0px) + 18px) !important;
+    background: #1c1c1e !important;
+    border: 0 !important;
+  }
+  html.glass-light[data-theme-name^="glass-"] .mobile-more-card { background: #f2f2f7 !important; }
+  html[data-theme-name^="glass-"] .mobile-more-card .nav-item {
+    background: var(--gl-fill) !important;
+    border-radius: 0;
+    margin: 0;
+    min-height: 50px;
+  }
+  /* Gruppierte Liste wie in Apples Einstellungen */
+  html[data-theme-name^="glass-"] .mobile-more-card .nav-item:first-of-type { border-radius: 14px 14px 0 0; }
+  html[data-theme-name^="glass-"] .mobile-more-card .nav-item:last-of-type { border-radius: 0 0 14px 14px; }
+  html[data-theme-name^="glass-"] .mobile-more-card .nav-item + .nav-item { box-shadow: inset 0 0.5px 0 color-mix(in srgb, var(--sp-text) 14%, transparent); }
+  html[data-theme-name^="glass-"] .mobile-more-card .nav-item .nav-icon { color: var(--sp-green); }
+  html[data-theme-name^="glass-"] .more-profile { border-bottom: 0; padding: 18px 4px 22px; flex-direction: column; text-align: center; gap: 10px; }
+  html[data-theme-name^="glass-"] .more-avatar { width: 84px; height: 84px; font-size: 2rem; background: linear-gradient(180deg, #a1a1a6, #636366); color: #fff; }
+  html[data-theme-name^="glass-"] .more-profile-text { align-items: center; }
+}

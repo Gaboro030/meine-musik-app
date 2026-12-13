@@ -88,7 +88,7 @@ installiert sie auf Wunsch.
 - Backup der Einstellungen und der kompletten Bibliothek
 
 ### Passt sich an
-- Themes Reson, Spotify, zwei AMOLED und **Liquid Glass** / **Frosted Glass** mit echter Lichtbrechung (WebGL, kein Weichzeichner)
+- Themes Reson, **Grünfunk** (Aufbau wie große Streaming-Apps), zwei AMOLED und **Klarglas** / **Milchglas** mit echter Lichtbrechung (WebGL, kein Weichzeichner), schwebender Glas-Tab-Leiste und Mini-Player-Pille
 - **Theme-Editor**: Farben, Schrift, Größe, Ecken, Abstände, Glas – als Code teilbar
 - Das **Logo passt sich dem Theme an**, auch in Taskleiste, Infobereich und auf dem Android-Startbildschirm
 - **Android**: Widget für den Startbildschirm, Android Auto mit Start-Reiter, Herz-/Zufall-/Radio-Knöpfen und Warteschlange

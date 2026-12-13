@@ -60,6 +60,9 @@
     video: '<rect x="2" y="5" width="15" height="14" rx="2"/><path d="m22 8-5 4 5 4z"/>',
     prev: '<path fill="currentColor" stroke="none" d="M19 20 9 12l10-8z"/><path d="M5 19V5"/>',
     next: '<path fill="currentColor" stroke="none" d="m5 4 10 8-10 8z"/><path d="M19 5v14"/>',
+    // Doppel-Dreiecke fuer Zurueck/Weiter (eigene Form, abgerundete Spitzen)
+    "seek-prev": '<path fill="currentColor" stroke="none" d="M11.5 6.2v11.6a.8.8 0 0 1-1.25.66L2.9 13.3a1.6 1.6 0 0 1 0-2.6l7.35-5.16a.8.8 0 0 1 1.25.66z"/><path fill="currentColor" stroke="none" d="M21.5 6.2v11.6a.8.8 0 0 1-1.25.66L12.9 13.3a1.6 1.6 0 0 1 0-2.6l7.35-5.16a.8.8 0 0 1 1.25.66z"/>',
+    "seek-next": '<path fill="currentColor" stroke="none" d="M2.5 6.2v11.6a.8.8 0 0 0 1.25.66l7.35-5.16a1.6 1.6 0 0 0 0-2.6L3.75 5.54a.8.8 0 0 0-1.25.66z"/><path fill="currentColor" stroke="none" d="M12.5 6.2v11.6a.8.8 0 0 0 1.25.66l7.35-5.16a1.6 1.6 0 0 0 0-2.6l-7.35-5.16a.8.8 0 0 0-1.25.66z"/>',
     play: '<path fill="currentColor" stroke="none" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/>',
     pause: '<rect fill="currentColor" stroke="none" x="6" y="4" width="4" height="16" rx="1"/><rect fill="currentColor" stroke="none" x="14" y="4" width="4" height="16" rx="1"/>',
     gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',

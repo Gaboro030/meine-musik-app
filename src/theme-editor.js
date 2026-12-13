@@ -16,10 +16,10 @@
 
   const PRESETS = [
     ["reson", "Reson"],
-    ["spotify-green", "Spotify"],
+    ["spotify-green", "Grünfunk"],
     ["amoled-schwarz", "AMOLED"],
-    ["glass-clear", "Liquid Glass"],
-    ["glass-frost", "Frosted Glass"],
+    ["glass-clear", "Klarglas"],
+    ["glass-frost", "Milchglas"],
   ];
   const FONT_OPTS = [
     ["inter", "Standard (Inter)"], ["system", "System"], ["serif", "Serifen (elegant)"],

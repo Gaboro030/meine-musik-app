@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="update-dialog.css" />
   <link rel="stylesheet" href="extras.css" />
   <link rel="stylesheet" href="ui-system.css" />
+  <link rel="stylesheet" href="theme-styles.css" />
   <script src="theme-boot.js"></script>
   <script src="icons.js"></script>
 </head>
@@ -89,6 +90,7 @@
 
         <div id="homeView" class="view-section hidden">
           <div class="library-heading-row">
+            <button type="button" class="profile-btn" id="profileBtn" data-i18n-title="Profil und mehr" title="Profil und mehr" aria-label="Profil und mehr" aria-haspopup="dialog" aria-controls="mobileMoreSheet"><span id="profileInitial">R</span></button>
             <h1 id="homeGreeting" class="home-greeting">Guten Tag</h1>
             <button type="button" id="shuffleLibraryBtn" class="btn-secondary" data-icon="shuffle"><span data-i18n="Ganze Bibliothek mischen">Ganze Bibliothek mischen</span></button>
           </div>
@@ -150,8 +152,8 @@
           </div>
 
           <div class="playlist-actions">
-            <button id="playAllBtn" class="btn-play-circle" data-i18n-title="Alle abspielen" title="Alle abspielen"></button>
-            <button id="shuffleAllBtn" class="btn-shuffle-circle" data-i18n-title="Zufallswiedergabe" title="Zufallswiedergabe"></button>
+            <button id="playAllBtn" class="btn-play-circle" data-i18n-title="Alle abspielen" title="Alle abspielen"><span class="btn-label" data-i18n="Abspielen">Abspielen</span></button>
+            <button id="shuffleAllBtn" class="btn-shuffle-circle" data-i18n-title="Zufallswiedergabe" title="Zufallswiedergabe"><span class="btn-label" data-i18n="Zufall">Zufall</span></button>
             <button id="offlineDownloadBtn" class="btn-offline-circle" data-i18n-title="Offline herunterladen" title="Offline herunterladen"><span class="btn-icon-download"></span> <span data-i18n="Offline herunterladen">Offline herunterladen</span></button>
             <button id="bulkSelectBtn" type="button" class="btn-secondary" data-i18n-title="Mehrere Titel für Album-/Cover-Änderung auswählen" title="Mehrere Titel für Album-/Cover-Änderung auswählen" data-icon="select"><span data-i18n="Auswählen">Auswählen</span></button>
           </div>
@@ -583,7 +585,7 @@
                   <span class="theme-swatch theme-swatch-reson"></span> Reson
                 </button>
                 <button type="button" class="theme-option" data-theme="spotify-green">
-                  <span class="theme-swatch" style="background:#1db954"></span> Spotify
+                  <span class="theme-swatch" style="background:#1db954"></span> Grünfunk
                 </button>
                 <button type="button" class="theme-option" data-theme="amoled-schwarz">
                   <span class="theme-swatch" style="background:#000;border:1px solid #555"></span> AMOLED Schwarz
@@ -592,10 +594,10 @@
                   <span class="theme-swatch" style="background:radial-gradient(circle at 35% 35%,#333,#000 60%);border:1px solid #444"></span> AMOLED Deep Black
                 </button>
                 <button type="button" class="theme-option" data-theme="glass-clear">
-                  <span class="theme-swatch theme-swatch-glass"></span> Liquid Glass
+                  <span class="theme-swatch theme-swatch-glass"></span> Klarglas
                 </button>
                 <button type="button" class="theme-option" data-theme="glass-frost">
-                  <span class="theme-swatch theme-swatch-frost"></span> Frosted Glass
+                  <span class="theme-swatch theme-swatch-frost"></span> Milchglas
                 </button>
                 <button type="button" class="theme-option theme-option-custom" data-theme="custom">
                   <span class="theme-swatch" style="background:conic-gradient(#ff004c,#ffb000,#1db954,#00c3ff,#7b2fff,#ff004c)"></span> <span data-i18n="Eigenes Theme">Eigenes Theme</span>
@@ -1362,14 +1364,23 @@
   <!-- Handy: Tab-Leiste unten (Daumen-Reichweite) statt 7 Wisch-Tabs oben.
        nav-item + data-view: player.js bindet Klick und Markierung selbst. -->
   <nav class="mobile-tabbar" id="mobileTabbar" data-i18n-aria-label="Navigation" aria-label="Navigation">
-    <button type="button" class="nav-item tabbar-item" data-view="home"><span class="nav-icon" data-icon="home"></span><span data-i18n="Home">Home</span></button>
-    <button type="button" class="nav-item tabbar-item" data-view="library"><span class="nav-icon" data-icon="library"></span><span data-i18n="Bibliothek">Bibliothek</span></button>
+    <!-- Reiter je nach Theme (theme-styles.css): Beschriftungen in .tl-*,
+         Suche nur in den Themes, die sie als eigenen Reiter haben. -->
+    <span class="tab-lens" aria-hidden="true"></span>
+    <button type="button" class="nav-item tabbar-item" data-view="home"><span class="nav-icon" data-icon="home"></span><span class="tl tl-default" data-i18n="Home">Home</span><span class="tl tl-gf" data-i18n="Startseite">Startseite</span></button>
+    <button type="button" class="tabbar-item tabbar-search" id="tabSearch" data-i18n-aria-label="Suche" aria-label="Suche"><span class="nav-icon" data-icon="search"></span><span class="tl" data-i18n="Suche">Suche</span></button>
+    <button type="button" class="nav-item tabbar-item" data-view="library"><span class="nav-icon" data-icon="library"></span><span class="tl tl-default" data-i18n="Bibliothek">Bibliothek</span><span class="tl tl-gl" data-i18n="Mediathek">Mediathek</span></button>
     <a href="downloader.html" class="tabbar-item tabbar-add"><span class="nav-icon" data-icon="download"></span><span data-i18n="Hinzufügen">Hinzufügen</span></a>
     <button type="button" class="tabbar-item" id="mobileMoreBtn" aria-haspopup="dialog" aria-controls="mobileMoreSheet"><span class="nav-icon" data-icon="more"></span><span data-i18n="Mehr">Mehr</span></button>
   </nav>
   <div id="mobileMoreSheet" class="mobile-more-sheet hidden" role="dialog" aria-modal="true" data-i18n-aria-label="Mehr" aria-label="Mehr">
     <div class="mobile-more-card">
       <div class="mobile-more-grip" aria-hidden="true"></div>
+      <!-- Profilkopf: Gruenfunk (Seitenmenue) und Klarglas (Kontoblatt) -->
+      <div class="more-profile">
+        <span class="more-avatar" id="moreAvatar">R</span>
+        <div class="more-profile-text"><b id="moreName">Reson</b><small data-i18n="Konto und Einstellungen">Konto und Einstellungen</small></div>
+      </div>
       <button type="button" class="nav-item" data-view="friends"><span class="nav-icon" data-icon="users"></span><span data-i18n="Freunde">Freunde</span></button>
       <button type="button" class="nav-item" data-more-click="eqDockBtn"><span class="nav-icon" data-icon="sliders"></span><span data-i18n="Equalizer">Equalizer</span></button>
       <button type="button" class="nav-item" data-more-click="pbSleep"><span class="nav-icon" data-icon="moon"></span><span data-i18n="Einschlaf-Timer & Wecker">Einschlaf-Timer &amp; Wecker</span></button>
@@ -1497,7 +1508,10 @@
     <div class="np-full-ui" id="npFullUi">
       <div class="np-full-head">
         <button type="button" class="np-full-grabber" id="npFullClose" data-i18n-title="Schließen" title="Schließen" aria-label="Schließen"><span class="np-full-grip" aria-hidden="true"></span></button>
+        <!-- Kopf im Gruenfunk-Stil: Pfeil nach unten, Kontext mittig, "Mehr" rechts -->
+        <button type="button" class="np-head-btn np-head-close" id="npFullHeadClose" data-icon="chevron-down" data-i18n-title="Schließen" title="Schließen" aria-label="Schließen"></button>
         <span class="np-full-context" id="npFullContext"></span>
+        <button type="button" class="np-head-btn np-head-more" id="npFullHeadMore" data-icon="more" data-i18n-title="Mehr" title="Mehr" aria-label="Mehr"></button>
       </div>
       <!-- Songtext-Modus: Cover und Titel klein oben, darunter der Text -->
       <div class="np-full-mini" id="npFullMini">
@@ -1514,6 +1528,7 @@
           <div class="np-full-title" id="npFullTitle"></div>
           <div class="np-full-artist" id="npFullArtist"></div>
         </div>
+        <button type="button" class="np-round-btn np-fav" id="npFullFav" data-icon="heart" data-i18n-title="Merken" title="Merken" aria-label="Merken"></button>
         <button type="button" class="np-round-btn" id="npFullMore" data-icon="more" data-i18n-title="Mehr" title="Mehr" aria-label="Mehr"></button>
       </div>
       <button type="button" class="np-full-upnext np-stagger" id="npFullUpNext">
@@ -1529,9 +1544,11 @@
       </div>
       <div class="np-full-times np-stagger"><span id="npFullCur">0:00</span><span class="np-full-quality" id="npFullQuality"></span><span id="npFullDur">0:00</span></div>
       <div class="np-full-controls np-stagger">
+        <button type="button" class="np-ctrl np-ctrl-side" id="npFullShuf2" data-i18n-title="Zufallswiedergabe" title="Zufallswiedergabe" data-icon="shuffle"></button>
         <button type="button" class="np-ctrl" id="npFullPrev" data-i18n-title="Zurück" title="Zurück" data-icon="prev"></button>
         <button type="button" class="np-ctrl np-ctrl-play" id="npFullPlay" data-i18n-title="Abspielen" title="Abspielen" data-icon="play"></button>
         <button type="button" class="np-ctrl" id="npFullNext" data-i18n-title="Vor" title="Vor" data-icon="next"></button>
+        <button type="button" class="np-ctrl np-ctrl-side" id="npFullRep2" data-i18n-title="Wiederholen" title="Wiederholen" data-icon="repeat"></button>
       </div>
       <div class="np-full-volume np-stagger" id="npFullVolume">
         <span data-icon="volume-1" aria-hidden="true"></span>
@@ -1615,6 +1632,7 @@
   <script src="desktop-settings.js"></script>
   <script src="now-playing-full.js"></script>
   <script src="queue-full.js"></script>
+  <script src="home-quick.js"></script>
   <script src="motion.js"></script>
   <script src="anim.js"></script>
   <script src="ui-motion.js"></script>
