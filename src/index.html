@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="update-dialog.css" />
   <link rel="stylesheet" href="extras.css" />
+  <link rel="stylesheet" href="ui-system.css" />
   <script src="theme-boot.js"></script>
   <script src="icons.js"></script>
 </head>
@@ -1505,6 +1506,8 @@
         <button type="button" class="np-round-btn" id="npFullMiniMore" data-icon="more" data-i18n-title="Mehr" title="Mehr" aria-label="Mehr"></button>
       </div>
       <div class="np-full-lyrics" id="npFullLyricsSlot"></div>
+      <!-- Warteschlangen-Modus (queue-full.js): gleiche Bauart wie der Songtext -->
+      <div class="np-full-queue" id="npFullQueueSlot" role="region" data-i18n-aria-label="Warteschlange" aria-label="Warteschlange"></div>
       <div class="np-full-spacer"></div>
       <div class="np-full-meta np-stagger">
         <div class="np-full-text">
@@ -1611,8 +1614,11 @@
   <script src="backup.js"></script>
   <script src="desktop-settings.js"></script>
   <script src="now-playing-full.js"></script>
+  <script src="queue-full.js"></script>
   <script src="motion.js"></script>
   <script src="anim.js"></script>
+  <script src="ui-motion.js"></script>
+  <script src="layout.js"></script>
   <script src="features.js"></script>
   <script src="wrapped.js"></script>
   <script src="shared.js"></script>

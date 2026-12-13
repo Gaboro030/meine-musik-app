@@ -1,0 +1,1006 @@
+/* =====================================================================
+   UI-SYSTEM (v0.6) - eine Schicht fuer Layout und Bewegung
+   ---------------------------------------------------------------------
+   Wird als LETZTE Stylesheet-Datei geladen und gewinnt damit gegen die
+   aelteren Schichten in styles.css/extras.css. Design (Farben, Formen,
+   Schrift) bleibt unangetastet - hier stehen nur:
+     1. Bewegungs-Takt: drei Dauern, drei Kurven. Ueberall dieselben.
+     2. Layout aus gemessenen Hoehen (layout.js) statt fester Pixel.
+     3. Text bleibt in seinem Kasten.
+     4. Einheitliches Ein-/Ausblenden fuer jedes Overlay.
+     5. Einheitliches Feedback fuer Knoepfe, Zeilen, Karten.
+   ===================================================================== */
+
+/* ---------- 1. Takt ---------- */
+:root {
+  --m-fast: 140ms;   /* Hover, Druck, kleine Umschalter */
+  --m-base: 240ms;   /* Popover, Menues, Dialoge, Ansichten */
+  --m-slow: 340ms;   /* Blaetter von unten, Seitenpanels, Vollbild */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-pop: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* alte Namen zeigen auf denselben Takt */
+  --dur-fast: var(--m-fast);
+  --dur-base: var(--m-base);
+  --dur-slow: var(--m-slow);
+
+  /* Fallbacks, bis layout.js gemessen hat */
+  --pb-real: 0px;
+  --tabbar-real: 0px;
+}
+
+/* ---------- 2. Layout aus gemessenen Hoehen ---------- */
+
+/* Handy: Inhalt haelt unten genau so viel frei, wie die Player-Leiste
+   wirklich hoch ist (vorher feste 82/96 px - die Leiste war ~180 px). */
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  .app-shell { padding-bottom: 20px; scroll-padding-bottom: 20px; }
+  html.has-player .app-shell,
+  body:has(.player-bar-anchor:not(.player-hidden)) .app-shell {
+    padding-bottom: calc(var(--pb-real) + 24px);
+    scroll-padding-bottom: calc(var(--pb-real) + 24px);
+  }
+  /* "Mehr"-Blatt endet ueber der gemessenen Tab-Leiste */
+  .mobile-more-sheet:not(.hidden) { inset: 0 0 var(--tabbar-real) 0; }
+  .mobile-more-card { max-height: calc(100dvh - var(--tabbar-real) - var(--safe-top, 0px) - 24px); }
+}
+
+/* PC/Tablet: Inhaltsbereich endet genau an der Player-Leiste - keine
+   festen 76/160/185 px mehr je nach Fensterbreite. */
+@media (pointer: fine), (min-width: 901px) and (min-height: 501px) {
+  html.has-player .app-shell,
+  body:has(.player-bar-anchor:not(.player-hidden)) .app-shell {
+    height: calc(100dvh - var(--pb-real, 76px));
+  }
+}
+
+/* Schwebende Hinweise sitzen immer ueber Player- und Tab-Leiste */
+.player-toast, .undo-toast, .upload-toast {
+  bottom: calc(var(--pb-real) + var(--tabbar-real) + 16px + var(--safe-bottom, 0px));
+  max-width: min(560px, calc(100vw - 32px));
+}
+
+/* ---------- 3. Text bleibt im Kasten ---------- */
+.track-text, .track-title-cell, .player-bar-left, .pb-meta,
+.playlist-item, .playlist-item > *, .card, .card > *, .fy-tile > *, .sp-card > * {
+  min-width: 0;
+}
+.track-title, .track-artist, .track-text > *, #pbTitle, #pbArtist,
+.playlist-item-name, .playlist-item-meta, .add-to-playlist-item {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.card-title, .fy-tile h3, .fy-tile strong, .sp-card h3, .sp-card strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+h1, h2, h3, .modal h2, .rs-head h3 { overflow-wrap: anywhere; }
+.modal, .reson-sheet-card, .mobile-more-card, .eq-popover, .sidebar-tool-popover, .queue-panel {
+  max-width: calc(100vw - 16px);
+}
+img, video, canvas { max-width: 100%; }
+
+/* ---------- 4. Overlays: alle gleich ----------
+   Hintergrund blendet weich, der Inhalt kommt mit einer kleinen Bewegung.
+   Rein: --m-base/--m-slow mit --ease-out. Raus: --m-fast mit --ease-in.
+   .hidden setzt display:none; "allow-discrete" laesst das Ausblenden
+   vorher zu Ende laufen, @starting-style gibt den Startwert beim Oeffnen. */
+.modal-overlay, .downloader-overlay, .lyrics-overlay, .visualizer-overlay, .video-overlay,
+.dropzone-overlay, .mobile-more-sheet, .queue-panel, .eq-popover, .sidebar-tool-popover {
+  transition:
+    opacity var(--m-base) var(--ease-out),
+    transform var(--m-base) var(--ease-out),
+    display var(--m-base) allow-discrete,
+    overlay var(--m-base) allow-discrete;
+}
+.modal-overlay.hidden, .downloader-overlay.hidden, .lyrics-overlay.hidden, .visualizer-overlay.hidden,
+.video-overlay.hidden, .dropzone-overlay.hidden, .mobile-more-sheet.hidden, .queue-panel.hidden,
+.eq-popover.hidden, .sidebar-tool-popover.hidden {
+  opacity: 0;
+  transition-duration: var(--m-fast);
+  transition-timing-function: var(--ease-in);
+}
+@starting-style {
+  .modal-overlay:not(.hidden), .downloader-overlay:not(.hidden), .lyrics-overlay:not(.hidden),
+  .visualizer-overlay:not(.hidden), .video-overlay:not(.hidden), .dropzone-overlay:not(.hidden),
+  .mobile-more-sheet:not(.hidden), .queue-panel:not(.hidden), .eq-popover:not(.hidden),
+  .sidebar-tool-popover:not(.hidden) {
+    opacity: 0;
+  }
+}
+
+/* Dialoge: heben sich leicht an */
+.modal-overlay .modal { transition: transform var(--m-base) var(--ease-pop); }
+.modal-overlay.hidden .modal { transform: translateY(8px) scale(0.97); transition: transform var(--m-fast) var(--ease-in); }
+@starting-style { .modal-overlay:not(.hidden) .modal { transform: translateY(8px) scale(0.97); } }
+
+/* Popover: wachsen aus ihrem Ausloeser */
+.eq-popover.hidden, .sidebar-tool-popover.hidden { transform: translateY(6px) scale(0.96); }
+@starting-style {
+  .eq-popover:not(.hidden), .sidebar-tool-popover:not(.hidden) { transform: translateY(6px) scale(0.96); }
+}
+
+/* Seitenpanels: vom Rand */
+.queue-panel { transition-duration: var(--m-slow); }
+.queue-panel.hidden { transform: translateX(24px); }
+@starting-style { .queue-panel:not(.hidden) { transform: translateX(24px); } }
+.downloader-overlay { transition-duration: var(--m-slow); }
+.downloader-overlay.hidden { transform: translateY(12px); }
+@starting-style { .downloader-overlay:not(.hidden) { transform: translateY(12px); } }
+
+/* "Mehr"-Blatt: Hintergrund blendet, Karte gleitet - auch beim Schliessen */
+.mobile-more-sheet:not(.hidden) { animation: none; }
+.mobile-more-card { animation: none; transition: transform var(--m-slow) var(--ease-pop); }
+.mobile-more-sheet.hidden .mobile-more-card { transform: translateY(100%); transition: transform var(--m-base) var(--ease-in); }
+@starting-style { .mobile-more-sheet:not(.hidden) .mobile-more-card { transform: translateY(100%); } }
+
+/* Blaetter aus features.js (Schlaf-Timer, Wecker, ...) im selben Takt */
+.reson-sheet { animation-duration: var(--m-base); animation-timing-function: var(--ease-out); }
+.reson-sheet.closing { animation-duration: var(--m-fast); animation-timing-function: var(--ease-in); }
+.reson-sheet-card { animation-duration: var(--m-slow); animation-timing-function: var(--ease-pop); }
+.reson-sheet.closing .reson-sheet-card { animation-duration: var(--m-fast); animation-timing-function: var(--ease-in); }
+
+/* Per JS erzeugte Menues und Kontextmenues */
+.add-to-playlist-menu, .context-menu, .ctx-menu {
+  animation: ui-pop-in var(--m-base) var(--ease-out);
+  transform-origin: top left;
+}
+
+/* Hinweise */
+.player-toast, .undo-toast {
+  transition: opacity var(--m-base) var(--ease-out), transform var(--m-base) var(--ease-pop);
+}
+
+/* Ansichtswechsel: ein Takt fuer alle Richtungen */
+.view-section { animation-duration: var(--m-slow); animation-timing-function: var(--ease-out); }
+
+/* Nacheinander einblenden (anim.js) und Scroll-Reveal im selben Takt */
+.st-in { animation-duration: var(--m-slow) !important; animation-timing-function: var(--ease-out) !important; }
+.rv-in { animation-duration: var(--m-slow) !important; animation-timing-function: var(--ease-out) !important; }
+
+/* Allgemeines Einblenden (ui-motion.js setzt .ui-enter) */
+.ui-enter { animation: ui-enter var(--m-base) var(--ease-out) both; }
+.ui-pop { animation: ui-pop-in var(--m-base) var(--ease-pop) both; }
+@keyframes ui-enter { from { opacity: 0; transform: translateY(6px); } }
+@keyframes ui-pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.97); } }
+
+/* ---------- 5. Feedback: Knoepfe, Zeilen, Karten ----------
+   Jeder Knopf reagiert gleich: Farbe/Flaeche in --m-fast, beim Druecken
+   leicht kleiner. Vorher hatte jede Knopfart ihre eigene Dauer (0.1s bis
+   0.4s) und manche gar keine. */
+button, [role="button"], .btn, .icon-btn, .nav-item, .tabbar-item, .pb-btn,
+.btn-primary, .btn-secondary, .chip, .pill, select, input[type="text"], input[type="search"] {
+  transition-property: background-color, color, border-color, box-shadow, opacity, transform, scale, filter;
+  transition-duration: var(--m-fast);
+  transition-timing-function: var(--ease-out);
+}
+button:not(:disabled):active, [role="button"]:active, .nav-item:active, .tabbar-item:active {
+  scale: 0.96;
+  transition-duration: 60ms;
+}
+/* Grosse Flaechen druecken sich weniger */
+.card:active, .fy-tile:active, .sp-card:active, .mood-card:active, .playlist-item:active { scale: 0.985; }
+/* Schieberegler, Fortschritt und Tabellenzeilen nicht verkleinern */
+input[type="range"]:active, .track-row:active, .pb-progress:active { scale: none; }
+
+.track-row, .playlist-item, .card, .fy-tile, .sp-card, .mood-card, .add-to-playlist-item, .nav-item {
+  transition:
+    background-color var(--m-fast) var(--ease-out),
+    color var(--m-fast) var(--ease-out),
+    box-shadow var(--m-base) var(--ease-out),
+    transform var(--m-base) var(--ease-out),
+    scale var(--m-fast) var(--ease-out);
+}
+
+:focus-visible {
+  outline: 2px solid var(--sp-green, currentColor);
+  outline-offset: 2px;
+}
+
+/* ---------- Weniger Bewegung ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+  button:active, .card:active, .nav-item:active { scale: none !important; }
+}
+
+/* =====================================================================
+   EINRICHTUNG (setup.js v0.6)
+   ===================================================================== */
+.setup { overflow: hidden; animation: ui-fade-in var(--m-slow) var(--ease-out); }
+.setup.is-closing { animation: ui-fade-out var(--m-base) var(--ease-in) forwards; }
+
+.setup-card {
+  position: relative;
+  width: min(520px, 100%);
+  max-height: calc(100dvh - 32px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 24px 20px;
+  border-radius: 24px;
+  overflow: hidden;
+  animation: setup-card-pop var(--m-slow) var(--ease-pop);
+}
+.setup.is-closing .setup-card { animation: setup-card-leave var(--m-base) var(--ease-in) forwards; }
+@keyframes setup-card-pop { from { opacity: 0; transform: translateY(24px) scale(0.96); } }
+@keyframes setup-card-leave { to { opacity: 0; transform: translateY(16px) scale(0.97); } }
+@keyframes ui-fade-in { from { opacity: 0; } }
+@keyframes ui-fade-out { to { opacity: 0; } }
+
+.setup-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; }
+.setup-count { font-size: 0.8rem; font-weight: 600; color: var(--sp-muted); letter-spacing: 0.02em; }
+.setup-skip {
+  border: 0; background: none; color: var(--sp-muted); font: inherit; font-size: 0.85rem; font-weight: 600;
+  padding: 6px 10px; border-radius: 999px; cursor: pointer;
+}
+.setup-skip:hover { color: var(--sp-text); background: color-mix(in srgb, var(--sp-text) 8%, transparent); }
+
+.setup-progress { display: block; height: 4px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--sp-text) 12%, transparent); }
+.setup-progress i {
+  display: block; height: 100%; width: 100%; border-radius: inherit; background: var(--sp-green);
+  transform-origin: left center; transform: scaleX(0);
+  transition: transform var(--m-slow) var(--ease-pop);
+}
+
+.setup-stage { position: relative; min-height: 0; flex: 1 1 auto; overflow-x: hidden; overflow-y: auto; margin: -8px; padding: 8px; scrollbar-width: thin; }
+.setup-stage.is-moving { overflow: hidden; }
+.setup-body { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.setup-body > * { min-width: 0; }
+.setup-body.is-leaving { position: absolute; inset: 8px 8px auto 8px; }
+.setup-body.is-entering { animation: setup-step-in var(--m-slow) var(--ease-pop) both; }
+.setup-body.is-leaving { animation: setup-step-out var(--m-base) var(--ease-in) forwards; pointer-events: none; }
+@keyframes setup-step-in { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 36px)); } }
+@keyframes setup-step-out { to { opacity: 0; transform: translateX(calc(var(--dir, 1) * -36px)); } }
+/* Inhalte eines neuen Schritts kommen nacheinander */
+.setup-body.is-entering > *, .setup-body.is-first > * { animation: ui-enter var(--m-slow) var(--ease-out) both; }
+.setup-body > *:nth-child(2) { animation-delay: 40ms; }
+.setup-body > *:nth-child(3) { animation-delay: 80ms; }
+.setup-body > *:nth-child(4) { animation-delay: 120ms; }
+.setup-body > *:nth-child(5) { animation-delay: 160ms; }
+.setup-body > *:nth-child(n+6) { animation-delay: 200ms; }
+
+.setup-hero { display: grid; place-items: center start; padding: 4px 0 2px; }
+.setup-logo { width: 76px; height: 76px; border-radius: 20px; animation: setup-logo-in 700ms var(--ease-pop) both, setup-float 5s ease-in-out 800ms infinite; box-shadow: 0 12px 40px color-mix(in srgb, var(--sp-green) 30%, transparent); }
+@keyframes setup-logo-in { from { opacity: 0; transform: scale(0.6) rotate(-12deg); } }
+@keyframes setup-float { 50% { transform: translateY(-4px); } }
+
+.setup-title { margin: 0; font-size: clamp(1.35rem, 4vw, 1.7rem); font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+.setup-text { margin: 0; color: var(--sp-muted); line-height: 1.55; }
+.setup-hint { margin: -4px 0 0; color: var(--sp-muted); font-size: 0.82rem; }
+.setup-label { margin-top: 6px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sp-muted); }
+
+.setup-features { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.setup-feature {
+  display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--sp-text) 5%, transparent);
+  animation: ui-enter var(--m-slow) var(--ease-out) both; animation-delay: calc(200ms + var(--i, 0) * 70ms);
+}
+.setup-feature .ic { width: 22px; height: 22px; color: var(--sp-green); flex: none; }
+.setup-feature span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.setup-feature small { color: var(--sp-muted); font-size: 0.82rem; line-height: 1.4; }
+
+.setup-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.setup-choice {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px;
+  border-radius: 999px; border: 1px solid var(--sp-border); background: var(--sp-elevated); color: var(--sp-text);
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.setup-choice:hover { background: var(--sp-elevated-hover); }
+.setup-choice .ic { width: 18px; height: 18px; flex: none; }
+.setup-choice-text { display: flex; flex-direction: column; align-items: flex-start; text-align: start; min-width: 0; }
+.setup-choice-text small { font-weight: 500; font-size: 0.75rem; color: var(--sp-muted); }
+.setup-choice[aria-checked="true"] { border-color: var(--sp-green); background: color-mix(in srgb, var(--sp-green) 15%, var(--sp-elevated)); }
+.setup-choice[aria-checked="true"] .ic { color: var(--sp-green); }
+.setup-choices.is-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.setup-choices.is-cards .setup-choice { border-radius: 14px; padding: 12px 14px; align-items: flex-start; }
+.setup-choices.is-compact .setup-choice { min-height: 38px; padding: 6px 14px; font-size: 0.88rem; }
+.setup-choices.is-off { opacity: 0.4; pointer-events: none; filter: saturate(0.4); transition: opacity var(--m-base) var(--ease-out), filter var(--m-base) var(--ease-out); }
+
+.setup-swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+.setup-swatch {
+  width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+  border: 2px solid transparent; background: var(--swatch, var(--sp-elevated));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sp-text) 14%, transparent);
+}
+.setup-swatch.is-auto { background: conic-gradient(from 0deg, #d9a866, #1db954, #2f9dff, #a855f7, #ff5ca8, #d9a866); }
+.setup-swatch:hover { scale: 1.08; }
+.setup-swatch[aria-checked="true"] { border-color: var(--sp-text); box-shadow: 0 0 0 3px var(--sp-bg), 0 0 0 5px var(--swatch, var(--sp-text)); scale: 1.06; }
+
+.setup-input { height: 52px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--sp-border); background: var(--sp-elevated); color: var(--sp-text); font: inherit; font-size: 1.05rem; width: 100%; }
+.setup-input:focus-visible { outline: none; border-color: var(--sp-green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sp-green) 30%, transparent); }
+
+.setup-toggle { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; background: var(--sp-elevated); cursor: pointer; }
+.setup-toggle > .ic { width: 22px; height: 22px; color: var(--sp-green); flex: none; }
+.setup-toggle-text { display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; min-width: 0; }
+.setup-toggle small { color: var(--sp-muted); font-size: 0.82rem; line-height: 1.4; }
+.setup-toggle .toggle-switch { flex: none; }
+
+.setup-task {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ic text" "meter meter" "retry retry";
+  align-items: center; gap: 12px 14px; padding: 16px; border-radius: 16px; background: var(--sp-elevated);
+}
+.setup-task-icon { grid-area: ic; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--sp-green) 16%, transparent); color: var(--sp-green); }
+.setup-task-icon .ic { width: 22px; height: 22px; }
+.setup-task[data-state="running"] .setup-task-icon .ic { animation: setup-bob 1.2s ease-in-out infinite; }
+.setup-task[data-state="done"] .setup-task-icon { animation: like-pop-ui 420ms var(--ease-pop); }
+.setup-task[data-state="error"] .setup-task-icon { color: #ff6b6b; background: color-mix(in srgb, #ff6b6b 14%, transparent); }
+@keyframes setup-bob { 50% { transform: translateY(3px); } }
+@keyframes like-pop-ui { 40% { transform: scale(1.18); } }
+.setup-task-text { grid-area: text; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.setup-task-text small { color: var(--sp-muted); font-size: 0.82rem; line-height: 1.4; overflow-wrap: anywhere; }
+.setup-meter { grid-area: meter; height: 6px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--sp-text) 10%, transparent); }
+.setup-meter i { display: block; height: 100%; background: var(--sp-green); border-radius: inherit; transform-origin: left center; transition: transform var(--m-base) var(--ease-out); }
+.setup-task[data-state="running"] .setup-meter i { background-image: linear-gradient(90deg, transparent, color-mix(in srgb, #fff 35%, transparent), transparent); background-size: 200% 100%; animation: setup-shimmer 1.4s linear infinite; }
+@keyframes setup-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.setup-task[data-state="done"] .setup-meter { display: none; }
+.setup-retry { grid-area: retry; justify-self: start; display: none; }
+.setup-task[data-state="error"] .setup-retry { display: inline-flex; }
+
+.setup-actions { display: grid; gap: 10px; }
+.setup-action {
+  display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 16px; text-align: start;
+  border: 1px solid var(--sp-border); background: var(--sp-elevated); color: var(--sp-text); font: inherit; cursor: pointer;
+  animation: ui-enter var(--m-slow) var(--ease-out) both; animation-delay: calc(120ms + var(--i, 0) * 70ms);
+}
+.setup-action:hover { background: var(--sp-elevated-hover); border-color: color-mix(in srgb, var(--sp-green) 50%, var(--sp-border)); }
+.setup-action > .ic { width: 26px; height: 26px; color: var(--sp-green); flex: none; }
+.setup-action > span:not(.setup-action-arrow) { display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; min-width: 0; }
+.setup-action small { color: var(--sp-muted); font-size: 0.82rem; }
+.setup-action-arrow { color: var(--sp-muted); transition: transform var(--m-base) var(--ease-out), color var(--m-fast); }
+.setup-action:hover .setup-action-arrow { transform: translateX(4px); color: var(--sp-text); }
+
+.setup-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.setup-foot .btn-primary, .setup-foot .btn-secondary { min-height: 46px; padding: 0 26px; }
+.setup-foot .setup-next { margin-left: auto; }
+.setup-back.is-hidden { visibility: hidden; }
+
+@media (max-width: 560px) {
+  .setup { place-items: end center; padding: 0; }
+  .setup-card { width: 100%; max-height: 92dvh; border-radius: 24px 24px 0 0; padding: 18px 18px calc(var(--safe-bottom, 0px) + 16px); animation-name: setup-sheet-up; }
+  .setup.is-closing .setup-card { animation-name: setup-sheet-down; }
+  @keyframes setup-sheet-up { from { transform: translateY(100%); } }
+  @keyframes setup-sheet-down { to { transform: translateY(100%); } }
+  .setup-foot .btn-primary { flex: 1 1 auto; }
+}
+
+/* =====================================================================
+   MEHR BEWEGUNG (v0.6)
+   Ueberall dieselbe ruhige Sprache: kleine Wege (2-8 px), --m-* Takt,
+   keine Glanz- oder Weichzeichner-Effekte. Alles ueber transform/
+   opacity/translate/scale, damit es auch am Handy fluessig bleibt.
+   ===================================================================== */
+
+/* Ansichten: Inhalt kommt Abschnitt fuer Abschnitt (startet bei jedem
+   Oeffnen neu, weil die Ansicht vorher display:none war). :where() haelt
+   die Spezifitaet bei 0 - eigene Animationen gewinnen immer. */
+:where(.view-section) > :where(*) { animation: ui-enter var(--m-slow) var(--ease-out) both; }
+:where(.view-section) > :where(:nth-child(2)) { animation-delay: 50ms; }
+:where(.view-section) > :where(:nth-child(3)) { animation-delay: 100ms; }
+:where(.view-section) > :where(:nth-child(4)) { animation-delay: 150ms; }
+:where(.view-section) > :where(:nth-child(n+5)) { animation-delay: 200ms; }
+
+/* Leerer Zustand: Symbol schwebt leicht */
+.empty-icon .ic, .dropzone-icon .ic { animation: ui-float 4s ease-in-out infinite; }
+@keyframes ui-float { 50% { translate: 0 -5px; } }
+.empty-state > * { animation: ui-enter var(--m-slow) var(--ease-out) both; }
+.empty-state > :nth-child(2) { animation-delay: 60ms; }
+.empty-state > :nth-child(3) { animation-delay: 120ms; }
+.empty-state > :nth-child(n+4) { animation-delay: 180ms; }
+
+/* Karten heben sich beim Ueberfahren (translate, damit die Neigung aus
+   anim.js ueber transform unberuehrt bleibt) */
+@media (hover: hover) and (pointer: fine) {
+  .card, .sp-card, .fy-tile, .mood-card {
+    transition: translate var(--m-base) var(--ease-out), box-shadow var(--m-base) var(--ease-out),
+      background-color var(--m-fast) var(--ease-out), scale var(--m-fast) var(--ease-out);
+  }
+  .card:hover, .sp-card:hover, .fy-tile:hover, .mood-card:hover {
+    translate: 0 -3px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  }
+  .card img, .card .card-cover, .sp-card img { transition: scale var(--m-slow) var(--ease-out); }
+  .card:hover img, .card:hover .card-cover { scale: 1.03; }
+
+  /* Seitenleiste: Eintrag rueckt leicht nach rechts */
+  .playlist-item > *, .nav-item .ic { transition: translate var(--m-base) var(--ease-out), color var(--m-fast) var(--ease-out); }
+  .playlist-item:hover > *:not(img):not(.playlist-thumb) { translate: 2px 0; }
+  .nav-item:hover .ic { translate: 0 -1px; }
+
+  /* Titelzeilen: Cover waechst leicht, Text ruckt mit */
+  .track-row .track-thumb { transition: scale var(--m-base) var(--ease-out), box-shadow var(--m-base) var(--ease-out); }
+  .track-row:hover .track-thumb { scale: 1.06; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); }
+
+  /* Symbol-Knoepfe */
+  .icon-btn .ic, .pb-btn .ic, .icon-btn svg, .pb-btn svg { transition: scale var(--m-fast) var(--ease-out), translate var(--m-fast) var(--ease-out); }
+  .icon-btn:hover .ic, .pb-btn:hover .ic, .icon-btn:hover > svg, .pb-btn:hover > svg { scale: 1.1; }
+
+  /* Hauptknoepfe heben sich minimal */
+  .btn-primary:not(:disabled):hover, .btn-secondary:not(:disabled):hover { translate: 0 -1px; }
+  .btn-primary, .btn-secondary { transition-property: background-color, color, border-color, box-shadow, opacity, transform, scale, translate; }
+}
+
+/* Schalter: Knopf federt hinueber, Flaeche blendet */
+.toggle-switch { transition: background-color var(--m-base) var(--ease-out), box-shadow var(--m-fast) var(--ease-out); }
+.toggle-switch::after { transition: transform var(--m-base) var(--ease-pop), width var(--m-fast) var(--ease-out); }
+.toggle-switch:active::after { width: 22px; }
+.toggle-switch.active:active::after { transform: translateX(16px); }
+
+/* Haekchen ploppen */
+input[type="checkbox"] { transition: scale var(--m-fast) var(--ease-out); }
+input[type="checkbox"]:checked { animation: ui-check var(--m-base) var(--ease-pop); }
+@keyframes ui-check { 50% { scale: 1.2; } }
+
+/* Fortschrittslinie: wird beim Ueberfahren dicker, Griff waechst */
+.pb-progress-track { transition: height var(--m-fast) var(--ease-out), transform var(--m-fast) var(--ease-out); }
+.pb-progress-handle { transition: scale var(--m-base) var(--ease-pop), opacity var(--m-fast) var(--ease-out); }
+.pb-progress-wrap:hover .pb-progress-handle, .pb-progress-wrap:focus-visible .pb-progress-handle { scale: 1.25; }
+input[type="range"] { transition: opacity var(--m-fast) var(--ease-out); }
+input[type="range"]::-webkit-slider-thumb { transition: transform var(--m-base) var(--ease-pop); }
+input[type="range"]:hover::-webkit-slider-thumb, input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.2); }
+
+/* Eingabefelder: Rahmen und Ring blenden weich */
+input[type="text"], input[type="search"], input[type="url"], input[type="number"], textarea, select, .search-bar {
+  transition: border-color var(--m-fast) var(--ease-out), box-shadow var(--m-base) var(--ease-out), background-color var(--m-fast) var(--ease-out);
+}
+:focus-visible { transition: outline-offset var(--m-fast) var(--ease-out); }
+
+/* Aktive Punkte in Leisten wechseln weich */
+.tabbar-item, .tabbar-item .ic, .settings-nav button, .te-tab, .seg-btn, [role="radio"], [role="tab"] {
+  transition: color var(--m-base) var(--ease-out), background-color var(--m-base) var(--ease-out),
+    border-color var(--m-base) var(--ease-out), scale var(--m-fast) var(--ease-out), translate var(--m-base) var(--ease-pop);
+}
+.tabbar-item.active .ic { translate: 0 -2px; }
+
+/* Bilder blenden ein, sobald sie geladen sind (ui-motion.js setzt .ui-img-wait) */
+img.ui-img-wait { opacity: 0; }
+img.ui-img-in { animation: ui-img-in var(--m-slow) var(--ease-out); }
+@keyframes ui-img-in { from { opacity: 0; scale: 1.02; } }
+
+/* Nacheinander (ui-motion.js fuer Listen, die anim.js nicht kennt) */
+.ui-stagger { animation: ui-enter var(--m-slow) var(--ease-out) both; animation-delay: calc(var(--ui-i, 0) * 28ms); }
+
+/* Wert-Aenderung (z. B. Zaehler): kurzes Aufleuchten */
+.ui-bump { animation: ui-bump var(--m-base) var(--ease-pop); }
+@keyframes ui-bump { 40% { scale: 1.08; } }
+
+/* Hinweise: kommen federnd von unten */
+.player-toast.show, .undo-toast.show { animation: ui-toast-in var(--m-slow) var(--ease-pop); }
+@keyframes ui-toast-in { from { opacity: 0; translate: 0 14px; scale: 0.96; } }
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.view-section) > :where(*), .empty-state > *, .ui-stagger, img.ui-img-in, .empty-icon .ic { animation: none !important; }
+  img.ui-img-wait { opacity: 1; }
+  .card:hover, .sp-card:hover, .fy-tile:hover, .mood-card:hover, .playlist-item:hover > *, .btn-primary:hover, .btn-secondary:hover { translate: none !important; }
+}
+
+/* =====================================================================
+   HANDY: KOMPAKTE PLAYER-LEISTE (v0.6)
+   Eine Zeile wie bei grossen Musik-Apps: Cover, Titel/Interpret,
+   Zurueck/Play/Weiter. Darunter eine duenne Fortschrittslinie. Alles
+   andere (Zufall, Wiederholen, Herz, Warteschlange, Zeitleiste) liegt im
+   Vollbild-Player - Tippen auf die Leiste oeffnet ihn. Vorher war die
+   Leiste ~180 px hoch, jetzt 64 px.
+   ===================================================================== */
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  :root { --mobile-player-bar-h: 64px; }
+  html .player-bar-anchor .player-bar:not(.party-guest-bar) {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "left center";
+    align-items: center;
+    gap: 6px;
+    min-height: 64px;
+    height: 64px;
+    padding: 0 6px 0 8px;
+    margin: 0 8px;
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  html .player-bar:not(.party-guest-bar) .player-bar-left {
+    grid-area: left;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    width: auto;
+  }
+  html .player-bar:not(.party-guest-bar) .pb-cover { width: 46px; height: 46px; border-radius: 8px; flex: none; }
+  html .player-bar:not(.party-guest-bar) .pb-info { min-width: 0; flex: 1 1 auto; gap: 2px; }
+  html .player-bar:not(.party-guest-bar) .pb-title { font-size: 0.95rem; }
+  html .player-bar:not(.party-guest-bar) .pb-artist { font-size: 0.82rem; }
+  html .player-bar:not(.party-guest-bar) :is(#pbLike, #pbLyrics, #pbVideo, #pbQueue, #pbNextUp, .pb-quality, .pb-badge, [class*="quality-badge"]) { display: none !important; }
+
+  html .player-bar:not(.party-guest-bar) .player-bar-center { grid-area: center; display: flex; width: auto; max-width: none; }
+  html .player-bar:not(.party-guest-bar) .pb-controls { gap: 0; }
+  html .player-bar:not(.party-guest-bar) :is(#pbShuffle, #pbRepeat) { display: none !important; }
+  html .player-bar:not(.party-guest-bar) .pb-controls .pb-btn:not(.pb-play) { width: 44px; height: 44px; }
+  html .player-bar:not(.party-guest-bar) .pb-controls .pb-btn .ic { width: 22px; height: 22px; }
+  html .player-bar:not(.party-guest-bar) .pb-controls .pb-play { width: 44px; height: 44px; margin: 0 2px; }
+  html .player-bar:not(.party-guest-bar) .player-bar-right { display: none !important; }
+
+  /* Fortschritt als Linie am unteren Rand, nur Anzeige */
+  html .player-bar:not(.party-guest-bar) .pb-scrubber {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 0;
+    height: 2px;
+    margin: 0;
+    padding: 0;
+    pointer-events: none;
+  }
+  html .player-bar:not(.party-guest-bar) .pb-scrubber .pb-time,
+  html .player-bar:not(.party-guest-bar) .pb-scrubber :is(canvas, svg, .pb-progress-handle) { display: none !important; }
+  html .player-bar:not(.party-guest-bar) .pb-progress-wrap { height: 2px; width: 100%; padding: 0; margin: 0; }
+  html .player-bar:not(.party-guest-bar) .pb-progress-track { height: 2px !important; border-radius: 2px; background: color-mix(in srgb, var(--sp-text) 18%, transparent); }
+  html .player-bar:not(.party-guest-bar) .pb-progress-bar { height: 2px !important; border-radius: 2px; }
+
+  /* Etwas ueber der Tab-Leiste */
+  .player-bar-anchor { margin-bottom: 6px; }
+}
+
+/* =====================================================================
+   WARTESCHLANGE IM VOLLBILD-PLAYER (queue-full.js)
+   Gleiche Bauart wie der Songtext-Modus: Cover/Titel klein oben, Liste
+   im Platz dazwischen, Fortschritt und Steuerung bleiben unten.
+   ===================================================================== */
+.np-full-queue { display: none; }
+.np-full.queue-mode .np-full-art { opacity: 0; pointer-events: none; }
+.np-full.queue-mode .np-full-spacer,
+.np-full.queue-mode .np-full-meta,
+.np-full.queue-mode .np-full-upnext,
+.np-full.queue-mode .np-full-lyrics { display: none; }
+.np-full.queue-mode .np-full-mini { display: flex; align-items: center; gap: 14px; margin: 6px 0 4px; }
+.np-full.queue-mode .np-full-queue {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 4px -8px 0;
+  animation: ui-enter var(--m-slow) var(--ease-out) both;
+}
+.np-full.queue-mode .np-full-controls { margin: 10px 0 8px; }
+@media (max-height: 680px) { .np-full.queue-mode .np-full-volume { display: none; } }
+
+.nq-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 28px), transparent 100%);
+  padding: 8px 8px 24px;
+}
+.nq-scroll::-webkit-scrollbar { display: none; }
+.nq-list { display: flex; flex-direction: column; gap: 18px; }
+.nq-head {
+  margin: 0 0 6px;
+  padding: 0 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--np-muted, rgba(255, 255, 255, 0.6));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nq-body { display: flex; flex-direction: column; gap: 2px; }
+.nq-empty { margin: 0; padding: 6px; color: var(--np-muted, rgba(255, 255, 255, 0.6)); font-size: 0.9rem; line-height: 1.5; }
+.nq-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 2px 8px 6px;
+  border-radius: 12px;
+  color: #fff;
+  cursor: pointer;
+  touch-action: pan-y;
+  transition: background-color var(--m-fast) var(--ease-out);
+}
+.nq-row:hover { background: rgba(255, 255, 255, 0.07); }
+.nq-row:active:not(.is-dragging) { background: rgba(255, 255, 255, 0.1); }
+.nq-cover { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; background: rgba(255, 255, 255, 0.08); }
+.nq-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nq-text b { font-size: 0.98rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nq-text span { font-size: 0.85rem; color: var(--np-muted, rgba(255, 255, 255, 0.6)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nq-btn {
+  width: 40px; height: 44px; display: grid; place-items: center;
+  border: 0; background: none; color: var(--np-muted, rgba(255, 255, 255, 0.6)); border-radius: 10px; cursor: pointer;
+}
+.nq-btn .ic { width: 20px; height: 20px; }
+.nq-btn:hover { color: #fff; }
+.nq-del { opacity: 0.7; }
+.nq-grip { cursor: grab; touch-action: none; }
+.nq-grip:active { cursor: grabbing; }
+.nq-row.is-dragging {
+  z-index: 3;
+  background: rgba(40, 40, 40, 0.96);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+  transition: none;
+  cursor: grabbing;
+}
+.nq-row.is-dragging .nq-grip { color: #fff; }
+.nq-list.is-sorting .nq-row:not(.is-dragging) { pointer-events: none; }
+html[data-theme-mode="light"] .nq-row.is-dragging { background: rgba(250, 250, 250, 0.96); }
+
+/* Seitenleiste: Playlist ziehen */
+.playlist-item.is-dragging {
+  position: relative;
+  z-index: 5;
+  background: var(--sp-elevated-hover, rgba(255, 255, 255, 0.1));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  scale: 1.02;
+  cursor: grabbing;
+  transition: scale var(--m-fast) var(--ease-out), box-shadow var(--m-fast) var(--ease-out);
+}
+.playlist-list.is-sorting { user-select: none; cursor: grabbing; }
+.playlist-list.is-sorting .playlist-item:not(.is-dragging) { pointer-events: none; }
+
+/* =====================================================================
+   EIN GUSS (v0.6) - gemeinsame Masse fuer alles
+   Vorher: 15 verschiedene Eckenradien, jedes Fenster/Blatt/Menue mit
+   eigenem Schatten, Rahmen und Titel. Jetzt eine Familie:
+     Ecken    --r-xs 6 (Cover klein) / --r-sm 10 (Felder, Zeilen)
+              --r-md 14 (Karten, Menues) / --r-lg 20 (Fenster, Blaetter)
+     Flaechen alle schwebenden Teile: --sp-elevated, Haarlinie, ein Schatten
+     Titel    Ansicht / Abschnitt / Fenster - drei Stufen
+   Glas-Themes (html.glass-on ...) sind spezifischer und bleiben unberuehrt.
+   ===================================================================== */
+:root {
+  --r-xs: 6px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+  --radius-sm: var(--r-xs);
+  --radius-md: var(--r-sm);
+  --radius-lg: var(--r-md);
+  --hairline: 1px solid color-mix(in srgb, var(--sp-text) 9%, transparent);
+  --shadow-float: 0 18px 50px rgba(0, 0, 0, 0.38), 0 2px 8px rgba(0, 0, 0, 0.18);
+  --space-section: 32px;
+}
+
+/* --- Schwebende Flaechen: Fenster, Blaetter, Menues, Popover --- */
+.modal, .reson-sheet-card, .eq-popover, .sidebar-tool-popover, .add-to-playlist-menu,
+.mobile-more-card, .setup-card, .context-menu, .ctx-menu, .upd-card {
+  background: var(--sp-elevated);
+  border: var(--hairline);
+  box-shadow: var(--shadow-float);
+}
+.modal, .reson-sheet-card, .setup-card, .upd-card { border-radius: var(--r-lg); }
+.eq-popover, .sidebar-tool-popover, .add-to-playlist-menu, .context-menu, .ctx-menu { border-radius: var(--r-md); }
+.queue-panel { border-radius: var(--r-lg); border: var(--hairline); box-shadow: var(--shadow-float); }
+@media (max-width: 900px) and (pointer: coarse) {
+  .mobile-more-card { border-radius: var(--r-lg) var(--r-lg) 0 0; border-bottom: 0; }
+}
+.modal-overlay, .reson-sheet { background: rgba(0, 0, 0, 0.55); }
+
+/* Titelzeilen der Fenster/Blaetter: gleiche Groesse, gleiche Schliessen-Knoepfe */
+.modal-header h2, .modal-header h3, .rs-head h3, .queue-panel-header h3, .queue-panel h3:first-child {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  margin: 0;
+}
+.modal-close, .rs-close, .queue-panel-close, .lyrics-close, .downloader-close, .visualizer-close {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  display: inline-grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--sp-text) 7%, transparent);
+  border: 0;
+  color: var(--sp-text);
+  flex: none;
+}
+.modal-close:hover, .rs-close:hover, .queue-panel-close:hover, .lyrics-close:hover, .downloader-close:hover, .visualizer-close:hover {
+  background: color-mix(in srgb, var(--sp-text) 13%, transparent);
+}
+.eq-popover-title, .settings-section-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sp-muted);
+}
+
+/* --- Ansichts- und Abschnittstitel --- */
+.library-heading, .view-title, #homeView > h1, .home-greeting {
+  font-size: clamp(1.6rem, 3.2vw, 2.1rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+.home-section-title, .section-title, .playlist-recs h2, .playlist-recs h3 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+#homeView .home-section + .home-section { margin-top: var(--space-section); }
+
+/* --- Knoepfe: Pillen in zwei Groessen, gleiche Schrift --- */
+.btn-primary, .btn-secondary {
+  border-radius: var(--r-pill);
+  min-height: 40px;
+  padding-inline: 20px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  letter-spacing: 0;
+}
+.btn-secondary {
+  background: color-mix(in srgb, var(--sp-text) 6%, transparent);
+  border: var(--hairline);
+  color: var(--sp-text);
+}
+.btn-secondary:not(:disabled):hover { background: color-mix(in srgb, var(--sp-text) 11%, transparent); }
+.icon-btn, .nav-arrow, .recs-refresh-btn, .np-round-btn { border-radius: var(--r-pill); }
+
+/* --- Felder --- */
+.modal-input, .setup-input, .playlist-search-input, .playlist-sort-select, .search-bar,
+input[type="text"]:not(.nq-input), input[type="search"], input[type="url"], select, textarea {
+  border-radius: var(--r-sm);
+}
+.search-bar { border-radius: var(--r-pill); }
+.modal-input, .playlist-search-input, .playlist-sort-select {
+  min-height: 42px;
+  background: color-mix(in srgb, var(--sp-text) 5%, transparent);
+  border: var(--hairline);
+}
+.modal-input:focus-visible, .playlist-search-input:focus-visible, .setup-input:focus-visible {
+  outline: none;
+  border-color: var(--sp-green);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sp-green) 25%, transparent);
+}
+
+/* --- Karten --- */
+.card, .sp-card, .fy-tile, .mood-card, .stats-card { border-radius: var(--r-md); }
+.card img, .card .card-cover { border-radius: var(--r-sm); }
+
+/* --- Zeilen: Listen, Menues, Seitenleiste --- */
+.playlist-item, .nav-item, .add-to-playlist-item, .queue-row, .nq-row, .np-menu-item, .mobile-more-card .nav-item {
+  border-radius: var(--r-sm);
+}
+.playlist-item-cover, .track-thumb, .queue-row img, .nq-cover, .pb-cover, .np-full-mini-cover { border-radius: var(--r-xs); }
+.add-to-playlist-item, .np-menu-item { min-height: 44px; }
+
+/* --- Schalter, Chips, Segmente --- */
+.rs-chip, .te-chip, .chip, .pill, .seg-btn, .lang-switch-btn, .setup-choice { border-radius: var(--r-pill); }
+.toggle-switch { border-radius: var(--r-pill); }
+
+/* --- Abzeichen --- */
+.queue-row-source-badge, .np-bottom-badge, .badge { border-radius: var(--r-pill); }
+
+/* --- Ruhigere Trennlinien ueberall gleich --- */
+hr, .sidebar-divider, .settings-divider { border: 0; border-top: var(--hairline); }
+
+/* Warteschlange rechts (PC): dieselbe Liste wie im Vollbild */
+.queue-panel { display: flex; flex-direction: column; }
+.queue-panel-list { flex: 1 1 auto; min-height: 0; display: flex; }
+.queue-panel-list .nq-scroll { -webkit-mask-image: none; mask-image: none; padding: 4px 8px 12px; }
+.queue-panel-list .nq-row, .queue-panel-list .nq-text b { color: var(--sp-text); }
+.queue-panel-list .nq-text span, .queue-panel-list .nq-head, .queue-panel-list .nq-empty, .queue-panel-list .nq-btn { color: var(--sp-muted); }
+.queue-panel-list .nq-btn:hover { color: var(--sp-text); }
+.queue-panel-list .nq-row:hover { background: color-mix(in srgb, var(--sp-text) 6%, transparent); }
+.queue-panel-list .nq-row.is-dragging { background: var(--sp-elevated); }
+.queue-panel-list + #queuePanelBody { flex: none; max-height: 40%; overflow-y: auto; }
+.queue-panel-list + #queuePanelBody:empty { display: none; }
+@media (hover: hover) {
+  .queue-panel-list .nq-del, .queue-panel-list .nq-grip { opacity: 0; transition: opacity var(--m-fast) var(--ease-out); }
+  .queue-panel-list .nq-row:hover .nq-del, .queue-panel-list .nq-row:hover .nq-grip,
+  .queue-panel-list .nq-row:focus-within .nq-del, .queue-panel-list .nq-row:focus-within .nq-grip,
+  .queue-panel-list .nq-row.is-dragging .nq-grip { opacity: 1; }
+}
+
+/* =====================================================================
+   HANDY: KEINE SCHWEBENDEN FENSTER (v0.6)
+   Am Handy ist alles eine eigene Seite oder ein Blatt, das fest am unteren
+   Rand sitzt - nichts schwebt mehr mittig ueber dem Inhalt.
+   - Seiten: Musik hinzufuegen, Einstellungen, Equalizer, Sync, Tastatur,
+     Songtext-Fenster, Warteschlange. Eigener Hintergrund, Kopf oben,
+     kommt von rechts wie eine Unterseite.
+   - Blaetter (kurze Abfragen): Bestaetigen, Umbenennen, Sync-Code.
+   ===================================================================== */
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+
+  /* --- Musik hinzufuegen: eigene Seite ueber der Tab-Leiste --- */
+  .downloader-overlay.downloader-view:not(.hidden) {
+    position: fixed;
+    inset: 0 0 var(--tabbar-real) 0;
+    z-index: 440; /* unter Player-Leiste (445) und Tab-Leiste */
+    display: flex;
+    flex-direction: column;
+    background: var(--sp-bg);
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+    padding: var(--safe-top, 0px) var(--safe-right, 0px) 0 var(--safe-left, 0px);
+  }
+  html.glass-on .downloader-overlay.downloader-view:not(.hidden) { background: var(--sp-black, #000); }
+  .downloader-view .add-scroll { padding: 8px 16px calc(var(--pb-real) + 28px); }
+  .downloader-view .add-head { position: sticky; top: 0; z-index: 2; padding-block: 10px; background: inherit; }
+  .downloader-view .add-title { font-size: 1.5rem; }
+
+  /* --- Grosse Fenster werden Seiten --- */
+  .modal-overlay:not(#confirmModal):not(#renameModal):not(#syncCodeModal) {
+    padding: 0;
+    align-items: stretch;
+    justify-content: stretch;
+    background: var(--sp-bg);
+  }
+  .modal-overlay:not(#confirmModal):not(#renameModal):not(#syncCodeModal) .modal {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-top: var(--safe-top, 0px);
+    padding-bottom: var(--safe-bottom, 0px);
+    background: var(--sp-bg);
+  }
+  .modal-overlay:not(#confirmModal):not(#renameModal):not(#syncCodeModal) .modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .modal-overlay:not(#confirmModal):not(#renameModal):not(#syncCodeModal) .modal-header {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--sp-bg);
+    padding: 12px 16px;
+    border-bottom: var(--hairline);
+  }
+  /* Seite kommt von rechts, geht nach rechts */
+  .modal-overlay:not(#confirmModal):not(#renameModal):not(#syncCodeModal).hidden .modal { transform: translateX(28px); }
+  @starting-style {
+    .modal-overlay:not(#confirmModal):not(#renameModal):not(#syncCodeModal):not(.hidden) .modal { transform: translateX(28px); }
+  }
+
+  /* --- Kurze Abfragen: Blatt am unteren Rand --- */
+  :is(#confirmModal, #renameModal, #syncCodeModal):not(.hidden) {
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-end;
+  }
+  :is(#confirmModal, #renameModal, #syncCodeModal) .modal {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    border-bottom: 0;
+    padding-bottom: max(var(--safe-bottom, 0px), 12px);
+  }
+  :is(#confirmModal, #renameModal, #syncCodeModal).hidden .modal { transform: translateY(100%); }
+  @starting-style { :is(#confirmModal, #renameModal, #syncCodeModal):not(.hidden) .modal { transform: translateY(100%); } }
+  :is(#confirmModal, #renameModal, #syncCodeModal) .modal-actions { flex-direction: column-reverse; gap: 8px; }
+  :is(#confirmModal, #renameModal, #syncCodeModal) .modal-actions > * { width: 100%; min-height: 48px; }
+
+  /* --- Songtext-Fenster und Warteschlange: ebenfalls Seiten --- */
+  .lyrics-overlay:not(.embedded):not(.hidden), .queue-panel:not(.hidden) {
+    position: fixed;
+    inset: 0 0 var(--tabbar-real) 0;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+    background: var(--sp-bg);
+    padding-top: var(--safe-top, 0px);
+    padding-bottom: calc(var(--pb-real) + 12px);
+    z-index: 440;
+  }
+
+  /* --- Popover aus der Kopfleiste: Blatt am Rand statt schwebend --- */
+  .sidebar-tool-popover:not(.hidden) {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: var(--tabbar-real) !important;
+    top: auto !important;
+    width: auto !important;
+    max-width: none !important;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    border-bottom: 0;
+  }
+  .add-to-playlist-menu {
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    top: auto !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: 70dvh;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    animation: ui-sheet-up var(--m-slow) var(--ease-pop);
+  }
+  @keyframes ui-sheet-up { from { transform: translateY(100%); } }
+
+  /* --- Zu gross am Handy: ruhiger skalieren --- */
+  .library-heading, .view-title, .home-greeting { font-size: 1.6rem; }
+  .home-section-title, .section-title { font-size: 1.1rem; }
+  .playlist-cover { width: 144px; height: 144px; }
+  .playlist-hero { padding: 18px 0 12px; gap: 10px; }
+  .playlist-meta h1 { font-size: 1.4rem; }
+  .playlist-actions { gap: 14px; margin-bottom: 12px; }
+  .fy-tile { padding: 12px; gap: 8px; }
+  .fy-tile h3, .fy-tile strong { font-size: 0.95rem; }
+  .card-grid, #discoverArtistRows .card-grid { gap: 12px; }
+  .card { padding: 8px; }
+  .empty-state h2, .empty-state h1 { font-size: 1.35rem; }
+  .btn-primary, .btn-secondary { min-height: 44px; }
+  #shuffleLibraryBtn { width: auto; }
+  .np-full-title { font-size: 1.35rem; }
+  .np-full-artist { font-size: 1.05rem; }
+}
+
+/* =====================================================================
+   PC: WARTESCHLANGE ALS DRITTE FLAECHE (v0.6)
+   Kein schwebendes Fenster mehr: die Warteschlange steht rechts als
+   eigene Flaeche neben dem Inhalt (gleiche Ecken, gleicher Grund wie die
+   Seitenleiste), der Inhalt rueckt zur Seite.
+   ===================================================================== */
+@media (pointer: fine), (min-width: 901px) and (min-height: 501px) {
+  :root { --queue-w: 340px; }
+  .queue-panel {
+    top: max(var(--shell-gap, 8px), var(--safe-top, 0px));
+    right: max(var(--shell-gap, 8px), var(--safe-right, 0px));
+    bottom: calc(var(--pb-real, 76px) + 0px);
+    width: var(--queue-w);
+    background: var(--sp-bg);
+    border: 0;
+    border-radius: var(--panel-radius, 8px);
+    box-shadow: none;
+    z-index: 30;
+  }
+  html.has-player .queue-panel { bottom: var(--pb-real); }
+  body:not(:has(.player-bar-anchor:not(.player-hidden))) .queue-panel { bottom: var(--shell-gap, 8px); }
+  .app-shell { transition: padding-right var(--m-slow) var(--ease-out); }
+  body:has(#queuePanel:not(.hidden)) .app-shell {
+    padding-right: calc(var(--queue-w) + 2 * var(--shell-gap, 8px));
+  }
+  .queue-panel-header { padding: 14px 12px 6px 16px; border: 0; }
+  .queue-panel.hidden { transform: translateX(24px); }
+}
+@media (max-width: 1100px) and (pointer: fine) {
+  :root { --queue-w: 300px; }
+}
+
+/* Ueberschriften der Rest-Liste (Gaeste, Aehnliche Songs) wie die neuen */
+.queue-section-title {
+  margin: 14px 0 6px;
+  padding: 0 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sp-muted);
+}
+#queuePanelBody .queue-row { margin: 0 8px; padding: 8px 6px; gap: 12px; }
+#queuePanelBody .queue-row img { width: 40px; height: 40px; }
