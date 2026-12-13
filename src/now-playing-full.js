@@ -76,6 +76,11 @@
     setIcon(ui.repeat, mode === "one" ? "repeat-one" : "repeat");
     ui.like.classList.toggle("active", src.like.classList.contains("active"));
     setIcon(ui.like, src.like.classList.contains("active") ? "heart-fill" : "heart");
+    // Zusatztasten der Themes (Herz neben dem Titel, Zufall/Wiederholen in der Steuerreihe)
+    const fav = $("npFullFav"), shuf2 = $("npFullShuf2"), rep2 = $("npFullRep2");
+    if (fav) { fav.classList.toggle("active", src.like.classList.contains("active")); setIcon(fav, src.like.classList.contains("active") ? "heart-fill" : "heart"); }
+    if (shuf2) shuf2.classList.toggle("active", src.shuffle.classList.contains("active"));
+    if (rep2) { rep2.classList.toggle("active", mode !== "off"); setIcon(rep2, mode === "one" ? "repeat-one" : "repeat"); }
     ui.video.classList.toggle("hidden", src.video.classList.contains("hidden"));
     const pl = typeof nowPlayingMeta !== "undefined" && nowPlayingMeta ? nowPlayingMeta.playlist : "";
     ui.context.textContent = pl ? tr("Aus „{name}“", { name: pl }) : tr("Wird gespielt");
@@ -426,6 +431,11 @@
     });
   };
   proxy("npFullPlay", src.play);
+  proxy("npFullFav", src.like);
+  proxy("npFullShuf2", src.shuffle);
+  proxy("npFullRep2", src.repeat);
+  { const hc = $("npFullHeadClose"); if (hc) hc.addEventListener("click", () => close()); }
+  { const hm = $("npFullHeadMore"); if (hm) hm.addEventListener("click", () => openMenu()); }
   proxy("npFullPrev", src.prev);
   proxy("npFullNext", src.next);
   proxy("npFullShuffle", src.shuffle, "menu");

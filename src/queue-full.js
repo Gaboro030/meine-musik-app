@@ -244,6 +244,42 @@
     const api = mountList(slot);
     lists.push({ api, visible: () => on });
 
+    /* Knopfreihe ueber der Warteliste (Apple: Zufall, Wiederholen,
+       Autoplay, AutoMix) - in Reson: Zufall, Wiederholen, Endlos-Radio,
+       DJ-Uebergaenge. Sichtbar nur in den Glas-Themes (theme-styles.css). */
+    const bar = el("div", "nq-modes");
+    const modes = [
+      ["shuffle", "Zufall", () => $("pbShuffle"), () => $("pbShuffle") && $("pbShuffle").classList.contains("active")],
+      ["repeat", "Wiederholen", () => $("pbRepeat"), () => $("pbRepeat") && ($("pbRepeat").dataset.mode || "off") !== "off"],
+      ["radio", "Radio", null, () => !!(window.ResonRadio && window.ResonRadio.on)],
+      ["waveform", "DJ", () => $("djBeatmatchToggleSwitch"), () => localStorage.getItem("djBeatmatchEnabled") === "1"],
+      // Gruenfunk zeigt statt Radio/DJ den Timer (wie Spotifys Warteliste)
+      ["moon", "Timer", null, () => !!(window.ResonSleep && window.ResonSleep.active)],
+    ];
+    const paintModes = () => bar.querySelectorAll(".nq-mode").forEach((b, i) => {
+      const on2 = !!modes[i][3]();
+      b.classList.toggle("active", on2);
+      b.setAttribute("aria-pressed", String(on2));
+    });
+    modes.forEach(([ic, label, target]) => {
+      const b = el("button", "nq-mode nq-mode-" + ic);
+      b.type = "button";
+      b.innerHTML = icon(ic);
+      b.append(el("span", null, tr(label)));
+      b.addEventListener("click", () => {
+        if (ic === "radio") { if (window.ResonRadio) window.ResonRadio.toggle(); }
+        else if (ic === "moon") { if (window.ResonSleep) window.ResonSleep.open(); }
+        else { const t = target(); if (t) t.click(); }
+        setTimeout(paintModes, 60);
+      });
+      bar.append(b);
+    });
+    slot.prepend(bar);
+    const modeObs = new MutationObserver(paintModes);
+    ["pbShuffle", "pbRepeat", "djBeatmatchToggleSwitch"].forEach((id) => { const n = $(id); if (n) modeObs.observe(n, { attributes: true, attributeFilter: ["class", "data-mode", "aria-checked"] }); });
+    document.addEventListener("reson-radio", paintModes);
+    paintModes();
+
     const flip = (fromEl, toEl) => {
       const from = fromEl.getBoundingClientRect();
       const to = toEl.getBoundingClientRect();
@@ -259,6 +295,7 @@
       if (window.ResonFullPlayer && sheet.classList.contains("lyrics-mode")) window.ResonFullPlayer.lyrics(false);
       on = true;
       api.render(true);
+      paintModes();
       const cover = $("npFullCover");
       const coverRect = cover.getBoundingClientRect();
       sheet.classList.add("queue-mode");
