@@ -1074,12 +1074,13 @@ pub async fn download_track(
     let ext = out_ext(&format);
     let out_path = dest_dir.join(format!("{safe_title}.{ext}"));
 
+    let ffmpeg_dir = crate::ffmpeg::ensure(&app, |_| {}).await?;
     let shell = app.shell();
     let attempts = build_attempts(&format, &bitrate, &quality);
     let mut last_err = String::new();
 
     for attempt in &attempts {
-        let args = build_ytdlp_args(&out_template, &video_id, &format, attempt);
+        let args = with_ffmpeg(build_ytdlp_args(&out_template, &video_id, &format, attempt), ffmpeg_dir.as_deref());
         let output = match shell.sidecar("yt-dlp") {
             Ok(cmd) => cmd.args(args).output().await.map_err(|e| e.to_string()),
             Err(e) => Err(e.to_string()),
@@ -1233,6 +1234,14 @@ pub(crate) fn build_ytdlp_args(out_template: &Path, video_id: &str, format: &str
 /// Shell und nimmt die einfachen sonst weg. Die Kommas zerreissen dann den
 /// Filter ("Filter not found") - kein Cover in der MP3, und der Versuch galt
 /// als gescheitert, also lief die ganze Kaskade noch einmal durch.
+/// Haengt `--ffmpeg-location` vorn an, wenn ffmpeg im App-Ordner liegt.
+pub(crate) fn with_ffmpeg(mut args: Vec<String>, dir: Option<&Path>) -> Vec<String> {
+    if let Some(d) = dir {
+        args.splice(0..0, ["--ffmpeg-location".to_string(), d.to_string_lossy().to_string()]);
+    }
+    args
+}
+
 const COVER_CROP_ARGS: &str = "-c:v mjpeg -qmin 1 -qscale:v 3 -vf \"crop='if(gt(ih,iw),iw,ih)':'if(gt(iw,ih),ih,iw)'\"";
 
 /// Laufende Downloads, damit "Abbrechen" den yt-dlp-Prozess beenden kann,
@@ -1400,6 +1409,20 @@ pub async fn download_track_progress(
         attempts.drain(1..attempts.len() - 1);
     }
     let progress_re = regex::Regex::new(r"([\d.]+)%").unwrap();
+
+    // ffmpeg ist Pflicht fuer die Umwandlung. Fehlt es, wird es hier einmalig
+    // eingerichtet - der Titel zeigt solange "ffmpeg wird eingerichtet".
+    let ffmpeg_dir = {
+        let ev = event_name.clone();
+        let app2 = app.clone();
+        crate::ffmpeg::ensure(&app, move |pct| {
+            let _ = app2.emit(&ev, serde_json::json!({
+                "percent": pct, "phase": "preparing",
+                "note": format!("ffmpeg wird einmalig eingerichtet … {pct:.0} %"),
+            }));
+        })
+        .await?
+    };
     let ext = out_ext(&format);
     let out_path = dest_dir.join(format!("{safe_title}.{ext}"));
     let mut last_err = String::new();
@@ -1419,7 +1442,7 @@ pub async fn download_track_progress(
             let _ = app.emit(&event_name, serde_json::json!({ "percent": 0.0, "phase": "retrying", "attempt": i + 1, "note": note }));
         }
 
-        let args = build_ytdlp_args(&out_template, &video_id, &format, attempt);
+        let args = with_ffmpeg(build_ytdlp_args(&out_template, &video_id, &format, attempt), ffmpeg_dir.as_deref());
         let spawned = app.shell().sidecar("yt-dlp").map_err(|e| e.to_string()).and_then(|c| c.args(args).spawn().map_err(|e| e.to_string()));
         let (mut rx, child) = match spawned {
             Ok(v) => v,
@@ -1433,10 +1456,19 @@ pub async fn download_track_progress(
         }
 
         let mut attempt_err: Option<String> = None;
+        // yt-dlps eigene Meldungen sammeln - vorher ging die echte Ursache
+        // verloren und der Nutzer sah nur "beendet mit Code Some(1)".
+        let mut log_tail: std::collections::VecDeque<String> = std::collections::VecDeque::new();
         while let Some(event) = rx.recv().await {
             match event {
                 CommandEvent::Stdout(bytes) | CommandEvent::Stderr(bytes) => {
                     let line = String::from_utf8_lossy(&bytes);
+                    if !line.starts_with("[download]") {
+                        log_tail.push_back(line.trim_end().to_string());
+                        if log_tail.len() > 40 {
+                            log_tail.pop_front();
+                        }
+                    }
                     if let Some(caps) = progress_re.captures(&line) {
                         if let Ok(pct) = caps[1].parse::<f64>() {
                             let phase = if line.contains("ExtractAudio") || line.contains("Merger") || line.contains("VideoConvertor") {
@@ -1453,7 +1485,14 @@ pub async fn download_track_progress(
                 CommandEvent::Error(e) => attempt_err = Some(e),
                 CommandEvent::Terminated(status) => {
                     if status.code != Some(0) {
-                        attempt_err.get_or_insert_with(|| format!("yt-dlp beendet mit Code {:?}", status.code));
+                        let log = log_tail.iter().cloned().collect::<Vec<_>>().join("\n");
+                        attempt_err.get_or_insert_with(|| {
+                            if log.contains("ERROR") {
+                                log
+                            } else {
+                                format!("yt-dlp beendet mit Code {}", status.code.unwrap_or(-1))
+                            }
+                        });
                     }
                 }
                 _ => {}

@@ -231,10 +231,7 @@ fn parse_edge_silence(stderr: &str, total_duration: f64) -> (f64, f64) {
 const SILENCE_THRESHOLD_SECONDS: f64 = 0.5;
 
 async fn ffmpeg_analyze(app: &tauri::AppHandle, path: &Path) -> Result<(f64, f64, f64), String> {
-    use tauri_plugin_shell::ShellExt;
-    let output = app
-        .shell()
-        .command("ffmpeg")
+    let output = crate::ffmpeg::shell_cmd(&app)
         .args([
             "-i",
             &path.to_string_lossy(),
@@ -321,11 +318,8 @@ pub async fn trim_silence(
     }
     let end = (total - trailing).max(leading);
 
-    use tauri_plugin_shell::ShellExt;
     let tmp = full.with_extension("trim_tmp.mp3");
-    let out = app
-        .shell()
-        .command("ffmpeg")
+    let out = crate::ffmpeg::shell_cmd(&app)
         .args([
             "-y",
             "-i",
@@ -488,10 +482,7 @@ fn gain_for(lufs: f64, peak_db: f64) -> f64 {
 }
 
 async fn ffmpeg_loudness(app: &tauri::AppHandle, path: &Path) -> Result<LoudnessEntry, String> {
-    use tauri_plugin_shell::ShellExt;
-    let output = app
-        .shell()
-        .command("ffmpeg")
+    let output = crate::ffmpeg::shell_cmd(&app)
         .args([
             "-nostdin",
             "-i",
@@ -623,10 +614,7 @@ fn parse_audio_bitrate(stderr: &str) -> Option<u32> {
 }
 
 async fn ffmpeg_bitrate(app: &tauri::AppHandle, path: &Path) -> Result<u32, String> {
-    use tauri_plugin_shell::ShellExt;
-    let output = app
-        .shell()
-        .command("ffmpeg")
+    let output = crate::ffmpeg::shell_cmd(&app)
         .args(["-nostdin", "-i", &path.to_string_lossy(), "-f", "null", "-"])
         .output()
         .await
@@ -727,8 +715,12 @@ pub async fn upgrade_track(
 
     let mut last_err = String::new();
     let mut ok = false;
+    let ffmpeg_dir = crate::ffmpeg::ensure(&app, |_| {}).await?;
     for attempt in &crate::commands::build_attempts("mp3", "320", "best") {
-        let args = crate::commands::build_ytdlp_args(&tmp_template, &best.video_id, "mp3", attempt);
+        let args = crate::commands::with_ffmpeg(
+            crate::commands::build_ytdlp_args(&tmp_template, &best.video_id, "mp3", attempt),
+            ffmpeg_dir.as_deref(),
+        );
         let out = match app.shell().sidecar("yt-dlp") {
             Ok(cmd) => cmd.args(args).output().await.map_err(|e| e.to_string()),
             Err(e) => Err(e.to_string()),

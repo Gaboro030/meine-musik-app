@@ -48,6 +48,7 @@ mod mini {
 }
 mod discord;
 mod discovery;
+mod ffmpeg;
 mod duplicates;
 mod health;
 mod hotkeys;
@@ -257,6 +258,8 @@ pub fn run() {
             commands::fetch_thumbnail,
             commands::download_track,
             commands::download_track_progress,
+            ffmpeg::ffmpeg_status,
+            ffmpeg::ffmpeg_prepare,
             commands::cancel_downloads,
             commands::get_stream_url,
             commands::clear_lyrics_cache,
