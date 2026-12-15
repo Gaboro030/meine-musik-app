@@ -80,7 +80,7 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-h1, h2, h3, .modal h2, .rs-head h3 { overflow-wrap: anywhere; }
+h1, h2, h3, .modal h2, .rs-head h3 { overflow-wrap: break-word; }
 .modal, .reson-sheet-card, .mobile-more-card, .eq-popover, .sidebar-tool-popover, .queue-panel {
   max-width: calc(100vw - 16px);
 }
@@ -441,10 +441,9 @@ input[type="checkbox"] { transition: scale var(--m-fast) var(--ease-out); }
 input[type="checkbox"]:checked { animation: ui-check var(--m-base) var(--ease-pop); }
 @keyframes ui-check { 50% { scale: 1.2; } }
 
-/* Fortschrittslinie: wird beim Ueberfahren dicker, Griff waechst */
-.pb-progress-track { transition: height var(--m-fast) var(--ease-out), transform var(--m-fast) var(--ease-out); }
-.pb-progress-handle { transition: scale var(--m-base) var(--ease-pop), opacity var(--m-fast) var(--ease-out); }
-.pb-progress-wrap:hover .pb-progress-handle, .pb-progress-wrap:focus-visible .pb-progress-handle { scale: 1.25; }
+/* Fortschrittslinie: Griff und Linie animiert styles.css selbst (der Griff
+   wird pro Bild per transform verschoben) - hier bewusst nichts mehr, eine
+   zusaetzliche Vergroesserung liess den Kreis beim Ueberfahren springen. */
 input[type="range"] { transition: opacity var(--m-fast) var(--ease-out); }
 input[type="range"]::-webkit-slider-thumb { transition: transform var(--m-base) var(--ease-pop); }
 input[type="range"]:hover::-webkit-slider-thumb, input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.2); }
@@ -1004,3 +1003,145 @@ hr, .sidebar-divider, .settings-divider { border: 0; border-top: var(--hairline)
 }
 #queuePanelBody .queue-row { margin: 0 8px; padding: 8px 6px; gap: 12px; }
 #queuePanelBody .queue-row img { width: 40px; height: 40px; }
+
+/* =====================================================================
+   SUCHE (v0.5.7)
+   ===================================================================== */
+/* Nur das Suchfeld bekommt den Fokus-Ring, nicht noch das Eingabefeld darin */
+.search-bar .search-input:focus, .search-bar .search-input:focus-visible { outline: none !important; box-shadow: none !important; }
+.search-bar:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--sp-green) 55%, transparent); }
+
+/* Handy: Song-Treffer als Liste statt grosser Kacheln */
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  :is(#searchSongsGrid, #searchOnlineGrid).card-grid {
+    display: flex !important;
+    flex-direction: column;
+    gap: 2px;
+  }
+  :is(#searchSongsGrid, #searchOnlineGrid) > .card {
+    position: relative;
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 44px;
+    grid-template-rows: auto auto;
+    column-gap: 12px;
+    align-items: center;
+    padding: 6px 4px;
+    min-height: 64px;
+    background: transparent;
+    border-radius: 10px;
+    box-shadow: none;
+    translate: none !important;
+  }
+  :is(#searchSongsGrid, #searchOnlineGrid) > .card:active { background: color-mix(in srgb, var(--sp-text) 7%, transparent); }
+  :is(#searchSongsGrid, #searchOnlineGrid) .card-cover-wrap {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+    position: static;
+    width: 52px;
+    height: 52px;
+    margin: 0;
+  }
+  :is(#searchSongsGrid, #searchOnlineGrid) .card-cover {
+    width: 52px !important;
+    height: 52px !important;
+    border-radius: 6px !important;
+    aspect-ratio: 1;
+  }
+  :is(#searchSongsGrid, #searchOnlineGrid) .card-title {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: end;
+    margin: 0;
+    font-size: 0.98rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: block;
+    -webkit-line-clamp: unset;
+  }
+  :is(#searchSongsGrid, #searchOnlineGrid) .card-sub {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: start;
+    margin: 0;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Abspielen per Tipp auf die Zeile; "+" bzw. Herunterladen rechts sichtbar */
+  :is(#searchSongsGrid, #searchOnlineGrid) .card-play-btn { display: none !important; }
+  :is(#searchSongsGrid, #searchOnlineGrid) :is(.card-add-btn, .card-download-btn) {
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    translate: 0 -50%;
+    width: 40px;
+    height: 40px;
+    opacity: 1 !important;
+    transform: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--sp-muted);
+  }
+}
+
+/* =====================================================================
+   VOLLBILD: SPITZEN UND LEUCHTEN IM TAKT (v0.5.7)
+   now-playing-full.js zeichnet die Spitzen und setzt --beat/--spike-beat.
+   ===================================================================== */
+.np-spikes {
+  position: absolute;
+  left: 0;
+  bottom: 50%;
+  width: 100%;
+  height: 34px;
+  overflow: visible;
+  pointer-events: none;
+  display: none;
+  z-index: 1;
+}
+.np-full.np-has-spikes .np-spikes { display: block; }
+.np-spikes path {
+  fill: color-mix(in srgb, var(--sp-green) calc(var(--spike-beat, 0) * 100%), #fff);
+  filter: drop-shadow(0 0 calc(var(--spike-beat, 0) * 8px) color-mix(in srgb, var(--sp-green) 70%, transparent));
+}
+/* Leuchten im Takt: eigene Ebene ueber der Linie, damit kein Theme es mit
+   seiner Fuellfarbe ueberdeckt (vorher z. B. bei Gruenfunk unsichtbar) */
+html.beat-glow .np-full .np-full-track::after {
+  content: "";
+  position: absolute;
+  inset: -2px 0;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: var(--beat, 0);
+  box-shadow: 0 0 calc(6px + var(--beat, 0) * 18px) calc(var(--beat, 0) * 3px) color-mix(in srgb, var(--sp-green) 80%, transparent);
+  background: color-mix(in srgb, var(--sp-green) 35%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, #000 var(--np-played, 0%), transparent calc(var(--np-played, 0%) + 1%));
+  mask-image: linear-gradient(90deg, #000 var(--np-played, 0%), transparent calc(var(--np-played, 0%) + 1%));
+}
+html.beat-glow .np-full .np-full-fill {
+  background: color-mix(in srgb, var(--sp-green) calc(var(--beat, 0) * 100%), #fff) !important;
+}
+
+/* Handy: kein Lautstaerkeregler (dafuer gibt es die Tasten am Geraet) -
+   weder in der Leiste noch im Vollbild-Player. */
+@media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
+  .np-full-volume, #npFullVolume, .player-bar .pb-volume-wrap, #pbVolIcon, #pbVolumePercent { display: none !important; }
+  .np-full-controls { margin-bottom: 26px; }
+}
+
+/* Beta-Kennzeichen (Glas-Themes) */
+.beta-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+  color: var(--sp-on-accent, #000);
+  background: var(--sp-green);
+}

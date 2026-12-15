@@ -594,10 +594,10 @@
                   <span class="theme-swatch" style="background:radial-gradient(circle at 35% 35%,#333,#000 60%);border:1px solid #444"></span> AMOLED Deep Black
                 </button>
                 <button type="button" class="theme-option" data-theme="glass-clear">
-                  <span class="theme-swatch theme-swatch-glass"></span> Klarglas
+                  <span class="theme-swatch theme-swatch-glass"></span> Klarglas <span class="beta-badge" data-i18n="Beta">Beta</span>
                 </button>
                 <button type="button" class="theme-option" data-theme="glass-frost">
-                  <span class="theme-swatch theme-swatch-frost"></span> Milchglas
+                  <span class="theme-swatch theme-swatch-frost"></span> Milchglas <span class="beta-badge" data-i18n="Beta">Beta</span>
                 </button>
                 <button type="button" class="theme-option theme-option-custom" data-theme="custom">
                   <span class="theme-swatch" style="background:conic-gradient(#ff004c,#ffb000,#1db954,#00c3ff,#7b2fff,#ff004c)"></span> <span data-i18n="Eigenes Theme">Eigenes Theme</span>
@@ -1538,6 +1538,7 @@
       </button>
       <div class="np-full-progress np-stagger" id="npFullProgress" role="slider" tabindex="0" aria-label="Position im Song" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
         <div class="np-full-track" id="npFullTrack">
+          <svg class="np-spikes" id="npFullSpikes" aria-hidden="true" focusable="false"><path id="npFullSpikesPath"></path></svg>
           <div class="np-full-fill" id="npFullFill"></div>
           <div class="np-full-dot" id="npFullDot"></div>
         </div>

@@ -391,6 +391,10 @@ html[data-theme-name="spotify-green"] #playPlaylistBtn, html[data-theme-name="sp
               runde Glastaste daneben, Profilbild = Mehr
    --------------------------------------------------------------------- */
 .tl-gf, .tl-gl, .tabbar-search, .profile-btn { display: none; }
+/* Staerker als die allgemeine Reiter-Regel (styles.css), sonst taucht die
+   Suche im Reson-Theme als fuenfter Reiter auf und "Mehr" rutscht in eine
+   zweite Zeile. Die Themes mit Suche-Reiter haben spezifischere Regeln. */
+.mobile-tabbar .tabbar-search, .mobile-tabbar .tl-gf, .mobile-tabbar .tl-gl { display: none; }
 .profile-btn {
   width: 36px;
   height: 36px;

@@ -18,8 +18,8 @@
     ["reson", "Reson"],
     ["spotify-green", "Grünfunk"],
     ["amoled-schwarz", "AMOLED"],
-    ["glass-clear", "Klarglas"],
-    ["glass-frost", "Milchglas"],
+    ["glass-clear", "Klarglas (Beta)"],
+    ["glass-frost", "Milchglas (Beta)"],
   ];
   const FONT_OPTS = [
     ["inter", "Standard (Inter)"], ["system", "System"], ["serif", "Serifen (elegant)"],
