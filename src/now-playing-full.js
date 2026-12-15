@@ -108,11 +108,73 @@
   function paint(pct) {
     pct = Math.max(0, Math.min(1, pct || 0));
     ui.fill.style.transform = `scaleX(${pct})`;
+    ui.wrap.style.setProperty("--np-played", (pct * 100).toFixed(2) + "%");
     ui.dot.style.transform = `translate(-50%, -50%) translateX(${pct * ui.track.clientWidth}px)`;
     ui.wrap.setAttribute("aria-valuenow", String(Math.round(pct * 100)));
   }
   let raf = 0;
   let lastBeat = -1;
+
+  /* Spitzen im Takt auch im Vollbild: dieselben Takt-Daten wie die Leiste
+     (player.js: beatBuf, spikesWaveAt, spikeBeat), eigene Feder je Strich,
+     weil die Linie hier breiter ist. Nur auf dem gespielten Teil. */
+  const fsSvg = $("npFullSpikes");
+  const fsPath = $("npFullSpikesPath");
+  let fsPos = new Float32Array(0), fsVel = new Float32Array(0), fsLast = 0;
+  function spikesOn() {
+    return typeof beatSpikesEnabled !== "undefined" && beatSpikesEnabled && !(typeof progressStyle !== "undefined" && progressStyle === "wave");
+  }
+  function drawFsSpikes(freq, pct) {
+    if (!fsSvg || !fsPath) return false;
+    const w = fsSvg.clientWidth, h = fsSvg.clientHeight;
+    if (!w || !h) return false;
+    fsSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    const now = performance.now();
+    const dt = fsLast ? Math.min(4, (now - fsLast) / 16.667) : 1;
+    fsLast = now;
+    const pitch = 9, half = 2.2, maxLen = h - 2;
+    const played = Math.max(0, Math.min(1, pct || 0)) * w;
+    const bars = Math.max(0, Math.floor((played - 6) / pitch));
+    if (fsPos.length < bars) {
+      const p = new Float32Array(bars + 16), v = new Float32Array(bars + 16);
+      p.set(fsPos); v.set(fsVel); fsPos = p; fsVel = v;
+    }
+    const usable = freq ? Math.floor(freq.length * 0.55) : 0;
+    const waveAt = typeof spikesWaveAt !== "undefined" ? spikesWaveAt : -1e9;
+    const waveAmp = typeof spikesWaveAmp !== "undefined" ? spikesWaveAmp : 0;
+    const age = now - waveAt;
+    const waveX = (age / 380) * Math.max(played, 1);
+    const waveFade = Math.max(0, 1 - age / 650);
+    const k = 0.16, damp = 0.72, steps = Math.max(1, Math.ceil(dt)), sdt = dt / steps;
+    let d = "", moving = false;
+    for (let i = 0; i < bars; i++) {
+      const cx = 6 + i * pitch;
+      let target = 0;
+      if (freq && usable) {
+        const idx = Math.min(usable - 1, Math.floor(Math.pow(i / Math.max(bars, 1), 1.7) * usable) + 1);
+        const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
+        const weight = 0.45 + (x - Math.floor(x)) * 0.55;
+        target = (Math.max(0, freq[idx] / 255 - 0.18) / 0.82) * weight;
+        if (waveFade > 0) { const dx = (cx - waveX) / 30; target += waveAmp * waveFade * Math.exp(-dx * dx); }
+        target = Math.min(1, target);
+      }
+      let p = fsPos[i], v = fsVel[i];
+      for (let s2 = 0; s2 < steps; s2++) { v = (v + (target - p) * k * sdt) * Math.pow(damp, sdt); p += v * sdt; }
+      if (p < 0) { p = 0; v = Math.max(0, v); }
+      fsPos[i] = p; fsVel[i] = v;
+      if (p > 0.004 || Math.abs(v) > 0.002) moving = true;
+      const len = p * maxLen;
+      if (len < 1) continue;
+      // Kapsel von der Linie nach oben
+      const top = h - len;
+      d += `M${(cx - half).toFixed(1)} ${h}V${(top + half).toFixed(1)}A${half} ${half} 0 0 1 ${(cx + half).toFixed(1)} ${(top + half).toFixed(1)}V${h}Z`;
+    }
+    fsPath.setAttribute("d", d);
+    const glowBeat = typeof spikeBeat !== "undefined" ? spikeBeat : 0;
+    ui.wrap.style.setProperty("--spike-beat", glowBeat.toFixed(3));
+    return moving;
+  }
+
   function frame() {
     raf = 0;
     const a = audio();
@@ -124,13 +186,25 @@
       ui.cur.textContent = fmt(pct * d);
       ui.dur.textContent = `-${fmt(d - pct * d)}`;
     }
-    const beat = document.documentElement.classList.contains("beat-glow") ? window.__resonBeat || 0 : 0;
+    const glowOn = document.documentElement.classList.contains("beat-glow");
+    const beat = glowOn && !a.paused ? window.__resonBeat || 0 : 0;
     const b = Math.round(beat * 100) / 100;
     if (b !== lastBeat) {
       lastBeat = b;
       ui.wrap.style.setProperty("--beat", String(b));
     }
-    if (!a.paused || dragging) raf = requestAnimationFrame(frame);
+    let spikesMoving = false;
+    const showSpikes = spikesOn();
+    sheet.classList.toggle("np-has-spikes", showSpikes);
+    if (showSpikes) {
+      const buf = typeof beatBuf !== "undefined" ? beatBuf : null;
+      const pct = d > 0 ? (previewPct != null ? previewPct : a.currentTime / d) : 0;
+      spikesMoving = drawFsSpikes(a.paused ? null : buf, pct);
+    } else if (fsPath && fsPath.getAttribute("d")) {
+      fsPath.setAttribute("d", "");
+    }
+    // Weiterlaufen, solange Musik spielt, gezogen wird oder Striche noch zuruecksinken
+    if (!a.paused || dragging || spikesMoving) raf = requestAnimationFrame(frame);
   }
   function startLoop() {
     if (!raf && isOpen()) raf = requestAnimationFrame(frame);
