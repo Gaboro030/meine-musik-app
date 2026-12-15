@@ -4292,8 +4292,21 @@ function setBeatSensitivity(v) {
   localStorage.setItem(BEAT_SENS_KEY, String(beatSensitivity));
 }
 let inSmoothFrame = false; // waehrend eines Animationsbilds: paintProgress zeichnet die Striche nicht selbst
-function smoothProgressFrame() {
+/* Bildrate begrenzen: rAF laeuft mit der Bildrate des Monitors (144/240 Hz).
+   Fortschritt, Takt und Spitzen brauchen hoechstens 60 Bilder pro Sekunde,
+   ohne Fokus (Fenster im Hintergrund) reichen 20. Alles darin ist nach Zeit
+   gerechnet, die Bewegung bleibt gleich schnell. Spart spuerbar CPU/GPU. */
+let smoothLastRun = 0;
+function smoothProgressFrame(ts) {
   smoothRafId = 0;
+  const now = typeof ts === "number" ? ts : performance.now();
+  const focused = typeof fensterHatFokus === "undefined" ? true : fensterHatFokus;
+  const minGap = focused ? 15.5 : 48;
+  if (now - smoothLastRun < minGap) {
+    smoothRafId = requestAnimationFrame(smoothProgressFrame);
+    return;
+  }
+  smoothLastRun = now;
   inSmoothFrame = true;
   try {
     smoothProgressFrameBody();
@@ -4301,9 +4314,10 @@ function smoothProgressFrame() {
     inSmoothFrame = false;
   }
 }
+let lastBeatWritten = -1;
 function smoothProgressFrameBody() {
   if (audioEl.paused || document.hidden) {
-    pbProgressWrap.style.setProperty("--beat", "0");
+    if (lastBeatWritten !== 0) { lastBeatWritten = 0; pbProgressWrap.style.setProperty("--beat", "0"); }
     // Striche sinken weich in die Linie zurueck, statt zu verschwinden.
     if (beatSpikesEnabled && !document.hidden && drawBeatSpikes(null)) {
       smoothRafId = requestAnimationFrame(smoothProgressFrame);
@@ -4326,7 +4340,13 @@ function smoothProgressFrameBody() {
         spikeBeat = r.hitLevel;
         spikesOnBeat(r.hitLevel);
       }
-      pbProgressWrap.style.setProperty("--beat", r.level.toFixed(3));
+      // Nur schreiben, wenn sich der Wert sichtbar aendert - jede Aenderung
+      // zieht eine Neuberechnung von Stil und Leuchten nach sich.
+      const lvl = Math.round(r.level * 50) / 50;
+      if (lvl !== lastBeatWritten) {
+        lastBeatWritten = lvl;
+        pbProgressWrap.style.setProperty("--beat", lvl.toFixed(2));
+      }
       window.__resonBeat = r.level; // Vollbild-Player am Handy liest das im eigenen Bild-Takt
     }
     if (beatSpikesEnabled && progressStyle !== "wave") drawBeatSpikes(beatBuf);
