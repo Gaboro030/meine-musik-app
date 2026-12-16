@@ -478,3 +478,34 @@
     display: inline-flex;
   }
 }
+
+/* ===== Songtext-Ansicht (PC) =====
+   - Reicht bis direkt an die Player-Leiste: vorher endete sie bei festen
+     90px plus 40px Innenabstand - darunter blieb ein leerer Streifen.
+     --player-bar-h misst player-style.js an der echten Leiste.
+   - Der Rollbereich ist so breit wie die Ansicht, der Text bleibt in der
+     720px-Spalte: die Rollleiste sitzt damit am rechten Rand statt direkt
+     neben dem Text. */
+@media (pointer: fine), (min-width: 901px) and (min-height: 501px) {
+  .lyrics-overlay { bottom: var(--player-bar-h, 90px); padding-bottom: 0; }
+  .lyrics-overlay .lyrics-panel { max-width: none; height: 100%; }
+  .lyrics-overlay .lyrics-panel-header { width: 100%; max-width: 720px; margin-inline: auto; }
+  .lyrics-overlay .lyrics-body {
+    padding-left: max(0px, calc((100% - 720px) / 2));
+    padding-right: max(8px, calc((100% - 720px) / 2));
+  }
+  .lyrics-overlay .lyrics-body-wrap::after { height: 9%; }
+}
+
+/* Die graue Bahn (noch nicht gespielt) nur RECHTS vom Punkt zeigen.
+   Bei Klassisch deckt die gespielte Linie sie zu; bei Welle, Verlauf und
+   Perlen schien sie unter dem gespielten Teil durch - eine zweite, gerade
+   Linie unter der Welle. */
+:root:not(#_):is(.pb-line-squiggle, .pb-line-gradient, .pb-line-beads) .pb-progress-track::before {
+  clip-path: inset(0 0 0 calc(var(--pct, 0) * 100% + 3px));
+}
+/* Glas-Themes machen die Bahn durchsichtig (dort ist sie eine Glasroehre).
+   Bei der Welle gibt es die Roehre nicht - dann die normale Bahn zeigen. */
+:root:not(#_).glass-on.pb-line-squiggle .pb-progress-track::before {
+  background: color-mix(in srgb, var(--sp-text) 22%, transparent);
+}

@@ -55,6 +55,21 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (_) {} };
 
   const anchor = document.querySelector(".player-bar-anchor");
+  // Hoehe der Player-Leiste (inkl. Abstand nach unten) fuer die
+  // Songtext-Ansicht: die endet so genau an der Leiste.
+  if (anchor) {
+    const measureBar = () => {
+      const r = anchor.getBoundingClientRect();
+      const h = r.height ? Math.max(0, Math.round(innerHeight - r.top)) : 0;
+      if (h) root.style.setProperty("--player-bar-h", `${h}px`);
+    };
+    new ResizeObserver(measureBar).observe(anchor);
+    window.addEventListener("resize", measureBar);
+    // Zusaetzlich beim Oeffnen des Songtexts - dann steht die Leiste sicher.
+    const lyr = document.getElementById("lyricsOverlay");
+    if (lyr) new MutationObserver(measureBar).observe(lyr, { attributes: true, attributeFilter: ["class"] });
+    measureBar();
+  }
   const previewEl = document.getElementById("pbsPreview");
   // Ebenen fuer Hintergrund (Cover/Polarlicht/Takt) und Leuchtkante.
   for (const host of [document.querySelector(".player-bar:not(.party-guest-bar)"), previewEl]) {

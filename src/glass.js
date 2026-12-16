@@ -345,6 +345,8 @@ void main() {
       for (const el of els) {
         if (rects.length >= MAXP * 4) break;
         if (p.lineOnly && root.classList.contains("progress-wave")) continue;
+        // Welle (Player-Leiste): keine gerade Glasroehre unter der Welle - nur der Knopf bleibt Glas.
+        if (p.lineOnly && root.classList.contains("pb-line-squiggle") && !p.sel.includes("handle")) continue;
         let r = el.getBoundingClientRect();
         if (p.band && r.height > p.band) {
           // Duenne Leiste in einem hoeheren Klickbereich: nur ein mittiges Band ist Glas

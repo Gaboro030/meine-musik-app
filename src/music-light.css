@@ -384,3 +384,118 @@
   color: #fff;
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6));
 }
+
+/* ===== Neue Bereiche: LED-Rahmen, Spektrum, Funken ===== */
+.music-light.show-frame > .ml-frame,
+.music-light.show-fx > .ml-fx { display: block; }
+
+/* LED-Rahmen: ein grosses, sich drehendes Farbrad, von dem nur ein
+   schmaler Streifen am Fensterrand zu sehen ist (Maske). Gedreht wird per
+   transform - das macht die Grafikkarte, die Maske bleibt stehen. */
+.ml-frame > i { position: absolute; inset: 0; overflow: hidden; }
+.ml-frame b {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 160vmax;
+  height: 160vmax;
+  margin: -80vmax 0 0 -80vmax;
+  background: conic-gradient(from 0deg, var(--ml-c1), var(--ml-c2), var(--ml-c3), var(--ml-c1), var(--ml-c2), var(--ml-c3), var(--ml-c1));
+  animation: ml-frame-spin 9s linear infinite;
+  will-change: transform;
+}
+@keyframes ml-frame-spin { to { transform: rotate(360deg); } }
+/* Der Streifen selbst */
+.ml-frame-line {
+  padding: 3px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: calc((0.35 + var(--ml) * 0.35 + var(--ml-hit) * 0.5) * var(--ml-s));
+  transition: opacity 70ms linear;
+}
+/* Weicher Schein nach innen */
+.ml-frame-glow {
+  -webkit-mask:
+    linear-gradient(90deg, #000, transparent 46px, transparent calc(100% - 46px), #000),
+    linear-gradient(180deg, #000, transparent 46px, transparent calc(100% - 46px), #000);
+  mask:
+    linear-gradient(90deg, #000, transparent 46px, transparent calc(100% - 46px), #000),
+    linear-gradient(180deg, #000, transparent 46px, transparent calc(100% - 46px), #000);
+  opacity: calc((0.08 + var(--ml) * 0.3 + var(--ml-hit) * 0.45) * var(--ml-s));
+  transition: opacity 70ms linear;
+}
+.music-light.idle .ml-frame-line,
+.music-light.idle .ml-frame-glow { transition: opacity 900ms var(--ml-ease); }
+
+/* Spektrum + Funken */
+.ml-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Unsichtbare Mess-Elemente: liefern die aufgeloesten Farben fuer den Canvas */
+.ml-probe { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ml-probe-1 { color: var(--ml-c1); }
+.ml-probe-2 { color: var(--ml-c2); }
+.ml-probe-3 { color: var(--ml-c3); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ml-frame b { animation-duration: 40s; }
+}
+
+/* ===== Songtext leuchtet mit ===== */
+.lyrics-line.ml-lyric { --ml-l: 0; --ml-lh: 0; --ml-lc: var(--sp-green); }
+.lyrics-line.active.ml-lyric {
+  /* ohne "paint": sonst schnitte die Zeile ihren eigenen Schein oben/unten ab */
+  contain: layout style;
+  scale: calc(1 + var(--ml-lh) * 0.018);
+  transition: transform 0.4s ease, opacity 0.4s ease, scale 140ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.lyrics-line.active.ml-lyric .lyrics-word-base,
+.lyrics-line.active.ml-lyric:not(:has(.lyrics-word)) {
+  text-shadow:
+    0 0 calc(6px + var(--ml-l) * 16px) color-mix(in srgb, var(--ml-lc) calc(35% + var(--ml-l) * 55%), transparent),
+    0 0 calc(18px + var(--ml-lh) * 26px) color-mix(in srgb, var(--ml-lc) calc(var(--ml-lh) * 70%), transparent);
+}
+/* Gesungener Teil: weiss mit farbigem Kern-Schein */
+.lyrics-line.active.ml-lyric .lyrics-word-fill {
+  color: color-mix(in srgb, #ffffff 82%, var(--ml-lc));
+}
+@media (prefers-reduced-motion: reduce) {
+  .lyrics-line.active.ml-lyric { scale: none; }
+}
+
+/* ===== Mini-Vorschauen der neuen Kacheln ===== */
+.ml-mini-frame {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 9px;
+  padding: 2px;
+  background: conic-gradient(from 30deg, var(--mp1), var(--mp2), var(--mp3), var(--mp1));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0.45;
+  transition: opacity var(--dur-slow, 380ms) var(--ease-out, ease);
+}
+.ml-place[data-ml-place="frame"] .ml-mini::after {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--mp1) 55%, transparent), transparent 22%, transparent 78%, color-mix(in srgb, var(--mp3) 55%, transparent)),
+    linear-gradient(180deg, color-mix(in srgb, var(--mp2) 45%, transparent), transparent 30%, transparent 70%, color-mix(in srgb, var(--mp2) 45%, transparent));
+}
+.ml-place[aria-pressed="true"] .ml-mini-frame { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .ml-place[aria-pressed="true"] .ml-mini-frame { animation: ml-mini-hue 4s linear infinite; }
+}
+@keyframes ml-mini-hue { to { filter: hue-rotate(360deg); } }
+.ml-mini-art { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0.5; transition: opacity var(--dur-slow, 380ms) var(--ease-out, ease); }
+.ml-place[aria-pressed="true"] .ml-mini-art { opacity: 1; }
+.ml-art-spec rect { fill: var(--mp2); }
+.ml-art-bar { fill: rgb(255 255 255 / 0.08); }
+.ml-art-dot1 { fill: var(--mp1); }
+.ml-art-dot2 { fill: var(--mp2); }
+.ml-art-dot3 { fill: var(--mp3); }
+@media (prefers-reduced-motion: no-preference) {
+  .ml-place[aria-pressed="true"][data-ml-place="spectrum"] .ml-art-spec { animation: ml-mini-spec 0.5s ease-in-out infinite alternate; transform-origin: 50% 44px; transform-box: view-box; }
+  .ml-place[aria-pressed="true"][data-ml-place="sparks"] .ml-mini-art circle { animation: ml-mini-rise 1.6s linear infinite; }
+}
+@keyframes ml-mini-spec { from { transform: scaleY(0.55); } to { transform: scaleY(1); } }
+@keyframes ml-mini-rise { from { transform: translateY(6px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(-10px); opacity: 0; } }
