@@ -25,8 +25,50 @@
   const GUEST_URL_RE = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com\/guest$/;
 
   let session = null; // { base, host, id, events, timers }
-  const audio = new Audio();
-  audio.preload = "auto";
+  /* Die Musik des Gastgebers laeuft durch den Audio-Graphen der App
+     (player.js), damit Musiklicht, Im-Takt-Leuchten und Spitzen auch beim
+     Mithoeren reagieren. Dafuer muss der Stream per CORS geladen werden -
+     sonst liefert Web Audio nur Stille. Ein aelterer Gastgeber ohne
+     CORS-Freigabe: dann ein schlichtes Element ohne Graph (Musik ja,
+     Licht nein). */
+  let audio = null;
+  let routed = false;
+  let guestGain = null;
+  function makeAudio(withGraph) {
+    const a = new Audio();
+    a.preload = "auto";
+    routed = false;
+    if (withGraph && typeof initAudioGraph === "function") {
+      try {
+        initAudioGraph();
+        if (typeof audioCtx !== "undefined" && audioCtx && typeof beatAnalyser !== "undefined" && beatAnalyser) {
+          a.crossOrigin = "anonymous";
+          const src = audioCtx.createMediaElementSource(a);
+          guestGain = audioCtx.createGain();
+          src.connect(guestGain);
+          guestGain.connect(audioCtx.destination);
+          src.connect(beatAnalyser); // nur lauschend, wie beim eigenen Player
+          routed = true;
+        }
+      } catch (_) { routed = false; }
+    }
+    // Eigener Titel zu Ende, der Gastgeber hat aber evtl. noch nicht gemeldet:
+    // sofort nachfragen statt bis zu zwei Sekunden still zu sein.
+    a.addEventListener("ended", () => { if (session) refresh(); });
+    // Licht/Takt-Schleife in player.js anwerfen.
+    a.addEventListener("playing", () => { if (typeof startSmoothProgress === "function") startSmoothProgress(); });
+    a.addEventListener("error", () => {
+      // CORS abgelehnt (aelterer Gastgeber): ohne Graph neu laden.
+      if (a !== audio || !routed || !session || !currentUrl) return;
+      audio.pause();
+      audio = makeAudio(false);
+      applyVolume();
+      currentUrl = ""; // sync() laedt den aktuellen Titel neu
+      sync();
+    });
+    return a;
+  }
+  audio = makeAudio(false);
   let state = null;
   let stateAt = 0;
   // Selbst gemerkt statt audio.src zu vergleichen: der Browser kann die
@@ -39,7 +81,14 @@
 
   function applyVolume() {
     const v = Number(ui.volume.value) / 100;
-    audio.volume = v * v; // leiser Bereich fein einstellbar
+    // Im Graphen regelt ein eigener Gain (das Element bleibt auf voll),
+    // sonst das Element selbst. Leiser Bereich fein einstellbar.
+    if (routed && guestGain) {
+      audio.volume = 1;
+      guestGain.gain.value = v * v;
+    } else {
+      audio.volume = v * v;
+    }
     ui.volume.style.setProperty("--fill", `${Math.round(v * 100)}%`);
   }
   ui.volume.value = localStorage.getItem(VOL_KEY) || "80";
@@ -172,6 +221,12 @@
       return;
     }
     if (session) leave(true);
+    // Beim ersten Mithoeren (Klick = Nutzergeste) in den Audio-Graphen haengen.
+    if (!routed) {
+      audio = makeAudio(true);
+      applyVolume();
+    }
+    if (typeof audioCtx !== "undefined" && audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
     session = {
       base: guestUrl.replace(/\/guest$/, ""),
       host: hostName || tr("Freund"),
@@ -185,16 +240,36 @@
     if (anchor) anchor.classList.remove("player-hidden");
     bar.classList.remove("hidden");
     ui.syncText.textContent = tr("Verbinde mit {name} …", { name: session.host });
-    try {
-      const data = await post("/api/party/join", { name: myName || tr("Gast"), id: session.id });
-      if (data && data.id) {
-        session.id = data.id;
-        try { localStorage.setItem("partyGuestId", data.id); } catch (_) {}
+    // Ein frischer Cloudflare-Link ist erst nach 10-30 s weltweit erreichbar.
+    // Wer die Einladung sofort annimmt, bekam vorher "nicht erreichbar" und
+    // flog raus. Jetzt: bis zu ~50 s geduldig weiter versuchen.
+    const mine = session;
+    const waits = [0, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 12000];
+    let data = null;
+    for (let i = 0; i < waits.length && !data; i++) {
+      if (waits[i]) {
+        ui.syncText.textContent = tr("Party startet noch … ({n})", { n: i + 1 });
+        await new Promise((r) => setTimeout(r, waits[i]));
       }
-    } catch (_) {
+      if (session !== mine) return; // inzwischen verlassen
+      try {
+        data = await post("/api/party/join", { name: myName || tr("Gast"), id: session.id });
+      } catch (_) { data = null; }
+    }
+    if (session !== mine) return;
+    if (!data) {
       toast(tr("Die Party von {name} ist nicht erreichbar.", { name: session.host }));
       leave(true);
       return;
+    }
+    if (data.kicked) {
+      toast(tr("{name} hat dich aus der Party entfernt.", { name: session.host }));
+      leave(true);
+      return;
+    }
+    if (data.id) {
+      session.id = data.id;
+      try { localStorage.setItem("partyGuestId", data.id); } catch (_) {}
     }
     connectEvents();
     refresh();
@@ -237,9 +312,6 @@
   ui.leave.addEventListener("click", () => leave());
   // Blockiert? Ein Tipp auf die Sync-Anzeige startet die Wiedergabe.
   ui.sync.addEventListener("click", () => { if (blocked) { blocked = false; tryPlay(); } });
-  // Eigener Titel zu Ende, der Gastgeber hat aber evtl. noch nicht gemeldet:
-  // sofort nachfragen statt bis zu zwei Sekunden still zu sein.
-  audio.addEventListener("ended", () => { if (session) refresh(); });
   // Wer selbst etwas abspielt, verlaesst die Party (zwei Musiken gleichzeitig
   // waeren nie gewollt).
   // Beide Player-Elemente: beim Ueberblenden tauschen sie die Rollen.
@@ -248,5 +320,11 @@
     .forEach((el) => el.addEventListener("play", () => { if (session) leave(); }));
   document.addEventListener("visibilitychange", () => { if (!document.hidden && session) refresh(); });
 
-  window.ResonPartyGuest = { join, leave, get active() { return !!session; } };
+  window.ResonPartyGuest = {
+    join,
+    leave,
+    get active() { return !!session; },
+    // Fuer die Licht/Takt-Schleife in player.js: laeuft gerade Gast-Musik?
+    get playing() { return !!(session && audio && !audio.paused && !audio.ended); },
+  };
 })();

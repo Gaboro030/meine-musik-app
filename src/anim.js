@@ -46,7 +46,7 @@
     if (!parent || !parent.matches(STAGGER)) return;
     // Auch versteckt eingefuegte Eintraege (Ansicht wird erst danach
     // gezeigt) bekommen die Animation - sie laeuft dann sichtbar an.
-    if (el.classList.contains("st-in") || !el.isConnected) return;
+    if (el.classList.contains("st-in") || !el.isConnected || el.hasAttribute("data-no-fade")) return;
     const now = performance.now();
     const prev = lastRun.get(parent);
     // Neuer Schub kurz nach dem letzten: nur ueberspringen, wenn die zuvor
@@ -124,6 +124,8 @@
     if (t === lastTitle) return;
     lastTitle = t;
     if (reduced.matches || document.hidden) return;
+    // Einstellungen > Player-Leiste > Animationen > Titelwechsel
+    if (window.ResonPlayerStyle && !window.ResonPlayerStyle.titleAnim) return;
     const d = dir;
     dir = 1;
     const opt = { duration: 460, easing: EASE };

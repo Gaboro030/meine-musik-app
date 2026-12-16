@@ -537,7 +537,9 @@ pub fn party_chat_send(hub: tauri::State<Hub>, text: String) -> serde_json::Valu
 /// Aenderungen bleiben aussen vor.
 async fn app_guest_cors(req: axum::extract::Request, next: axum::middleware::Next) -> axum::response::Response {
     use axum::http::{header, HeaderValue, Method, StatusCode};
-    const APP_ORIGINS: [&str; 3] = ["http://tauri.localhost", "https://tauri.localhost", "tauri://localhost"];
+    // localhost:1420 = Test-Modus (npm run dev / Meine-Musik-Testen.bat):
+    // ohne den Eintrag konnte man dort nie mithoeren.
+    const APP_ORIGINS: [&str; 4] = ["http://tauri.localhost", "https://tauri.localhost", "tauri://localhost", "http://localhost:1420"];
     let path = req.uri().path().to_string();
     let guest_path = path == "/api/events"
         || path.starts_with("/stream/")

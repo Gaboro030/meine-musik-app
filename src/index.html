@@ -14,6 +14,8 @@
   <link rel="stylesheet" href="extras.css" />
   <link rel="stylesheet" href="ui-system.css" />
   <link rel="stylesheet" href="theme-styles.css" />
+  <link rel="stylesheet" href="music-light.css" />
+  <link rel="stylesheet" href="player-style.css" />
   <script src="theme-boot.js"></script>
   <script src="icons.js"></script>
 </head>
@@ -557,6 +559,7 @@
           <span class="settings-nav-ind" aria-hidden="true"></span>
           <button type="button" role="tab" data-cat="look" data-icon="palette"><span data-i18n="Darstellung">Darstellung</span></button>
           <button type="button" role="tab" data-cat="play" data-icon="sliders"><span data-i18n="Wiedergabe">Wiedergabe</span></button>
+          <button type="button" role="tab" data-cat="bar" data-icon="waveform"><span data-i18n="Player-Leiste">Player-Leiste</span></button>
           <button type="button" role="tab" data-cat="voice" data-icon="mic" data-desktop-only><span data-i18n="Discord &amp; Sprachchat">Discord &amp; Sprachchat</span></button>
           <button type="button" role="tab" data-cat="sync" data-icon="refresh"><span data-i18n="Konten &amp; Sync">Konten &amp; Sync</span></button>
           <button type="button" role="tab" data-cat="keys" data-icon="keyboard" data-desktop-only><span data-i18n="Hotkeys">Hotkeys</span></button>
@@ -714,48 +717,62 @@
               <button type="button" id="miniOpenNowBtn" class="settings-select" style="cursor:pointer" data-i18n="Jetzt öffnen">Jetzt öffnen</button>
             </div>
           </div>
-        </section>
-        <section class="settings-section" data-cat="play">
-          <h4 class="settings-section-title" data-i18n="Wiedergabe">Wiedergabe</h4>
           <div class="settings-group">
-            <div class="settings-group-title" data-i18n="Fortschrittsanzeige">Fortschrittsanzeige</div>
+            <div class="settings-group-title" data-i18n="Musiklicht">Musiklicht</div>
             <div class="settings-row">
               <div>
-                <div class="settings-row-label" data-i18n="Stil">Stil</div>
-                <div class="settings-row-desc" data-i18n="Gerade Linie mit Punkt oder die frühere Wellenform">Gerade Linie mit Punkt oder die frühere Wellenform</div>
+                <div class="settings-row-label" data-i18n="App leuchtet zur Musik">App leuchtet zur Musik</div>
+                <div class="settings-row-desc" data-i18n="Die ganze App leuchtet mit – im Takt oder mit dem Gesang">Die ganze App leuchtet mit – im Takt oder mit dem Gesang</div>
               </div>
-              <div class="lang-switch segmented" id="progressStyleSwitch" role="radiogroup" data-i18n-aria-label="Fortschrittsanzeige" aria-label="Fortschrittsanzeige">
-                <button type="button" class="lang-switch-btn" role="radio" data-style="line" data-i18n="Linie">Linie</button>
-                <button type="button" class="lang-switch-btn" role="radio" data-style="wave" data-i18n="Wellenform (alt)">Wellenform (alt)</button>
+              <button type="button" id="musicLightToggle" class="toggle-switch" role="switch" aria-checked="false" data-i18n-aria-label="App leuchtet zur Musik" aria-label="App leuchtet zur Musik"></button>
+            </div>
+            <div class="settings-sub" data-depends="musicLightToggle"><div class="settings-sub-in">
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Wo es leuchtet">Wo es leuchtet</div>
+                <div class="settings-row-desc" data-i18n="Beliebig kombinierbar. Überall: Bass, Mitten und Höhen leuchten je an einer eigenen Stelle.">Beliebig kombinierbar. Überall: Bass, Mitten und Höhen leuchten je an einer eigenen Stelle.</div>
+              </div>
+            </div>
+            <div class="ml-places" id="musicLightPlaces" role="group" data-i18n-aria-label="Wo es leuchtet" aria-label="Wo es leuchtet">
+              <button type="button" class="ml-place" data-ml-place="field" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"></span><span class="ml-place-name" data-i18n="Überall">Überall</span></button>
+              <button type="button" class="ml-place" data-ml-place="sky" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"></span><span class="ml-place-name" data-i18n="Himmel">Himmel</span></button>
+              <button type="button" class="ml-place" data-ml-place="edges" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"></span><span class="ml-place-name" data-i18n="Ränder">Ränder</span></button>
+              <button type="button" class="ml-place" data-ml-place="mouse" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"><svg class="ml-mini-cursor" viewBox="0 0 24 24" fill="currentColor" stroke="#000" stroke-width="1.2" stroke-linejoin="round"><path d="M4 3l6.6 17 2.4-7.1 7-2.5z"/></svg></span><span class="ml-place-name" data-i18n="Maus">Maus</span></button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Farbe">Farbe</div>
+              </div>
+              <div class="lang-switch segmented" id="musicLightColor" role="radiogroup" data-i18n-aria-label="Farbe" aria-label="Farbe">
+                <button type="button" class="lang-switch-btn" role="radio" data-ml-color="accent"><span class="ml-choice"><span class="ml-dot ml-dot-accent"></span><span data-i18n="Akzent">Akzent</span></span></button>
+                <button type="button" class="lang-switch-btn" role="radio" data-ml-color="cover"><span class="ml-choice"><span class="ml-dot ml-dot-cover"></span><span data-i18n="Cover">Cover</span></span></button>
+                <button type="button" class="lang-switch-btn" role="radio" data-ml-color="rainbow"><span class="ml-choice"><span class="ml-dot ml-dot-rainbow"></span><span data-i18n="Regenbogen">Regenbogen</span></span></button>
               </div>
             </div>
             <div class="settings-row">
               <div>
-                <div class="settings-row-label" data-i18n="Im Takt leuchten">Im Takt leuchten</div>
-                <div class="settings-row-desc" data-i18n="Linie und Punkt leuchten zum Beat der Musik auf">Linie und Punkt leuchten zum Beat der Musik auf</div>
+                <div class="settings-row-label" data-i18n="Reagiert auf">Reagiert auf</div>
+                <div class="settings-row-desc" data-i18n="Gesang folgt der Stimme – im Regenbogen wechselt die Farbe mit der Tonhöhe">Gesang folgt der Stimme – im Regenbogen wechselt die Farbe mit der Tonhöhe</div>
               </div>
-              <button type="button" id="beatGlowToggle" class="toggle-switch" role="switch" aria-checked="false" data-i18n-aria-label="Im Takt leuchten" aria-label="Im Takt leuchten"></button>
+              <div class="lang-switch segmented" id="musicLightSource" role="radiogroup" data-i18n-aria-label="Reagiert auf" aria-label="Reagiert auf">
+                <button type="button" class="lang-switch-btn" role="radio" data-ml-source="beat" data-i18n="Takt">Takt</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-ml-source="voice" data-i18n="Gesang">Gesang</button>
+              </div>
             </div>
-            <div class="settings-sub" data-depends="beatGlowToggle"><div class="settings-sub-in">
             <div class="settings-row">
               <div>
-                <div class="settings-row-label" data-i18n="Takt-Empfindlichkeit">Takt-Empfindlichkeit</div>
-                <div class="settings-row-desc" data-i18n="Höher = reagiert auch auf leise Schläge, Snares und ruhige Songs">Höher = reagiert auch auf leise Schläge, Snares und ruhige Songs</div>
+                <div class="settings-row-label" data-i18n="Stärke">Stärke</div>
               </div>
             </div>
             <div class="settings-slider-row">
-              <input type="range" id="beatSensitivitySlider" min="5" max="100" step="5" value="75" data-i18n-aria-label="Takt-Empfindlichkeit" aria-label="Takt-Empfindlichkeit" />
-              <span id="beatSensitivityReadout" class="pbtools-readout">75%</span>
+              <input type="range" id="musicLightStrength" min="10" max="100" step="5" value="70" data-i18n-aria-label="Stärke" aria-label="Stärke" />
+              <span id="musicLightStrengthReadout" class="pbtools-readout">70%</span>
             </div>
             </div></div>
-            <div class="settings-row">
-              <div>
-                <div class="settings-row-label" data-i18n="Spitzen im Takt">Spitzen im Takt</div>
-                <div class="settings-row-desc" data-i18n="Kleine Ausschläge entlang der Linie, die mit der Musik mitgehen">Kleine Ausschläge entlang der Linie, die mit der Musik mitgehen</div>
-              </div>
-              <button type="button" id="beatSpikesToggle" class="toggle-switch" role="switch" aria-checked="false" data-i18n-aria-label="Spitzen im Takt" aria-label="Spitzen im Takt"></button>
-            </div>
           </div>
+        </section>
+        <section class="settings-section" data-cat="play">
+          <h4 class="settings-section-title" data-i18n="Wiedergabe">Wiedergabe</h4>
           <div class="settings-group">
             <div class="settings-group-title" data-i18n="Übergänge">Übergänge</div>
             <div class="settings-row">
@@ -826,6 +843,219 @@
               </div>
               <button type="button" id="skipSilenceToggleSwitch" class="toggle-switch" role="switch" aria-checked="false"></button>
             </div>
+          </div>
+        </section>
+        <section class="settings-section" data-cat="bar" id="pbsSettings">
+          <h4 class="settings-section-title" data-i18n="Player-Leiste">Player-Leiste</h4>
+          <div class="pbs-stage" aria-hidden="true">
+            <div class="pbs-preview" id="pbsPreview">
+              <span class="pbs-prev-cover"></span>
+              <span class="pbs-prev-meta"><span class="pbs-prev-title">Dein Lieblingssong</span><span class="pbs-prev-artist">Reson</span></span>
+              <span class="pbs-prev-center">
+                <span class="pbs-prev-controls">
+                  <span class="pbs-prev-btn" data-pbs-el="shuffle" data-pbs-icon="shuffle"></span>
+                  <span class="pbs-prev-btn" data-pbs-icon="prev"></span>
+                  <span class="pbs-prev-btn pbs-prev-play" data-pbs-icon="pause"></span>
+                  <span class="pbs-prev-btn" data-pbs-icon="next"></span>
+                  <span class="pbs-prev-btn" data-pbs-el="repeat" data-pbs-icon="repeat"></span>
+                </span>
+                <span class="pbs-prev-scrub">
+                  <span class="pb-time pbs-prev-time">1:41</span>
+                  <span class="pb-progress-wrap"><span class="pb-progress-track"><span class="pb-progress-bar"></span><span class="pb-progress-handle"></span></span></span>
+                  <span class="pb-time pbs-prev-time pbs-prev-total">4:38</span>
+                </span>
+              </span>
+              <span class="pbs-prev-right">
+                <span class="pbs-prev-btn" data-pbs-el="like" data-pbs-icon="heart"></span>
+                <span class="pbs-prev-btn" data-pbs-el="volume" data-pbs-icon="volume-2"></span>
+              </span>
+            </div>
+            <div class="pbs-stage-hint" data-i18n="Live-Vorschau – alles gilt sofort auch für die echte Leiste">Live-Vorschau – alles gilt sofort auch für die echte Leiste</div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-group-title" data-i18n="Fortschrittslinie">Fortschrittslinie</div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Stil">Stil</div>
+                <div class="settings-row-desc" data-i18n="Welle schwingt mit der Musik und wird in der Pause zur geraden Linie">Welle schwingt mit der Musik und wird in der Pause zur geraden Linie</div>
+              </div>
+            </div>
+            <div class="pbs-tiles" role="radiogroup" data-i18n-aria-label="Stil" aria-label="Stil">
+              <button type="button" class="pbs-tile" role="radio" data-pbs="line:classic"><span class="pbs-tile-art"><svg viewBox="0 0 120 40"><path class="a-track" d="M8 20H112"/><path class="a-fill" d="M8 20H62"/><circle class="a-knob" cx="62" cy="20" r="5"/></svg></span><span class="pbs-tile-name" data-i18n="Klassisch">Klassisch</span></button>
+              <button type="button" class="pbs-tile" role="radio" data-pbs="line:gradient"><span class="pbs-tile-art"><svg viewBox="0 0 120 40"><defs><linearGradient id="pbsArtG" x1="0" x2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".15"/><stop offset="1" stop-color="currentColor"/></linearGradient></defs><path class="a-track" d="M8 20H112"/><path d="M8 20H66" stroke="url(#pbsArtG)" stroke-width="6" stroke-linecap="round"/><circle class="a-knob" cx="66" cy="20" r="5"/></svg></span><span class="pbs-tile-name" data-i18n="Verlauf">Verlauf</span></button>
+              <button type="button" class="pbs-tile" role="radio" data-pbs="line:neon"><span class="pbs-tile-art"><svg viewBox="0 0 120 40"><path class="a-track" d="M8 20H112"/><path class="a-neon" d="M8 20H66"/><path class="a-fill a-neon-core" d="M8 20H66"/><circle class="a-knob" cx="66" cy="20" r="5"/></svg></span><span class="pbs-tile-name" data-i18n="Neon">Neon</span></button>
+              <button type="button" class="pbs-tile" role="radio" data-pbs="line:beads"><span class="pbs-tile-art"><svg viewBox="0 0 120 40"><circle class="a-bead-on" cx="10" cy="20" r="3"/><circle class="a-bead-on" cx="19" cy="20" r="3"/><circle class="a-bead-on" cx="28" cy="20" r="3"/><circle class="a-bead-on" cx="37" cy="20" r="3"/><circle class="a-bead-on" cx="46" cy="20" r="3"/><circle class="a-bead-on" cx="55" cy="20" r="3"/><circle class="a-bead-on" cx="64" cy="20" r="3"/><circle class="a-bead" cx="73" cy="20" r="3"/><circle class="a-bead" cx="82" cy="20" r="3"/><circle class="a-bead" cx="91" cy="20" r="3"/><circle class="a-bead" cx="100" cy="20" r="3"/><circle class="a-bead" cx="109" cy="20" r="3"/></svg></span><span class="pbs-tile-name" data-i18n="Perlen">Perlen</span></button>
+              <button type="button" class="pbs-tile" role="radio" data-pbs="line:squiggle"><span class="pbs-tile-art"><svg viewBox="0 0 120 40"><path class="a-track" d="M64 20H112"/><path class="a-wave" d="M8 20q5.5-7 11 0t11 0 11 0 11 0 11 0"/><circle class="a-knob" cx="64" cy="20" r="5"/></svg></span><span class="pbs-tile-name" data-i18n="Welle">Welle</span></button>
+              <button type="button" class="pbs-tile" role="radio" data-pbs="line:wave"><span class="pbs-tile-art"><svg viewBox="0 0 120 40"><rect class="a-bar-on" x="8" y="16" width="3.4" height="8" rx="1.7"/><rect class="a-bar-on" x="14" y="12" width="3.4" height="16" rx="1.7"/><rect class="a-bar-on" x="20" y="8" width="3.4" height="24" rx="1.7"/><rect class="a-bar-on" x="26" y="13" width="3.4" height="14" rx="1.7"/><rect class="a-bar-on" x="32" y="6" width="3.4" height="28" rx="1.7"/><rect class="a-bar-on" x="38" y="10" width="3.4" height="20" rx="1.7"/><rect class="a-bar-on" x="44" y="15" width="3.4" height="10" rx="1.7"/><rect class="a-bar-on" x="50" y="9" width="3.4" height="22" rx="1.7"/><rect class="a-bar-on" x="56" y="5" width="3.4" height="30" rx="1.7"/><rect class="a-bar" x="62" y="12" width="3.4" height="16" rx="1.7"/><rect class="a-bar" x="68" y="8" width="3.4" height="24" rx="1.7"/><rect class="a-bar" x="74" y="14" width="3.4" height="12" rx="1.7"/><rect class="a-bar" x="80" y="10" width="3.4" height="20" rx="1.7"/><rect class="a-bar" x="86" y="7" width="3.4" height="26" rx="1.7"/><rect class="a-bar" x="92" y="13" width="3.4" height="14" rx="1.7"/><rect class="a-bar" x="98" y="16" width="3.4" height="8" rx="1.7"/><rect class="a-bar" x="104" y="11" width="3.4" height="18" rx="1.7"/></svg></span><span class="pbs-tile-name" data-i18n="Wellenform">Wellenform</span></button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Farbe">Farbe</div>
+              </div>
+              <div class="lang-switch segmented" role="radiogroup" data-i18n-aria-label="Farbe" aria-label="Farbe">
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="color:theme"><span class="ml-choice"><span class="pbs-dot pbs-dot-theme"></span><span data-i18n="Theme">Theme</span></span></button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="color:accent"><span class="ml-choice"><span class="pbs-dot pbs-dot-accent"></span><span data-i18n="Akzent">Akzent</span></span></button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="color:cover"><span class="ml-choice"><span class="pbs-dot pbs-dot-cover"></span><span data-i18n="Cover">Cover</span></span></button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="color:rainbow"><span class="ml-choice"><span class="pbs-dot pbs-dot-rainbow"></span><span data-i18n="Regenbogen">Regenbogen</span></span></button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Dicke">Dicke</div>
+              </div>
+              <div class="lang-switch segmented" role="radiogroup" data-i18n-aria-label="Dicke" aria-label="Dicke">
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="thick:thin" data-i18n="Dünn">Dünn</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="thick:normal" data-i18n="Normal">Normal</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="thick:thick" data-i18n="Dick">Dick</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Regler-Knopf">Regler-Knopf</div>
+                <div class="settings-row-desc" data-i18n="Leuchtend pulsiert im Takt">Leuchtend pulsiert im Takt</div>
+              </div>
+              <div class="lang-switch segmented" role="radiogroup" data-i18n-aria-label="Regler-Knopf" aria-label="Regler-Knopf">
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="knob:dot" data-i18n="Punkt">Punkt</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="knob:ring" data-i18n="Ring">Ring</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="knob:glow" data-i18n="Leuchtend">Leuchtend</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="knob:none" data-i18n="Keiner">Keiner</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Zeitanzeige">Zeitanzeige</div>
+                <div class="settings-row-desc" data-i18n="Tipp: Klick auf die Zeit rechts schaltet um">Tipp: Klick auf die Zeit rechts schaltet um</div>
+              </div>
+              <div class="lang-switch segmented" role="radiogroup" data-i18n-aria-label="Zeitanzeige" aria-label="Zeitanzeige">
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="time:normal" data-i18n="Gesamt">Gesamt</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="time:remaining" data-i18n="Restzeit">Restzeit</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="time:hidden" data-i18n="Aus">Aus</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Im Takt leuchten">Im Takt leuchten</div>
+                <div class="settings-row-desc" data-i18n="Linie und Punkt leuchten zum Beat der Musik auf">Linie und Punkt leuchten zum Beat der Musik auf</div>
+              </div>
+              <button type="button" id="beatGlowToggle" class="toggle-switch" role="switch" aria-checked="false" data-i18n-aria-label="Im Takt leuchten" aria-label="Im Takt leuchten"></button>
+            </div>
+            <div class="settings-sub" data-depends="beatGlowToggle"><div class="settings-sub-in">
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Takt-Empfindlichkeit">Takt-Empfindlichkeit</div>
+                <div class="settings-row-desc" data-i18n="Höher = reagiert auch auf leise Schläge, Snares und ruhige Songs">Höher = reagiert auch auf leise Schläge, Snares und ruhige Songs</div>
+              </div>
+            </div>
+            <div class="settings-slider-row">
+              <input type="range" id="beatSensitivitySlider" min="5" max="100" step="5" value="75" data-i18n-aria-label="Takt-Empfindlichkeit" aria-label="Takt-Empfindlichkeit" />
+              <span id="beatSensitivityReadout" class="pbtools-readout">75%</span>
+            </div>
+            </div></div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Spitzen im Takt">Spitzen im Takt</div>
+                <div class="settings-row-desc" data-i18n="Kleine Ausschläge entlang der Linie, die mit der Musik mitgehen">Kleine Ausschläge entlang der Linie, die mit der Musik mitgehen</div>
+              </div>
+              <button type="button" id="beatSpikesToggle" class="toggle-switch" role="switch" aria-checked="false" data-i18n-aria-label="Spitzen im Takt" aria-label="Spitzen im Takt"></button>
+            </div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-group-title" data-i18n="Leiste">Leiste</div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Form">Form</div>
+              </div>
+              <div class="lang-switch segmented" role="radiogroup" data-i18n-aria-label="Form" aria-label="Form">
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="bar:standard" data-i18n="Standard">Standard</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="bar:floating" data-i18n="Schwebend">Schwebend</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="bar:compact" data-i18n="Kompakt">Kompakt</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="bar:minimal" data-i18n="Minimal">Minimal</button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Hintergrund">Hintergrund</div>
+              </div>
+              <div class="lang-switch segmented" role="radiogroup" data-i18n-aria-label="Hintergrund" aria-label="Hintergrund">
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="bg:theme"><span class="ml-choice"><span class="pbs-dot pbs-dot-theme"></span><span data-i18n="Theme">Theme</span></span></button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="bg:cover"><span class="ml-choice"><span class="pbs-dot pbs-dot-cover"></span><span data-i18n="Cover">Cover</span></span></button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="bg:aurora"><span class="ml-choice"><span class="pbs-dot pbs-dot-aurora"></span><span data-i18n="Polarlicht">Polarlicht</span></span></button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="bg:beat"><span class="ml-choice"><span class="pbs-dot pbs-dot-beat"></span><span data-i18n="Im Takt">Im Takt</span></span></button>
+              </div>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Cover">Cover</div>
+                <div class="settings-row-desc" data-i18n="Schallplatte dreht sich, solange Musik läuft">Schallplatte dreht sich, solange Musik läuft</div>
+              </div>
+              <div class="lang-switch segmented" role="radiogroup" data-i18n-aria-label="Cover" aria-label="Cover">
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="cover:rounded" data-i18n="Abgerundet">Abgerundet</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="cover:square" data-i18n="Eckig">Eckig</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="cover:circle" data-i18n="Rund">Rund</button>
+                <button type="button" class="lang-switch-btn" role="radio" data-pbs="cover:vinyl" data-i18n="Schallplatte">Schallplatte</button>
+              </div>
+            </div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-group-title" data-i18n="Animationen">Animationen</div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Titelwechsel">Titelwechsel</div>
+                <div class="settings-row-desc" data-i18n="Cover und Titel gleiten beim nächsten Song herein">Cover und Titel gleiten beim nächsten Song herein</div>
+              </div>
+              <button type="button" class="toggle-switch" role="switch" aria-checked="false" data-pbs-anim="titles" data-i18n-aria-label="Titelwechsel" aria-label="Titelwechsel"></button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Federnde Knöpfe">Federnde Knöpfe</div>
+                <div class="settings-row-desc" data-i18n="Knöpfe wachsen beim Überfahren und federn beim Klick">Knöpfe wachsen beim Überfahren und federn beim Klick</div>
+              </div>
+              <button type="button" class="toggle-switch" role="switch" aria-checked="false" data-pbs-anim="springs" data-i18n-aria-label="Federnde Knöpfe" aria-label="Federnde Knöpfe"></button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Play-Knopf pulsiert">Play-Knopf pulsiert</div>
+                <div class="settings-row-desc" data-i18n="Ein Lichtring um Play schlägt im Takt">Ein Lichtring um Play schlägt im Takt</div>
+              </div>
+              <button type="button" class="toggle-switch" role="switch" aria-checked="false" data-pbs-anim="playPulse" data-i18n-aria-label="Play-Knopf pulsiert" aria-label="Play-Knopf pulsiert"></button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Cover im Takt">Cover im Takt</div>
+                <div class="settings-row-desc" data-i18n="Das Cover atmet mit dem Beat und leuchtet">Das Cover atmet mit dem Beat und leuchtet</div>
+              </div>
+              <button type="button" class="toggle-switch" role="switch" aria-checked="false" data-pbs-anim="coverBeat" data-i18n-aria-label="Cover im Takt" aria-label="Cover im Takt"></button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Lauftext">Lauftext</div>
+                <div class="settings-row-desc" data-i18n="Lange Titel laufen langsam durch, statt abgeschnitten zu werden">Lange Titel laufen langsam durch, statt abgeschnitten zu werden</div>
+              </div>
+              <button type="button" class="toggle-switch" role="switch" aria-checked="false" data-pbs-anim="marquee" data-i18n-aria-label="Lauftext" aria-label="Lauftext"></button>
+            </div>
+            <div class="settings-row">
+              <div>
+                <div class="settings-row-label" data-i18n="Leuchtkante">Leuchtkante</div>
+                <div class="settings-row-desc" data-i18n="Die Oberkante der Leiste leuchtet im Takt">Die Oberkante der Leiste leuchtet im Takt</div>
+              </div>
+              <button type="button" class="toggle-switch" role="switch" aria-checked="false" data-pbs-anim="edgeGlow" data-i18n-aria-label="Leuchtkante" aria-label="Leuchtkante"></button>
+            </div>
+          </div>
+          <div class="settings-group">
+            <div class="settings-group-title" data-i18n="Sichtbare Knöpfe">Sichtbare Knöpfe</div>
+            <div class="pbs-chips">
+              <button type="button" class="pbs-chip" data-pbs-show="shuffle" aria-pressed="true"><span class="pbs-chip-ic" data-icon="shuffle"></span><span data-i18n="Zufall">Zufall</span></button>
+              <button type="button" class="pbs-chip" data-pbs-show="repeat" aria-pressed="true"><span class="pbs-chip-ic" data-icon="repeat"></span><span data-i18n="Wiederholen">Wiederholen</span></button>
+              <button type="button" class="pbs-chip" data-pbs-show="like" aria-pressed="true"><span class="pbs-chip-ic" data-icon="heart"></span><span data-i18n="Herz">Herz</span></button>
+              <button type="button" class="pbs-chip" data-pbs-show="lyrics" aria-pressed="true"><span class="pbs-chip-ic" data-icon="lyrics"></span><span data-i18n="Songtext">Songtext</span></button>
+              <button type="button" class="pbs-chip" data-pbs-show="queue" aria-pressed="true"><span class="pbs-chip-ic" data-icon="list-music"></span><span data-i18n="Warteschlange">Warteschlange</span></button>
+              <button type="button" class="pbs-chip" data-pbs-show="tools" aria-pressed="true"><span class="pbs-chip-ic" data-icon="gauge"></span><span data-i18n="Tempo">Tempo</span></button>
+              <button type="button" class="pbs-chip" data-pbs-show="eq" aria-pressed="true"><span class="pbs-chip-ic" data-icon="sliders"></span><span data-i18n="Equalizer">Equalizer</span></button>
+              <button type="button" class="pbs-chip" data-pbs-show="volume" aria-pressed="true"><span class="pbs-chip-ic" data-icon="volume-2"></span><span data-i18n="Lautstärke">Lautstärke</span></button>
+            </div>
+          </div>
+          <div class="pbs-reset-row">
+            <button type="button" id="pbsReset" class="btn-secondary" data-i18n="Auf Standard zurücksetzen">Auf Standard zurücksetzen</button>
           </div>
         </section>
         <section class="settings-section" data-cat="voice" data-desktop-only>
@@ -1617,6 +1847,8 @@
   <script src="frame-bridge.js"></script>
   <script src="tauri-shim.js"></script>
   <script src="player.js"></script>
+  <script src="music-light.js"></script>
+  <script src="player-style.js"></script>
   <script src="dj-mix.js"></script>
   <script src="hotkeys-native.js"></script>
   <script src="nowplaying-native.js"></script>
