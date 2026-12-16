@@ -383,6 +383,14 @@
   render();
 
   window.ResonPlayerStyle = {
+    get settings() { return { ...cfg, anim: { ...cfg.anim }, show: { ...cfg.show } }; },
+    options: { choices: CHOICES, anim: ANIMS, show: ELEMENTS },
+    setSettings(next) {
+      Object.assign(cfg, next);
+      save();
+      apply();
+      render();
+    },
     frame,
     onProgress,
     get needsBeat() { return needsBeat(); },

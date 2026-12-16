@@ -54,13 +54,21 @@
     }
     // Eigener Titel zu Ende, der Gastgeber hat aber evtl. noch nicht gemeldet:
     // sofort nachfragen statt bis zu zwei Sekunden still zu sein.
-    a.addEventListener("ended", () => { if (session) refresh(); });
+    a.addEventListener("ended", () => { if (session && a === audio) refresh(); });
     // Licht/Takt-Schleife in player.js anwerfen.
-    a.addEventListener("playing", () => { if (typeof startSmoothProgress === "function") startSmoothProgress(); });
+    a.addEventListener("playing", () => {
+      if (a !== audio || !session) return;
+      if (typeof startSmoothProgress === "function") startSmoothProgress();
+      sync();
+    });
     a.addEventListener("error", () => {
       // CORS abgelehnt (aelterer Gastgeber): ohne Graph neu laden.
       if (a !== audio || !routed || !session || !currentUrl) return;
+      if (pendingMeta) a.removeEventListener("loadedmetadata", pendingMeta);
+      pendingMeta = null;
       audio.pause();
+      if (guestGain) guestGain.disconnect();
+      guestGain = null;
       audio = makeAudio(false);
       applyVolume();
       currentUrl = ""; // sync() laedt den aktuellen Titel neu
@@ -105,15 +113,15 @@
   }
 
   function tryPlay() {
-    audio.play().then(() => {
-      if (blocked) {
-        blocked = false;
-        ui.sync.classList.remove("needs-tap");
-      }
+    const mine = session, element = audio;
+    element.play().then(() => {
+      if (session !== mine || audio !== element) return;
+      blocked = false;
+      ui.sync.classList.remove("needs-tap");
     }).catch((err) => {
       // Ohne Fingertipp blockiert (aeltere Android-WebView): einmal tippen
       // reicht, danach laeuft es wieder von selbst.
-      if (err && err.name === "NotAllowedError") {
+      if (session === mine && audio === element && err && err.name === "NotAllowedError") {
         blocked = true;
         ui.sync.classList.add("needs-tap");
         ui.syncText.textContent = tr("Tippen zum Weiterhören");
@@ -122,7 +130,13 @@
   }
 
   function sync() {
-    if (!session || !state || !state.active || !state.stream_url) return;
+    if (!session || !state || !state.active) return;
+    if (!state.stream_url) {
+      if (currentUrl) clearTrack();
+      ui.sync.classList.remove("is-live");
+      ui.syncText.textContent = tr("Warte auf den ersten Titel …");
+      return;
+    }
     const url = session.base + state.stream_url;
     if (url !== currentUrl) {
       // Neuer Titel beim Gastgeber: laden und erst NACH dem Laden an die
@@ -134,11 +148,10 @@
       pendingMeta = () => {
         pendingMeta = null;
         audio.currentTime = Math.min(expectedPos(), Math.max(0, (audio.duration || 1) - 0.5));
-        if (state && state.playing) tryPlay();
+        if (state?.playing && audio.paused && !blocked) tryPlay();
       };
       audio.addEventListener("loadedmetadata", pendingMeta, { once: true });
       audio.src = url;
-      if (state.playing) tryPlay();
     } else if (audio.readyState >= 1 && Math.abs(audio.currentTime - expectedPos()) > 1.5 && expectedPos() < (audio.duration || Infinity)) {
       audio.currentTime = expectedPos();
     }
@@ -148,27 +161,32 @@
     if (state.playing && audio.paused && !blocked && !audio.ended) tryPlay();
     if (!state.playing && !audio.paused) audio.pause();
     if (blocked) return;
-    const synced = Math.abs(audio.currentTime - expectedPos()) < 1.5;
+    const synced = audio.readyState >= 2 && !audio.paused && Math.abs(audio.currentTime - expectedPos()) < 1.5;
     ui.sync.classList.toggle("is-live", state.playing && synced);
     ui.syncText.textContent = state.playing
-      ? tr("Synchron mit {name}", { name: session.host })
+      ? (synced ? tr("Synchron mit {name}", { name: session.host }) : tr("Verbinde …"))
       : tr("{name} hat pausiert", { name: session.host });
   }
 
   function applyState(s) {
+    if (!s || typeof s.active !== "boolean") return;
+    // Die HTTP-Antwort kann erst nach einem neueren SSE-Ereignis eintreffen.
+    if (state && s.updated && state.updated && s.updated < state.updated) return;
     state = s;
     stateAt = Date.now();
     lastEventAt = Date.now();
-    if (!s || !s.active) {
+    if (!s.active) {
       if (session) {
         toast(tr("Die Party von {name} ist vorbei.", { name: session.host }));
-        leave();
+        leave(true);
       }
       return;
     }
     ui.title.textContent = s.title || "—";
     ui.artist.textContent = s.artist || "";
-    if (s.cover) ui.cover.src = s.cover;
+    if (s.cover) {
+      if (ui.cover.getAttribute("src") !== s.cover) ui.cover.src = s.cover;
+    } else if (ui.cover.getAttribute("src") !== "icon.svg") ui.cover.src = "icon.svg";
     sync();
   }
 
@@ -178,13 +196,21 @@
     if (isFinite(d) && d > 0) ui.fill.style.transform = `scaleX(${Math.min(1, audio.currentTime / d)})`;
   }
 
-  async function post(path, body) {
-    const res = await fetch(session.base + path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    return res.json();
+  async function request(mine, path, body, timeout = 6000) {
+    const controller = new AbortController();
+    mine.requests.add(controller);
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const res = await fetch(mine.base + path, {
+        signal: controller.signal,
+        ...(body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+      mine.requests.delete(controller);
+    }
   }
 
   function connectEvents() {
@@ -193,14 +219,16 @@
     const ev = new EventSource(session.base + "/api/events");
     session.events = ev;
     ev.addEventListener("party_sync", (e) => {
+      if (session?.events !== ev) return;
       try { applyState(JSON.parse(e.data)); } catch (_) {}
     });
     ev.addEventListener("open", () => {
+      if (session?.events !== ev) return;
       session.retry = 1000;
       refresh();
     });
     ev.addEventListener("error", () => {
-      if (!session || ev.readyState !== EventSource.CLOSED) return;
+      if (session?.events !== ev || ev.readyState !== EventSource.CLOSED) return;
       clearTimeout(session.reconnect);
       session.reconnect = setTimeout(connectEvents, session.retry);
       session.retry = Math.min((session.retry || 1000) * 2, 15000);
@@ -208,15 +236,33 @@
   }
 
   async function refresh() {
-    if (!session) return;
+    const mine = session;
+    if (!mine || mine.refreshing || !mine.events) return;
+    mine.refreshing = true;
     try {
-      const res = await fetch(session.base + "/api/party/state");
-      applyState(await res.json());
+      const snapshot = await request(mine, "/api/party/state");
+      if (session === mine) applyState(snapshot);
     } catch (_) { /* Verbindung kommt ueber den Ereignisstrom zurueck */ }
+    finally { mine.refreshing = false; }
+  }
+
+  function acceptJoin(mine, data) {
+    if (mine !== session) return false;
+    if (data?.kicked) {
+      toast(tr("{name} hat dich aus der Party entfernt.", { name: mine.host }));
+      leave(true);
+      return false;
+    }
+    if (!data?.id || !data.ok) return false;
+    mine.id = data.id;
+    try { localStorage.setItem("partyGuestId", data.id); } catch (_) {}
+    return true;
   }
 
   async function join(guestUrl, hostName, myName) {
-    if (!GUEST_URL_RE.test(guestUrl || "")) {
+    const localTest = window.__resonDevMock && window.__resonTestParty && location.origin === "http://localhost:1420"
+      && guestUrl === "http://127.0.0.1:8799/guest";
+    if (!localTest && !GUEST_URL_RE.test(guestUrl || "")) {
       toast(tr("Dieser Party-Link ist ungültig."));
       return;
     }
@@ -232,6 +278,7 @@
       host: hostName || tr("Freund"),
       id: localStorage.getItem("partyGuestId") || "",
       timers: [],
+      requests: new Set(),
       retry: 1000,
     };
     // Eigene Musik anhalten - jetzt laeuft die des Gastgebers.
@@ -244,16 +291,22 @@
     // Wer die Einladung sofort annimmt, bekam vorher "nicht erreichbar" und
     // flog raus. Jetzt: bis zu ~50 s geduldig weiter versuchen.
     const mine = session;
+    const deadline = Date.now() + 50000;
+    const register = (timeout) => request(mine, "/api/party/join", { name: myName || tr("Gast"), id: mine.id }, timeout);
     const waits = [0, 2000, 3000, 4000, 5000, 6000, 8000, 10000, 12000];
     let data = null;
     for (let i = 0; i < waits.length && !data; i++) {
+      if (session !== mine) return;
       if (waits[i]) {
         ui.syncText.textContent = tr("Party startet noch … ({n})", { n: i + 1 });
-        await new Promise((r) => setTimeout(r, waits[i]));
+        await new Promise((r) => setTimeout(r, Math.min(waits[i], Math.max(0, deadline - Date.now() - 1500))));
       }
       if (session !== mine) return; // inzwischen verlassen
       try {
-        data = await post("/api/party/join", { name: myName || tr("Gast"), id: session.id });
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) break;
+        const result = await register(Math.min(remaining, 6000));
+        if (result?.kicked || (result?.ok && result.id)) data = result;
       } catch (_) { data = null; }
     }
     if (session !== mine) return;
@@ -262,15 +315,7 @@
       leave(true);
       return;
     }
-    if (data.kicked) {
-      toast(tr("{name} hat dich aus der Party entfernt.", { name: session.host }));
-      leave(true);
-      return;
-    }
-    if (data.id) {
-      session.id = data.id;
-      try { localStorage.setItem("partyGuestId", data.id); } catch (_) {}
-    }
+    if (!acceptJoin(mine, data)) return;
     connectEvents();
     refresh();
     session.timers.push(setInterval(() => {
@@ -282,10 +327,24 @@
     session.timers.push(setInterval(progressTick, 1000));
     session.timers.push(setInterval(async () => {
       try {
-        const r = await post("/api/party/heartbeat", { id: session.id });
-        if (r && r.ok === false) await post("/api/party/join", { name: myName || tr("Gast"), id: session.id });
+        const r = await request(mine, "/api/party/heartbeat", { id: mine.id });
+        if (session !== mine) return;
+        if (r?.kicked) acceptJoin(mine, r);
+        else if (r?.ok === false) acceptJoin(mine, await register());
       } catch (_) {}
     }, 20000));
+  }
+
+  function clearTrack() {
+    currentUrl = "";
+    blocked = false;
+    if (pendingMeta) audio.removeEventListener("loadedmetadata", pendingMeta);
+    pendingMeta = null;
+    ui.sync.classList.remove("needs-tap", "is-live");
+    ui.fill.style.transform = "scaleX(0)";
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
   }
 
   function leave(silent) {
@@ -293,16 +352,12 @@
     if (session.events) session.events.close();
     clearTimeout(session.reconnect);
     session.timers.forEach(clearInterval);
+    session.requests.forEach((request) => request.abort());
     session = null;
     state = null;
-    currentUrl = "";
-    blocked = false;
-    if (pendingMeta) audio.removeEventListener("loadedmetadata", pendingMeta);
-    pendingMeta = null;
-    ui.sync.classList.remove("needs-tap");
-    audio.pause();
-    audio.removeAttribute("src");
-    audio.load();
+    clearTrack();
+    ui.cover.removeAttribute("src");
+    ui.title.textContent = ui.artist.textContent = "";
     bar.classList.add("hidden");
     document.body.classList.remove("party-guest");
     if (anchor && (typeof nowPlayingMeta === "undefined" || !nowPlayingMeta)) anchor.classList.add("player-hidden");
@@ -323,6 +378,9 @@
   window.ResonPartyGuest = {
     join,
     leave,
+    get track() { return state; },
+    get position() { return audio.currentTime; },
+    get duration() { return audio.duration; },
     get active() { return !!session; },
     // Fuer die Licht/Takt-Schleife in player.js: laeuft gerade Gast-Musik?
     get playing() { return !!(session && audio && !audio.paused && !audio.ended); },

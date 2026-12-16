@@ -1,0 +1,107 @@
+/* Bühnen-Einstellungen und Look-Karten */
+#stageSettings { --look-tint: color-mix(in srgb, var(--sp-green) 15%, transparent); }
+#stageSettings button { cursor: pointer; }
+#stageSettings :is(button,input,select):focus-visible { outline: 2px solid var(--sp-green); outline-offset: 3px; }
+#stageSettings .stage-invite {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 18px; margin: 10px -6px 0;
+  background:
+    radial-gradient(ellipse at 34% 120%, #6046ba 0%, transparent 64%),
+    radial-gradient(ellipse at 87% 2%, #216591, transparent 62%),
+    linear-gradient(120deg, #12152c, #382a65);
+  color: #fff; border-radius: 14px; overflow: hidden;
+}
+.stage-invite strong { display: block; font-size: 1.15rem; letter-spacing: -.025em; }
+.stage-invite div span { display: block; margin-top: 3px; font-size: .79rem; color: #ffffffe0; }
+#stageSettings .stage-invite button {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 7px;
+  min-height: 38px; padding: 0 15px; border-radius: 22px;
+  background: #fff; color: #171328; font: inherit; font-size: .82rem; font-weight: 700;
+}
+#stageSettings .ic { width: 16px; height: 16px; flex: none; }
+#stageSettings :is(select,.look-share input) {
+  box-sizing: border-box; border: 1px solid var(--sp-border); border-radius: 10px;
+  background: color-mix(in srgb, var(--sp-text) 5%, transparent); font: inherit;
+  font-size: .84rem; color: var(--sp-text); height: 38px; padding-inline: 10px;
+}
+#stageSettings option { background: var(--sp-surface, #24242c); color: var(--sp-text); }
+.stage-pulse-setting { display: flex; align-items: center; gap: 8px; }
+.stage-pulse-setting output { min-width: 3.2em; text-align: right; color: var(--sp-muted); font-size: .81rem; font-variant-numeric: tabular-nums; }
+#stageSettings #stagePulse { width: clamp(72px, 12vw, 154px); accent-color: var(--sp-green); }
+.stage-switches > div:last-child { display: flex; flex-wrap: wrap; gap: 6px; }
+#stageSettings .stage-switches button {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; font: inherit;
+  font-size: .78rem; font-weight: 600; background: transparent; color: var(--sp-muted);
+  border: 1px solid var(--sp-border); border-radius: 22px;
+}
+#stageSettings .stage-switches button[aria-pressed=true] {
+  background: var(--look-tint); color: var(--sp-green);
+  border-color: color-mix(in srgb, var(--sp-green) 42%, transparent);
+}
+#stageSettings .look-description { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--sp-muted); font-size: .82rem; }
+#lookUndo { flex: none; background: none; border: none; color: var(--sp-green); font: inherit; font-weight: 650; padding: 8px 0; }
+#lookUndo:disabled { visibility: hidden; }
+#stageSettings .look-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; margin: 10px 0 14px; }
+#stageSettings [data-look] {
+  padding: 5px 5px 10px; border-radius: 14px; color: var(--sp-text); font: inherit;
+  text-align: left; min-width: 0; position: relative; border: 1px solid var(--sp-border);
+  background: color-mix(in srgb, var(--sp-text) 3%, transparent);
+  transition: background .2s, border-color .2s;
+}
+#stageSettings [data-look]:hover { background: color-mix(in srgb, var(--sp-text) 8%, transparent); }
+#stageSettings [data-look][aria-pressed=true] { border-color: var(--sp-green); background: var(--look-tint); }
+#stageSettings [data-look][aria-pressed=true]::after {
+  content: "✓"; position: absolute; top: 10px; right: 10px; border-radius: 50%;
+  display: grid; place-items: center; width: 19px; height: 19px; color: #15151f; background: #fff; font: 800 13px system-ui;
+}
+#stageSettings [data-look] :is(b,span) { display: block; margin-inline: 6px; overflow-wrap: anywhere; }
+#stageSettings [data-look] b { font-size: .84rem; margin-top: 8px; }
+#stageSettings [data-look] span { font-size: .7rem; margin-top: 3px; color: var(--sp-muted); }
+.look-art { position: relative; display: block; overflow: hidden; height: 70px; border-radius: 9px; }
+.look-art::before, .look-art::after, .look-art i { content: ""; position: absolute; }
+[data-look=aurora] .look-art {
+  background: radial-gradient(ellipse at 15% 30%, #66efc9, transparent 45%),
+    radial-gradient(ellipse at 86% 77%, #ae72ff, transparent 62%), linear-gradient(145deg,#13346d,#120f39);
+}
+[data-look=aurora] .look-art::before, [data-look=aurora] .look-art::after {
+  inset: 30% -20% -65%; border-radius: 50%; border-top: 1.5px solid #fff9;
+  box-shadow: 0 -7px 12px #63ffff50, 0 -15px 25px #77caff66; transform: rotate(12deg);
+}
+[data-look=aurora] .look-art::after { transform: rotate(-17deg); top: 50%; }
+[data-look=club] .look-art { background: radial-gradient(ellipse at 54% 115%, #de1e91, #341754 62%, #1b112e); }
+[data-look=club] .look-art::before {
+  inset: 17% 8%; background: linear-gradient(90deg, #65efff,#ff75f6,#ffc29d);
+  mask: repeating-linear-gradient(90deg, #000 0 3px, transparent 3px 6px);
+  clip-path: polygon(0 90%,9% 62%,16% 72%,24% 28%,35% 64%,43% 38%,50% 0,58% 55%,70% 28%,86% 74%,95% 57%,100% 82%,100% 100%,0 100%);
+}
+[data-look=vinyl] .look-art { background: linear-gradient(135deg,#efb379,#aa523f 55%,#5a2331); }
+[data-look=vinyl] .look-art::before {
+  width: 85px; aspect-ratio: 1; left: calc(50% - 42px); top: 6px; border-radius: 50%;
+  background: radial-gradient(circle,#18191e 2%,#ffc586 3% 20%,transparent 21%),
+    repeating-radial-gradient(circle,#100f17a3 0 1px,transparent 1px 3px), conic-gradient(#10101b,#565361,#16131d,#69636c,#10101b);
+  box-shadow: 0 8px 28px #230e19b8;
+}
+[data-look=quiet] .look-art { background: radial-gradient(ellipse at 65% 90%, #7795ce, #33467e 58%, #141836); }
+[data-look=quiet] .look-art::before {
+  width: 32px; height: 32px; border-radius: 50%; left: 44%; top: 10%;
+  box-shadow: -8px 7px 0 #f2f2ff, -12px 12px 22px #ccd4fa75;
+}
+[data-look=quiet] .look-art::after { inset: 74% -10% -40%; border-radius: 50%; background: #161a4066; transform: rotate(-6deg); }
+#lookPreview .pbs-stage { margin: 0 0 14px; }
+.look-share { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.look-share input { flex: 1; min-width: 0; }
+#stageSettings .look-share button { display: inline-flex; justify-content: center; align-items: center; gap: 6px; font-size: .8rem; min-height: 38px; padding: 8px 12px; }
+#lookStatus:not(:empty) { font-size: .82rem; color: var(--sp-text); padding-bottom: 12px; }
+@media (max-width: 960px) {
+  #stageSettings .look-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #stageSettings .stage-switches { flex-wrap: wrap; }
+  .look-share { display: grid; grid-template-columns: 1fr 1fr; }
+  #stageSettings .look-share input { grid-column: 1/-1; grid-row: 1; width: 100%; }
+}
+@media (max-width: 560px) {
+  #stageSettings .stage-invite { flex-direction: column; align-items: flex-start; }
+  #stageSettings .stage-switches button { padding: 9px; font-size: .74rem; }
+  #stageSettings .stage-switches button .ic { display: none; }
+  #stageSettings .look-share button { padding-inline: 5px; }
+  #stageSettings .settings-row { gap: 8px; }
+}

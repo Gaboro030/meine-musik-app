@@ -562,7 +562,9 @@ html.glass-on:not(.glass-nogl):not(.progress-wave) .pb-progress-bar {
   background: linear-gradient(90deg, color-mix(in srgb, var(--sp-green) 55%, #fff), var(--sp-green)) !important;
   box-shadow: 0 0 12px color-mix(in srgb, var(--sp-green) 55%, transparent);
 }
-html.glass-on:not(.glass-nogl):not(.progress-wave) .pb-progress-handle::before { background: transparent !important; box-shadow: none !important; }
+/* Glas ersetzt nur den klassischen Punkt der echten Leiste. Die Vorschau
+   und die gewählten Ring- und Leuchtknöpfe werden in CSS gezeichnet. */
+html.glass-on:not(.glass-nogl):not(.progress-wave).pb-knob-dot #pbProgressWrap .pb-progress-handle::before { background: transparent !important; box-shadow: none !important; }
 html.glass-on:not(.glass-nogl) .pb-volume-track { background: transparent; }
 html.glass-on:not(.glass-nogl) .pb-volume-bar { height: 6px; top: 50%; margin-top: -3px; border-radius: 99px; background: rgba(255, 255, 255, 0.75); }
 html.glass-on:not(.glass-nogl) .nav-main .nav-ind { background: transparent !important; }

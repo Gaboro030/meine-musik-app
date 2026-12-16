@@ -88,6 +88,8 @@ installiert sie auf Wunsch.
 - Backup der Einstellungen und der kompletten Bibliothek
 
 ### Passt sich an
+- **Bühnen-Modus** mit großem Cover, synchronem Songtext, Musiklicht und Spektrum. Das Vollbildsymbol sitzt in der Player-Leiste und auf dem Handy im großen Player. Unter **Einstellungen → Bühne & Looks** kannst du den Start bei Inaktivität einschalten.
+- **Looks** kombinieren Musiklicht und Player-Leiste. Wähle eine Vorlage oder passe die Details selbst an. Mit **Look kopieren** teilst du deine aktuellen Einstellungen als kurzen Code. **Rückgängig** stellt den vorherigen Look wieder her.
 - Themes Reson, **Grünfunk** (Aufbau wie große Streaming-Apps), zwei AMOLED und **Klarglas** / **Milchglas** mit echter Lichtbrechung (WebGL, kein Weichzeichner), schwebender Glas-Tab-Leiste und Mini-Player-Pille
 - **Theme-Editor**: Farben, Schrift, Größe, Ecken, Abstände, Glas – als Code teilbar
 - Das **Logo passt sich dem Theme an**, auch in Taskleiste, Infobereich und auf dem Android-Startbildschirm
@@ -226,6 +228,17 @@ Für das Symbol neben der Uhr braucht Linux `libayatana-appindicator3` (bei den 
 Desktops schon installiert).
 
 </details>
+
+## Mithören lokal testen
+
+Mit Node.js ab Version 20 im Projektordner `npm test` für die automatischen Tests ausführen.
+Für die interaktive Probe zuerst einen eventuell laufenden Dev-Server stoppen und `npm run test:party` starten.
+Beide Server lauschen nur auf dem eigenen Rechner.
+
+1. [Reson mit Testbibliothek öffnen](http://localhost:1420/?mock&party) und oben links **Test-Party → Beitreten** wählen.
+2. Mit **⏯** pausieren oder fortsetzen, mit **0:08** zur Stimme springen und mit **⏭** den Titel wechseln. Der Gast sollte unmittelbar folgen. **■** beendet die Party, **↻** startet den Gastgeber neu.
+3. Musiklicht und Spektrum in der Bühne ausprobieren. Der 40-Sekunden-Testtrack hat 120 BPM und eine synthetische Stimme von Sekunde 8 bis 20 und ab Sekunde 28. Auch ein Klick auf einen Bibliothekstitel spielt diesen Testtrack.
+4. Mit **Strg+C** beide Server beenden. Der Test simuliert den Gastgeber auf Port 8799. Cloudflare, die Einladung und die Übertragung zwischen zwei Geräten brauchen einen separaten Test.
 
 ## Selbst bauen
 

@@ -2,10 +2,32 @@
    Ersetzt die Rust-Befehle durch eine erfundene Bibliothek, damit sich im
    normalen Browser jede Ansicht ansehen und pruefen laesst: Seitenleiste,
    Bibliothek, Playlists, Startseite, Einstellungen, Blaetter. Musik spielt
-   nicht (Stream-Adressen sind leer), alles andere verhaelt sich wie die App.
+   nur mit ?mock&party und scripts/test-party.mjs, sonst sind die Stream-Adressen leer.
    Landet NIE in der App: der Dev-Server liefert es nur mit ?mock aus. */
 (function () {
   "use strict";
+  const party = location.origin === "http://localhost:1420" && new URLSearchParams(location.search).has("party");
+  window.__resonTestParty = party;
+  const host = "http://127.0.0.1:8799";
+  if (party) document.addEventListener("DOMContentLoaded", () => {
+    const tools = document.createElement("details");
+    tools.id = "testParty";
+    tools.style.cssText = "position:fixed;top:6px;left:8px;z-index:10000;padding:6px;background:#182032;color:white;border-radius:10px;font:13px system-ui;cursor:pointer";
+    const summary = document.createElement("summary");
+    summary.textContent = window.t("Test-Party");
+    tools.append(summary);
+    for (const [action, label] of Object.entries({ join: "Beitreten", toggle: "⏯", voice: "0:08", next: "⏭", end: "■", restart: "↻" })) {
+      const b = document.createElement("button");
+      b.textContent = window.t(label);
+      b.dataset.action = action;
+      b.style.cssText = "padding:8px;color:white;background:#2c3450;border:0;margin:6px 2px;cursor:pointer";
+      b.onclick = () => action === "join"
+        ? window.ResonPartyGuest.join(host + "/guest", "Reson", "Demo")
+        : fetch(host + "/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+      tools.append(b);
+    }
+    document.body.append(tools);
+  });
   const svg = (h, letter) =>
     "data:image/svg+xml;charset=utf-8," +
     encodeURIComponent(
@@ -27,8 +49,9 @@
       const file = `${title.replace(/[^\w ]/g, "")}.${i % 4 === 0 ? "flac" : "mp3"}`;
       return {
         file, title, artist, album: i % 2 ? "Album " + (i + 1) : "",
-        duration: 150 + ((i * 37) % 180), cover: svg((i * 47 + p * 30) % 360, title[0]),
-        stream_url: "", added: now - i * 86400 * 3 - p * 3600,
+        duration: party ? 40 : 150 + ((i * 37) % 180), cover: svg((i * 47 + p * 30) % 360, title[0]),
+        stream_url: party ? host + "/stream/Reson/" + (i % 2) + ".wav?track=" + p + "-" + i : "",
+        added: now - i * 86400 * 3 - p * 3600,
         quality: i % 4 === 0 ? { codec: "FLAC", bits: 24, khz: 96, lossless: true } : { codec: "MP3", kbps: 320, lossless: false },
       };
     }),

@@ -52,7 +52,18 @@
     return d;
   })();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (_) {} };
-  const has = (p) => cfg.places.includes(p) && (p !== "mouse" || hasMouse.matches);
+  // Die Bühne leiht sich dieselben Ebenen. Die persönliche Auswahl bleibt erhalten.
+  let stage = null;
+  const enabled = () => stage ? stage.light || stage.spectrum : cfg.on;
+  const has = (p) => {
+    if (stage) {
+      if (p === "spectrum") return stage.spectrum;
+      if (!stage.light) return false;
+      if (p === "field" || p === "sky") return true;
+      if (!cfg.on) return false;
+    }
+    return cfg.places.includes(p) && (p !== "mouse" || hasMouse.matches);
+  };
 
   /* ---------- Ebene ---------- */
   const el = document.createElement("div");
@@ -211,14 +222,18 @@
   }
   let cw = 0, ch = 0, dpr = 1, barTop = 0;
   const anchorEl = document.querySelector(".player-bar-anchor");
+  function measureBase() {
+    if (stage) { barTop = ch; return; }
+    const r = anchorEl?.getBoundingClientRect();
+    barTop = r?.height ? r.top : ch;
+  }
   function measureFx() {
     dpr = Math.min(1.5, window.devicePixelRatio || 1);
     cw = innerWidth;
     ch = innerHeight;
     canvas.width = Math.round(cw * dpr);
     canvas.height = Math.round(ch * dpr);
-    const r = anchorEl ? anchorEl.getBoundingClientRect() : null;
-    barTop = r && r.height ? r.top : ch;
+    measureBase();
   }
   // Der Canvas belegt erst Speicher, wenn Spektrum oder Funken an sind.
   const fxOn = () => has("spectrum") || has("sparks");
@@ -257,7 +272,7 @@
         // Zur Mitte (Bass) hin hoeher, nach aussen sanft auslaufend.
         target = Math.min(1, Math.pow(target, 1.4) * (1 - (k / half) * 0.45));
       }
-      spec[k] += (target - spec[k]) * (target > spec[k] ? 0.55 : 0.14) * dt;
+      spec[k] += (target - spec[k]) * Math.min(1, (target > spec[k] ? 0.55 : 0.14) * dt);
       if (spec[k] >= peaks[k]) { peaks[k] = spec[k]; peakVel[k] = 0; }
       else { peakVel[k] += 0.0016 * dt; peaks[k] = Math.max(0, peaks[k] - peakVel[k] * dt); }
       if (spec[k] > 0.005 || peaks[k] > 0.005) moving = true;
@@ -343,8 +358,7 @@
       // Einmal pro Sekunde: Cover-Farben wechseln mit dem Titel, und die
       // Leiste kann aufgetaucht sein oder ihre Form gewechselt haben.
       readColors();
-      const r = anchorEl ? anchorEl.getBoundingClientRect() : null;
-      barTop = r && r.height ? r.top : ch;
+      measureBase();
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
@@ -387,8 +401,10 @@
     return "var(--sp-green)";
   }
   function lyricsFrame() {
-    const on = cfg.on && cfg.lyrics;
-    const line = on ? document.querySelector("#lyricsOverlay:not(.hidden) .lyrics-line.active, #npFull:not(.hidden) .lyrics-line.active") : null;
+    const on = cfg.lyrics && (stage ? stage.light && stage.lyrics : cfg.on);
+    const selector = stage ? "#stageVerse .current"
+      : "#lyricsOverlay:not(.hidden) .lyrics-line.active, #npFull:not(.hidden) .lyrics-line.active";
+    const line = on ? document.querySelector(selector) : null;
     if (line !== lyricLine) {
       if (lyricLine) lyricLine.classList.remove("ml-lyric");
       lyricLine = line;
@@ -408,7 +424,7 @@
 
   /* ---------- Pro Bild (von player.js, solange Musik laeuft) ---------- */
   function frame(buf, beat) {
-    if (!cfg.on) return;
+    if (!enabled()) return;
     const now = performance.now();
     const dt = lastT ? Math.min(4, (now - lastT) / 16.667) : 1;
     lastT = now;
@@ -483,13 +499,14 @@
   let demoRaf = 0;
   const demoBuf = new Uint8Array(512);
   function demo() {
-    if (!cfg.on || reduced.matches) return;
+    if (!enabled() || reduced.matches) return;
     if (typeof audioEl !== "undefined" && audioEl && !audioEl.paused) return;
     if (window.ResonPartyGuest && window.ResonPartyGuest.playing) return;
     cancelAnimationFrame(demoRaf);
     const t0 = performance.now();
     let nextBeat = 0;
     const step = (now) => {
+      if (!audioEl.paused || window.ResonPartyGuest?.playing) return;
       const t = now - t0;
       if (t > 2300) { idle(); return; }
       const isHit = t >= nextBeat;
@@ -509,22 +526,22 @@
 
   /* ---------- Anwenden ---------- */
   function apply() {
-    el.classList.toggle("on", cfg.on);
+    el.classList.toggle("on", enabled());
     COLORS.forEach((c) => el.classList.toggle(`mode-${c}`, cfg.color === c));
     PLACES.forEach((p) => el.classList.toggle(`show-${p}`, has(p)));
     el.classList.toggle("show-fx", fxOn());
     if (!fxOn()) { canvas.width = 0; canvas.height = 0; fxDirty = false; sparks.length = 0; }
     strengthVar();
     readColors();
-    if (!cfg.on) lyricsOff();
-    if (!cfg.on) idle();
+    if (stage || !cfg.on || !cfg.lyrics) lyricsOff();
+    if (!enabled()) idle();
     // Cover-Farben werden in player.js nur bei eingeschaltetem Dynamic Glow
     // ermittelt - fuer das Licht hier jetzt nachholen.
-    if (cfg.on && cfg.color === "cover" && typeof updateAmbientGlow === "function" && typeof lastCoverSrc !== "undefined") {
+    if (enabled() && cfg.color === "cover" && typeof updateAmbientGlow === "function" && typeof lastCoverSrc !== "undefined") {
       updateAmbientGlow(lastCoverSrc);
     }
     // Laeuft schon Musik, die Schleife (falls sie stand) anwerfen.
-    if (cfg.on && typeof startSmoothProgress === "function") startSmoothProgress();
+    if (enabled() && typeof startSmoothProgress === "function") startSmoothProgress();
   }
   hasMouse.addEventListener("change", () => { apply(); render(); });
 
@@ -614,8 +631,20 @@
   render();
 
   window.ResonMusicLight = {
-    get on() { return cfg.on; },
-    get wantsCover() { return cfg.on && cfg.color === "cover"; },
+    get on() { return enabled(); },
+    get wantsCover() { return enabled() && cfg.color === "cover"; },
+    get settings() { return { ...cfg, places: [...cfg.places] }; },
+    options: { places: PLACES, color: COLORS, source: SOURCES },
+    setSettings(next) { change(() => Object.assign(cfg, next)); },
+    setStage(container, options) {
+      cancelAnimationFrame(demoRaf);
+      stage = options;
+      (container || document.body).appendChild(el);
+      apply();
+      if (fxOn()) measureFx();
+      if (!stage && audioEl.paused && !window.ResonPartyGuest?.playing) idle();
+    },
+    demo,
     frame,
     idle,
   };

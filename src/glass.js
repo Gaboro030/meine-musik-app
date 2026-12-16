@@ -345,7 +345,10 @@ void main() {
       for (const el of els) {
         if (rects.length >= MAXP * 4) break;
         if (p.lineOnly && root.classList.contains("progress-wave")) continue;
-        // Welle (Player-Leiste): keine gerade Glasroehre unter der Welle - nur der Knopf bleibt Glas.
+        // Nur den Standardpunkt durch Glas ersetzen. Ring, Leuchten und
+        // ausgeblendete Regler bleiben unter Kontrolle von player-style.css.
+        if (p.lineOnly && p.sel.includes("handle") && !root.classList.contains("pb-knob-dot")) continue;
+        // Keine gerade Glasroehre unter der Welle.
         if (p.lineOnly && root.classList.contains("pb-line-squiggle") && !p.sel.includes("handle")) continue;
         let r = el.getBoundingClientRect();
         if (p.band && r.height > p.band) {

@@ -4350,6 +4350,7 @@ function smoothProgressFrameBody() {
   if ((audioEl.paused && !guestMusicPlaying()) || document.hidden) {
     if (lastBeatWritten !== 0) { lastBeatWritten = 0; pbProgressWrap.style.setProperty("--beat", "0"); }
     if (window.ResonMusicLight) window.ResonMusicLight.idle();
+    if (window.ResonStage?.active) window.ResonStage.frame(null);
     // Striche sinken weich in die Linie zurueck, statt zu verschwinden.
     if (beatSpikesEnabled && !document.hidden && drawBeatSpikes(null)) {
       smoothRafId = requestAnimationFrame(smoothProgressFrame);
@@ -4365,8 +4366,9 @@ function smoothProgressFrameBody() {
   const musicLight = window.ResonMusicLight && window.ResonMusicLight.on ? window.ResonMusicLight : null;
   // Player-Leiste (player-style.js): Takt fuer Knopf, Cover, Leuchtkante ...
   const barStyle = window.ResonPlayerStyle || null;
+  const stage = window.ResonStage?.active ? window.ResonStage : null;
   let beatResult = null;
-  if ((beatGlowEnabled || beatSpikesEnabled || musicLight || (barStyle && barStyle.needsBeat)) && beatAnalyser) {
+  if ((beatGlowEnabled || beatSpikesEnabled || musicLight || stage || (barStyle && barStyle.needsBeat)) && beatAnalyser) {
     if (!beatBuf || beatBuf.length !== beatAnalyser.frequencyBinCount) {
       beatBuf = new Uint8Array(beatAnalyser.frequencyBinCount);
     }
@@ -4391,6 +4393,7 @@ function smoothProgressFrameBody() {
     if (beatSpikesEnabled && progressStyle !== "wave") drawBeatSpikes(beatBuf);
   }
   if (barStyle && barStyle.needsLoop) barStyle.frame(beatResult);
+  if (stage) stage.frame(beatResult);
   smoothRafId = requestAnimationFrame(smoothProgressFrame);
 }
 /* "Spitzen im Takt"

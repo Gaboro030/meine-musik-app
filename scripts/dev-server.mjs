@@ -115,8 +115,9 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(port, "0.0.0.0", () => {
-  const lan = localLanIp();
+const local = process.env.RESON_LOOPBACK === "1";
+server.listen(port, local ? "127.0.0.1" : "0.0.0.0", () => {
+  const lan = !local && localLanIp();
   console.log(`\nDev-Server laeuft:`);
   console.log(`  PC:    http://localhost:${port}`);
   if (lan) console.log(`  Handy: http://${lan}:${port}  (im selben WLAN)`);

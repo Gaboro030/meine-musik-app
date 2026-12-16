@@ -16,6 +16,8 @@
   <link rel="stylesheet" href="theme-styles.css" />
   <link rel="stylesheet" href="music-light.css" />
   <link rel="stylesheet" href="player-style.css" />
+  <link rel="stylesheet" href="stage.css" />
+  <link rel="stylesheet" href="looks.css" />
   <script src="theme-boot.js"></script>
   <script src="icons.js"></script>
 </head>
@@ -558,6 +560,7 @@
         <nav class="settings-nav" id="settingsNav" role="tablist" aria-orientation="vertical">
           <span class="settings-nav-ind" aria-hidden="true"></span>
           <button type="button" role="tab" data-cat="look" data-icon="palette"><span data-i18n="Darstellung">Darstellung</span></button>
+          <button type="button" role="tab" data-cat="stage" data-icon="sparkles"><span data-i18n="Bühne &amp; Looks">Bühne &amp; Looks</span></button>
           <button type="button" role="tab" data-cat="play" data-icon="sliders"><span data-i18n="Wiedergabe">Wiedergabe</span></button>
           <button type="button" role="tab" data-cat="bar" data-icon="waveform"><span data-i18n="Player-Leiste">Player-Leiste</span></button>
           <button type="button" role="tab" data-cat="voice" data-icon="mic" data-desktop-only><span data-i18n="Discord &amp; Sprachchat">Discord &amp; Sprachchat</span></button>
@@ -853,6 +856,68 @@
               </div>
               <button type="button" id="skipSilenceToggleSwitch" class="toggle-switch" role="switch" aria-checked="false"></button>
             </div>
+          </div>
+        </section>
+        <section class="settings-section" data-cat="stage" id="stageSettings">
+          <h4 class="settings-section-title" data-i18n="Bühne &amp; Looks">Bühne &amp; Looks</h4>
+          <div class="settings-group stage-options">
+            <div class="stage-invite">
+              <div><strong data-i18n="Bühnen-Modus">Bühnen-Modus</strong>
+                <span data-i18n="Cover, Songtext und Licht im Vollbild">Cover, Songtext und Licht im Vollbild</span>
+              </div>
+              <button type="button" data-stage-open data-icon="expand"><span data-i18n="Bühne öffnen">Bühne öffnen</span></button>
+            </div>
+            <div class="settings-row"><div class="settings-row-label" data-i18n="Automatisch bei Inaktivität">Automatisch bei Inaktivität</div>
+              <select id="stageDelay" data-i18n-aria-label="Automatisch bei Inaktivität" aria-label="Automatisch bei Inaktivität">
+                <option value="0" data-i18n="Aus">Aus</option>
+                <option value="30" data-i18n="30 Sekunden">30 Sekunden</option>
+                <option value="60" data-i18n="1 Minute">1 Minute</option>
+                <option value="180" data-i18n="3 Minuten">3 Minuten</option>
+                <option value="300" data-i18n="5 Minuten">5 Minuten</option>
+              </select>
+            </div>
+            <div class="settings-row"><div class="settings-row-label" data-i18n="Cover im Takt">Cover im Takt</div>
+              <div class="stage-pulse-setting"><input type="range" min="0" max="100" step="5" id="stagePulse" data-i18n-aria-label="Cover im Takt" aria-label="Cover im Takt" /><output for="stagePulse" id="stagePulseValue"></output></div>
+            </div>
+            <div class="settings-row stage-switches">
+              <div class="settings-row-label" data-i18n="Auf der Bühne">Auf der Bühne</div>
+              <div>
+                <button type="button" data-stage-toggle="lyrics" data-icon="lyrics" aria-pressed="true"><span data-i18n="Songtext">Songtext</span></button>
+                <button type="button" data-stage-toggle="light" data-icon="sparkles" aria-pressed="true"><span data-i18n="Musiklicht">Musiklicht</span></button>
+                <button type="button" data-stage-toggle="spectrum" data-icon="waveform" aria-pressed="true"><span data-i18n="Spektrum">Spektrum</span></button>
+              </div>
+            </div>
+          </div>
+          <div class="settings-group look-options">
+            <div class="settings-group-title" data-i18n="Looks">Looks</div>
+            <div class="look-description"><span data-i18n="Ein Klick stimmt Musiklicht und Player-Leiste aufeinander ab.">Ein Klick stimmt Musiklicht und Player-Leiste aufeinander ab.</span>
+              <button type="button" id="lookUndo" disabled><span data-i18n="Rückgängig">Rückgängig</span></button>
+            </div>
+            <div class="look-grid" id="lookGrid">
+              <button type="button" data-look="aurora" aria-pressed="false">
+                <i class="look-art" aria-hidden="true"><i></i></i>
+                <b data-i18n="Polarlicht">Polarlicht</b><span data-i18n="Himmel · Welle">Himmel · Welle</span>
+              </button>
+              <button type="button" data-look="club" aria-pressed="false">
+                <i class="look-art" aria-hidden="true"><i></i></i>
+                <b data-i18n="Neonclub">Neonclub</b><span data-i18n="Spektrum · Neon">Spektrum · Neon</span>
+              </button>
+              <button type="button" data-look="vinyl" aria-pressed="false">
+                <i class="look-art" aria-hidden="true"><i></i></i>
+                <b data-i18n="Plattenabend">Plattenabend</b><span data-i18n="Cover · Perlen">Cover · Perlen</span>
+              </button>
+              <button type="button" data-look="quiet" aria-pressed="false">
+                <i class="look-art" aria-hidden="true"><i></i></i>
+                <b data-i18n="Mondruhe">Mondruhe</b><span data-i18n="Gesang · Verlauf">Gesang · Verlauf</span>
+              </button>
+            </div>
+            <div id="lookPreview"></div>
+            <div class="look-share">
+              <button type="button" class="btn-secondary" id="lookCopy" data-icon="copy"><span data-i18n="Look kopieren">Look kopieren</span></button>
+              <input id="lookCode" type="text" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-placeholder="Look-Code einfügen" placeholder="Look-Code einfügen" data-i18n-aria-label="Look-Code" aria-label="Look-Code" />
+              <button type="button" class="btn-secondary" id="lookApply"><span data-i18n="Code übernehmen">Code übernehmen</span></button>
+            </div>
+            <div id="lookStatus" role="status"></div>
           </div>
         </section>
         <section class="settings-section" data-cat="bar" id="pbsSettings">
@@ -1709,6 +1774,7 @@
         </div>
       </div>
       <span id="pbVolumePercent" class="pb-volume-percent">100%</span>
+      <button type="button" class="pb-vol-icon eq-toggle-btn" id="pbStage" data-stage-open data-icon="expand" data-i18n-title="Bühnen-Modus" title="Bühnen-Modus" data-i18n-aria-label="Bühnen-Modus" aria-label="Bühnen-Modus"></button>
     </div>
   </footer>
   <!-- Bei einer Freundes-Party (in der App mitgehoert): ersetzt die normale
@@ -1733,6 +1799,7 @@
       <span class="pg-vol-icon" data-icon="volume-2" aria-hidden="true"></span>
       <input type="range" id="pgVolume" class="pg-volume" min="0" max="100" step="1" value="80" data-i18n-aria-label="Lautstärke" aria-label="Lautstärke" />
       <button type="button" id="pgLeave" class="btn-secondary pg-leave" data-icon="x"><span data-i18n="Verlassen">Verlassen</span></button>
+      <button type="button" class="pb-vol-icon eq-toggle-btn" id="pgStage" data-stage-open data-icon="expand" data-i18n-title="Bühnen-Modus" title="Bühnen-Modus" data-i18n-aria-label="Bühnen-Modus" aria-label="Bühnen-Modus"></button>
     </div>
   </footer>
   </div>
@@ -1799,6 +1866,7 @@
         <span data-icon="volume-2" aria-hidden="true"></span>
       </div>
       <div class="np-full-bottom np-stagger">
+        <button type="button" class="np-bottom-btn" id="npStage" data-stage-open data-icon="expand" data-i18n-title="Bühnen-Modus" title="Bühnen-Modus" data-i18n-aria-label="Bühnen-Modus" aria-label="Bühnen-Modus"></button>
         <button type="button" class="np-bottom-btn" id="npFullLyrics" data-icon="lyrics" data-lyrics-icon data-i18n-title="Songtext" title="Songtext" aria-label="Songtext"></button>
         <button type="button" class="np-bottom-btn" id="npFullSleep" data-icon="moon" data-i18n-title="Einschlaf-Timer" title="Einschlaf-Timer" aria-label="Einschlaf-Timer"><span class="np-bottom-badge" id="npFullSleepBadge"></span></button>
         <button type="button" class="np-bottom-btn" id="npFullQueue" data-icon="list-music" data-i18n-title="Warteschlange" title="Warteschlange" aria-label="Warteschlange"></button>
@@ -1851,6 +1919,41 @@
     <div id="queuePanelBody" class="queue-panel-body"></div>
   </div>
 
+  <dialog id="resonStage" data-i18n-aria-label="Bühnen-Modus" aria-label="Bühnen-Modus">
+    <div class="stage-sky" aria-hidden="true"></div>
+    <div class="stage-head">
+      <div class="stage-brand"><img src="icon.svg" width="24" height="24" alt="" />Reson</div>
+      <div class="stage-actions">
+        <button type="button" id="stageText" data-icon="lyrics" data-i18n-title="Songtext" title="Songtext" data-i18n-aria-label="Songtext" aria-label="Songtext"></button>
+        <button type="button" id="stageLight" data-icon="sparkles" data-i18n-title="Musiklicht" title="Musiklicht" data-i18n-aria-label="Musiklicht" aria-label="Musiklicht"></button>
+        <button type="button" id="stageSpectrum" data-icon="waveform" data-i18n-title="Spektrum" title="Spektrum" data-i18n-aria-label="Spektrum" aria-label="Spektrum"></button>
+        <button type="button" id="stageClose" data-icon="x" data-i18n-title="Schließen" title="Schließen" data-i18n-aria-label="Schließen" aria-label="Schließen"></button>
+      </div>
+    </div>
+    <div class="stage-scene">
+      <div class="stage-record">
+        <img id="stageCover" alt="" />
+        <h2 id="stageTitle"></h2>
+        <p id="stageArtist"></p>
+      </div>
+      <div id="stageLines" data-i18n-aria-label="Songtext" aria-label="Songtext">
+        <div id="stageVerse"></div>
+      </div>
+    </div>
+    <div class="stage-transport">
+      <div class="stage-time"><span id="stageElapsed"></span>
+        <input type="range" id="stageSeek" min="0" max="1000" step="1" value="0" data-i18n-aria-label="Position im Song" aria-label="Position im Song" />
+        <span id="stageDuration"></span>
+      </div>
+      <div class="stage-buttons">
+        <button type="button" id="stagePrev" data-icon="prev" data-i18n-title="Zurück" title="Zurück" data-i18n-aria-label="Zurück" aria-label="Zurück"></button>
+        <button type="button" id="stagePlay" data-icon="play" data-i18n-title="Abspielen" title="Abspielen" data-i18n-aria-label="Abspielen" aria-label="Abspielen"></button>
+        <button type="button" id="stageNext" data-icon="next" data-i18n-title="Vor" title="Vor" data-i18n-aria-label="Vor" aria-label="Vor"></button>
+      </div>
+      <div id="stageGuest"></div>
+    </div>
+  </dialog>
+
   <audio id="audioEl" preload="auto" crossorigin="anonymous"></audio>
 
   <script src="i18n.js"></script>
@@ -1884,6 +1987,8 @@
   <script src="wrapped.js"></script>
   <script src="shared.js"></script>
   <script src="party-guest.js"></script>
+  <script src="stage.js"></script>
+  <script src="looks.js"></script>
   <script src="add-music.js"></script>
   <script src="friends.js"></script>
   <script src="mobile-ui.js"></script>

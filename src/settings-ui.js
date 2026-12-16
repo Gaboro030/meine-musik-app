@@ -42,6 +42,15 @@
       t.tabIndex = on ? 0 : -1;
     });
     sections.forEach((s) => s.classList.toggle("is-active", s.dataset.cat === cat));
+    // Eine gemeinsame Live-Vorschau mit nur einer Animationsschleife.
+    const preview = document.querySelector(".pbs-stage");
+    const slot = document.getElementById("lookPreview");
+    if (preview && slot) {
+      if (cat === "stage" && preview.parentNode !== slot) slot.appendChild(preview);
+      if (cat !== "stage" && preview.parentNode === slot) {
+        document.querySelector("#pbsSettings .settings-section-title").after(preview);
+      }
+    }
     try { localStorage.setItem(CAT_KEY, cat); } catch (_) { /* egal */ }
     panes.scrollTop = 0;
     placeIndicator();

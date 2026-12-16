@@ -17,6 +17,7 @@
    sein (Android hat keinen Tunnel), mitmachen kann jeder. */
 (function () {
   "use strict";
+  if (window.__resonTestParty) return; // Die lokale Test-Party braucht kein ntfy-Postfach.
   if (!window.crypto || !crypto.subtle) return;
 
   const RELAY = "https://ntfy.sh";

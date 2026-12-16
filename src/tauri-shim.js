@@ -322,7 +322,9 @@
   // events, so this fake EventSource just maps listener names onto those.
   const RealEventSource = window.EventSource;
   window.EventSource = function (url, opts) {
-    if (String(url).includes("/api/events")) {
+    // Nur unser lokaler Bus ist Tauri. Als Gast muss die absolute URL
+    // des Gastgebers eine echte SSE-Verbindung aufbauen.
+    if (String(url) === "/api/events") {
       const unlisteners = [];
       let closed = false;
       return {
@@ -345,6 +347,7 @@
     }
     return new RealEventSource(url, opts);
   };
+  Object.setPrototypeOf(window.EventSource, RealEventSource); // CONNECTING, OPEN, CLOSED
 
   // i18n.js hängt t() an window; ohne (oder auf Deutsch) bleibt der Text.
   const tr = (text, vars) => (window.t ? window.t(text, vars) : text);
