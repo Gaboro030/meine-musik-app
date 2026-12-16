@@ -239,11 +239,19 @@ jobs:
 
       # --generate-notes kennt nur Pull Requests. Hier wird direkt auf main
       # gepusht, im Update-Popup stand deshalb nur der Changelog-Link.
+      # Gibt es docs/release-notes-<version>.md, steht deren Text im Release
+      # und im Update-Popup (ohne die eigene Ueberschrift - der Titel steht
+      # schon da). Sonst wie bisher die Commit-Titel seit dem letzten Tag.
       - name: Aenderungen seit dem letzten Release
         run: |
           set -euo pipefail
-          vorher=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^")
-          git log --no-merges --format='- %s' "$vorher..$GITHUB_REF_NAME" | { grep -vE '^- Version [0-9.]+$' || true; } > notes.md
+          datei="docs/release-notes-${GITHUB_REF_NAME#v}.md"
+          if [ -f "$datei" ]; then
+            sed '1{/^# /d}' "$datei" | sed '/./,$!d' > notes.md
+          else
+            vorher=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^")
+            git log --no-merges --format='- %s' "$vorher..$GITHUB_REF_NAME" | { grep -vE '^- Version [0-9.]+$' || true; } > notes.md
+          fi
           cat notes.md
 
       # Nur was Nutzer wirklich brauchen: Windows-Installer, Linux-AppImage

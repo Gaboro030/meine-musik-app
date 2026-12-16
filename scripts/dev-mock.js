@@ -35,7 +35,7 @@
   }));
   const handlers = {
     list_playlists: () => playlists,
-    get_app_version: () => "0.5.7",
+    get_app_version: () => "0.5.8",
     desktop_settings: () => ({ close_to_tray: true, start_hidden: false, autostart: false }),
     list_trash: () => [],
     find_duplicates: () => [],
