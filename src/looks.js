@@ -7,19 +7,19 @@
   const grid = $("lookGrid"), input = $("lookCode"), status = $("lookStatus");
   const presets = {
     aurora: {
-      light: { places: ["field", "sky"], color: "rainbow", strength: 65, source: "beat" },
+      light: { places: ["field", "sky", "glow"], color: "rainbow", strength: 65, source: "beat" },
       bar: { line: "squiggle", color: "rainbow", knob: "glow", bar: "floating", bg: "aurora", cover: "rounded" },
     },
     club: {
-      light: { places: ["field", "frame", "spectrum", "sparks"], color: "rainbow", strength: 90, source: "beat" },
+      light: { places: ["glow", "pulse", "accent", "spectrum", "sparks"], color: "rainbow", strength: 90, source: "beat" },
       bar: { line: "neon", color: "rainbow", knob: "glow", bar: "standard", bg: "beat", cover: "square" },
     },
     vinyl: {
-      light: { places: ["field", "sparks"], color: "cover", strength: 60, source: "beat" },
+      light: { places: ["cover", "accent", "field"], color: "cover", strength: 60, source: "beat" },
       bar: { line: "beads", color: "cover", knob: "ring", bar: "floating", bg: "cover", cover: "vinyl" },
     },
     quiet: {
-      light: { places: ["sky", "field"], color: "accent", strength: 35, source: "voice" },
+      light: { places: ["sky", "glow"], color: "accent", strength: 35, source: "voice" },
       bar: { line: "gradient", color: "accent", knob: "dot", bar: "compact", bg: "theme", cover: "circle" },
     },
   };
@@ -40,9 +40,12 @@
   const flags = (keys, n) => Object.fromEntries(keys.map((k, i) => [k, !!(n & (1 << i))]));
   const checksum = bytes => bytes.reduce((n, value) => (n * 31 + value) & 255, 17);
   function encode({ light: m, bar: s }) {
+    // Bereiche 0-7 im zweiten Byte, ab dem 9. in den freien Bits 2-7 des ersten
+    // (alte Codes haben dort 0 - bleiben gueltig).
+    const placeBits = mask(l.places, k => m.places.includes(k));
     const bytes = [
-      Number(m.on) | (Number(m.lyrics) << 1),
-      mask(l.places, k => m.places.includes(k)), l.color.indexOf(m.color), l.source.indexOf(m.source), m.strength,
+      Number(m.on) | (Number(m.lyrics) << 1) | ((placeBits >> 8) << 2),
+      placeBits & 255, l.color.indexOf(m.color), l.source.indexOf(m.source), m.strength,
       ...fields.map(k => b.choices[k].indexOf(s[k])),
       mask(b.anim, k => s.anim[k]), mask(b.show, k => s.show[k]),
     ];
@@ -57,10 +60,10 @@
     const [bits, places, color, source, strength] = bytes;
     const m = {
       on: !!(bits & 1), lyrics: !!(bits & 2), strength,
-      places: l.places.filter((_, i) => places & (1 << i)), color: l.color[color], source: l.source[source],
+      places: l.places.filter((_, i) => (places | ((bits >> 2) << 8)) & (1 << i)), color: l.color[color], source: l.source[source],
     };
     const s = Object.fromEntries(fields.map((k, i) => [k, b.choices[k][bytes[i + 5]]]));
-    if (!m.places.length || !m.color || !m.source || strength < 10 || strength > 100 || fields.some(k => !s[k])) return null;
+    if (!m.color || !m.source || strength < 10 || strength > 100 || fields.some(k => !s[k])) return null;
     s.anim = flags(b.anim, bytes[13]);
     s.show = flags(b.show, bytes[14]);
     const result = { light: m, bar: s };

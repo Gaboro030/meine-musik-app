@@ -270,15 +270,19 @@
     },
     { passive: true }
   );
+  let pullRefreshing = false;
   document.addEventListener("touchend", (e) => {
     if (pulling) {
       const dy = (e.changedTouches[0].clientY || 0) - (pullStartY || 0);
-      if (dy > PULL_THRESHOLD && typeof refreshLibrary === "function") {
+      if (dy > PULL_THRESHOLD && typeof refreshLibrary === "function" && !pullRefreshing) {
+        // Schnell mehrmals gezogen: nicht mehrere Neuladungen parallel.
+        pullRefreshing = true;
         pullIndicator.textContent = t("⟳ Wird aktualisiert …");
         // Bewusstes Aktualisieren: auch die Entdecken-Reihen neu holen (die
         // laufen beim normalen Neuladen nicht mehr jedes Mal mit).
         if (typeof homeDiscoverLoaded !== "undefined") homeDiscoverLoaded = false;
         Promise.resolve(refreshLibrary()).finally(() => {
+          pullRefreshing = false;
           pullIndicator.style.opacity = "0";
           pullIndicator.textContent = t("↓ Loslassen zum Aktualisieren");
         });

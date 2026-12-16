@@ -58,7 +58,7 @@
   }));
   const handlers = {
     list_playlists: () => playlists,
-    get_app_version: () => "0.5.9",
+    get_app_version: () => "0.6.0",
     desktop_settings: () => ({ close_to_tray: true, start_hidden: false, autostart: false }),
     list_trash: () => [],
     find_duplicates: () => [],
@@ -72,6 +72,15 @@
     party_participants: () => [],
     queue_list: () => [],
     party_chat_list: () => [],
+    // Songwuensche/Reaktionen: im Test mit __mockWish({...}) einen Wunsch einspielen.
+    party_wishes: () => mockWishes,
+    party_wish_answer: ({ id, accept }) => {
+      const w = mockWishes.find((x) => x.id === id);
+      mockWishes = mockWishes.filter((x) => x.id !== id);
+      mockEmit("party-wishes", { wishes: mockWishes });
+      return { id, accepted: accept, title: w && w.title, text: w && w.text, error: null };
+    },
+    party_react: ({ kind }) => { mockEmit("party-reaction", { kind, name: "Gastgeber", id: String(Math.random()) }); return null; },
     sync_list_peers: () => [],
     sync_paired_senders: () => [],
     health_check: () => ({ issues: [] }),
@@ -82,6 +91,13 @@
       return { found: true, synced, lyrics: lines.join("\n") };
     },
   };
+  let mockWishes = [];
+  const mockEmit = (name, payload) => (listeners[name] || []).forEach((fn) => fn({ payload }));
+  window.__mockWish = (w) => {
+    mockWishes = [...mockWishes, { id: String(Math.random()), guest_id: "g1", name: "Emre", artist: "", cover: null, text: false, at: Date.now() / 1000, ...w }];
+    mockEmit("party-wishes", { wishes: mockWishes });
+  };
+  window.__mockReact = (kind, name) => mockEmit("party-reaction", { kind, name: name || "Emre", id: String(Math.random()) });
   const invoke = async (cmd, args) => {
     const h = handlers[cmd];
     return h ? h(args) : null;

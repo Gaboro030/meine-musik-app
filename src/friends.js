@@ -11,10 +11,12 @@
    nur im Freundescode. ntfy.sh sieht also nur Zufallsnamen und
    unlesbaren Text, nie Namen oder Party-Links.
 
-   Die Musik selbst läuft NICHT über ntfy.sh: die Einladung enthält den
-   Gastlink des Cloudflare-Tunnels (party.rs), darüber hört der Freund
-   direkt beim Gastgeber mit. Gastgeber kann deshalb nur die Desktop-App
-   sein (Android hat keinen Tunnel), mitmachen kann jeder. */
+   Die Musik selbst läuft NICHT über ntfy.sh: über das Postfach handeln die
+   beiden Apps nur eine Direktverbindung aus (party-rtc.js, WebRTC), der Ton
+   geht dann direkt vom Gastgeber zum Freund. Der Cloudflare-Tunnel
+   (party.rs) ist nur noch Notweg, falls die Direktverbindung im Netz des
+   Freundes nicht zustande kommt. Gastgeber kann nur die Desktop-App sein,
+   mitmachen kann jeder. */
 (function () {
   "use strict";
   if (window.__resonTestParty) return; // Die lokale Test-Party braucht kein ntfy-Postfach.
@@ -176,11 +178,17 @@
       if (typeof partyModeActive !== "undefined" && !partyModeActive && typeof setPartyMode === "function") {
         setPartyMode(true);
       }
-      const res = await core.invoke("party_internet", { enable: true });
-      const url = res && res.public_url;
-      if (!url || !GUEST_URL_RE.test(url)) throw new Error(tr("Internet-Link konnte nicht erstellt werden."));
-      document.dispatchEvent(new CustomEvent("party-internet-changed"));
-      await sendTo(friend, { type: "invite", url });
+      // Mithoeren laeuft direkt (party-rtc.js). Der Tunnel-Link ist nur noch
+      // Notweg: mitschicken, wenn er schon steht, sonst im Hintergrund
+      // starten - nie darauf warten (Cloudflare vergibt zeitweise tote Links).
+      const info = await core.invoke("party_info").catch(() => null);
+      const url = info && info.internet && GUEST_URL_RE.test(info.url || "") ? info.url : undefined;
+      if (!url) {
+        core.invoke("party_internet", { enable: true })
+          .then(() => { document.dispatchEvent(new CustomEvent("party-internet-changed")); publishStatus(true); })
+          .catch(() => {});
+      }
+      await sendTo(friend, { type: "invite", rtc: true, url });
       toast(tr("{name} ist eingeladen!", { name: friend.name }));
     } catch (err) {
       toast(String((err && err.message) || err));
@@ -191,8 +199,11 @@
   }
 
   // Mithoeren bleibt in der App (party-guest.js) - kein Browser mehr.
-  function joinParty(url, hostName) {
-    if (window.ResonPartyGuest) window.ResonPartyGuest.join(url, hostName, identity().name);
+  function joinParty(friend, url, hostName) {
+    if (!window.ResonPartyGuest) return;
+    // Direkt, wenn der Gastgeber es kann; sonst nur der Tunnel-Link.
+    const known = friend && friends().find((f) => f.topic === friend.topic);
+    window.ResonPartyGuest.join({ friend: known || null, url: url || null }, hostName, identity().name);
   }
 
   /* --- Eingehende Nachrichten --------------------------------------------- */
@@ -249,13 +260,18 @@
     } else if (typeof msg.type === "string" && msg.type.startsWith("shared-")) {
       // Gemeinsame Playlists (shared.js) - nur unter echten Freunden
       if (known && window.ResonShared) window.ResonShared.receive(msg, sender);
+    } else if (typeof msg.type === "string" && msg.type.startsWith("rtc-")) {
+      // Direktverbindung (party-rtc.js) - nur unter echten Freunden.
+      const friend = known && friends().find((f) => f.topic === sender.topic);
+      if (friend && window.ResonPartyRtc) window.ResonPartyRtc.onSignal(msg, friend);
     } else if (msg.type === "invite") {
-      // Nur von echten Freunden und nur auf einen echten Tunnel-Gastlink -
-      // eine Einladung darf nie eine beliebige Adresse öffnen.
-      if (!known || !GUEST_URL_RE.test(msg.url || "")) return;
+      // Nur von echten Freunden. Direkt (rtc) oder auf einen echten Tunnel-
+      // Gastlink - eine Einladung darf nie eine beliebige Adresse öffnen.
+      const url = GUEST_URL_RE.test(msg.url || "") ? msg.url : null;
+      if (!known || (!url && msg.rtc !== true)) return;
       if (!(Date.now() - Number(msg.ts) < INVITE_MAX_AGE_MS)) return;
       banner(tr("{name} lädt dich zur Party ein!", { name: sender.name }), [
-        [tr("Beitreten"), () => joinParty(msg.url, sender.name)],
+        [tr("Beitreten"), () => joinParty(msg.rtc === true ? sender : null, url, sender.name)],
         [tr("Später"), () => {}],
       ]);
     }
@@ -374,12 +390,15 @@
         if (info && info.internet && GUEST_URL_RE.test(info.url || "")) party = info.url;
       } catch (_) { /* kein Party-Link */ }
     }
+    // Direkt mithoeren geht, sobald hier (Computer) eine Party laeuft.
+    const rtc = !!(online && canHost() && window.ResonPartyRtc && typeof partyModeActive !== "undefined" && partyModeActive);
     return {
       type: "status",
       online,
       title: song ? String(meta.title).slice(0, 120) : "",
       artist: song ? String(meta.artist || "").slice(0, 120) : "",
       party,
+      rtc,
       name: me.name,
       ts: Date.now(),
     };
@@ -400,7 +419,7 @@
     const active = !document.hidden || isPlaying() || (typeof openOn === "function" && openOn());
     if (!active && !force) return;
     const payload = await buildStatus(true);
-    const sig = `${payload.title}::${payload.artist}::${payload.party || ""}::${payload.name}`;
+    const sig = `${payload.title}::${payload.artist}::${payload.party || ""}::${payload.rtc}::${payload.name}`;
     const now = Date.now();
     const changed = sig !== lastSig;
     if (!force) {
@@ -460,6 +479,7 @@
         title: String(msg.title || "").slice(0, 120),
         artist: String(msg.artist || "").slice(0, 120),
         party: GUEST_URL_RE.test(msg.party || "") ? msg.party : null,
+        rtc: msg.rtc === true,
         online: msg.online !== false,
         ts,
       };
@@ -699,18 +719,18 @@
       meta.appendChild(document.createTextNode(song));
       meta.title = song;
     } else if (kind === "online") {
-      meta.textContent = st && st.party ? tr("Online · Party läuft") : tr("Online");
+      meta.textContent = st && (st.party || st.rtc) ? tr("Online · Party läuft") : tr("Online");
     } else {
       meta.textContent = st ? tr("Zuletzt online {when}", { when: ago(st.ts) }) : tr("Offline");
     }
     info.appendChild(meta);
     row.appendChild(info);
 
-    if (st && st.party && kind !== "offline") {
+    if (st && (st.party || st.rtc) && kind !== "offline") {
       const join = el("button", "btn-primary friend-action");
       join.type = "button";
       iconLabel(join, "headphones", tr("Mithören"));
-      join.addEventListener("click", () => joinParty(st.party, f.name));
+      join.addEventListener("click", () => joinParty(st.rtc ? f : null, st.party, f.name));
       row.appendChild(join);
     }
     const isDesktop = !!(window.__TAURI__ && !document.documentElement.classList.contains("os-android"));
@@ -821,9 +841,13 @@
           openStartedParty = true;
         }
         const info = await core.invoke("party_info").catch(() => null);
-        if (!info || !info.internet) openStartedLink = true;
-        await core.invoke("party_internet", { enable: true });
-        document.dispatchEvent(new CustomEvent("party-internet-changed"));
+        if (!info || !info.internet) {
+          openStartedLink = true;
+          // Nur Notweg (Mithoeren laeuft direkt): im Hintergrund, Fehler egal.
+          core.invoke("party_internet", { enable: true })
+            .then(() => { document.dispatchEvent(new CustomEvent("party-internet-changed")); lastSig = ""; publishStatus(true); })
+            .catch(() => {});
+        }
       } else {
         // Nur zuruecknehmen, was dieser Schalter selbst gestartet hat.
         if (openStartedLink) await core.invoke("party_internet", { enable: false }).catch(() => {});

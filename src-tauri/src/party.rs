@@ -22,7 +22,7 @@ use axum::{
 use futures_util::StreamExt;
 use serde_json::json;
 use std::path::PathBuf;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::broadcast;
@@ -65,6 +65,10 @@ pub struct HubInner {
     // letzten 100 begrenzt (kein Verlauf ueber Neustarts hinweg noetig -
     // reiner Session-Chat, kein Anspruch auf Persistenz).
     chat: Mutex<Vec<serde_json::Value>>,
+    // Songwuensche der Gaeste: warten, bis der Gastgeber annimmt oder ablehnt.
+    wishes: Mutex<Vec<serde_json::Value>>,
+    // Gast-id -> Zeitpunkt der letzten Reaktion (gegen Dauerfeuer).
+    reaction_at: Mutex<HashMap<String, f64>>,
 }
 
 fn default_party_state() -> serde_json::Value {
@@ -92,6 +96,8 @@ impl Hub {
             skip_votes: Mutex::new(HashSet::new()),
             skip_votes_for: Mutex::new((String::new(), String::new())),
             chat: Mutex::new(Vec::new()),
+            wishes: Mutex::new(Vec::new()),
+            reaction_at: Mutex::new(HashMap::new()),
         }))
     }
 
@@ -172,14 +178,39 @@ fn enc(s: &str) -> String {
     percent_encoding::utf8_percent_encode(s, percent_encoding::NON_ALPHANUMERIC).to_string()
 }
 
+/// "http://stream.localhost/Mix%20A/song.mp3" -> ("Mix A", "song.mp3").
+fn split_stream_url(url: &str) -> Option<(String, String)> {
+    let path = url.split(['?', '#']).next()?.trim_end_matches('/');
+    let mut it = path.rsplit('/');
+    let file = it.next()?;
+    let playlist = it.next()?;
+    let dec = |s: &str| percent_encoding::percent_decode_str(s).decode_utf8().ok().map(|c| c.into_owned());
+    let (playlist, file) = (dec(playlist)?, dec(file)?);
+    if playlist.is_empty() || file.is_empty() || playlist.contains(':') || playlist == ".." || file == ".." {
+        return None;
+    }
+    Some((playlist, file))
+}
+
 /// Sanitize + store a host playback snapshot, then relay it to everyone.
 /// Guests can't reach the host-internal stream protocol
 /// (http://stream.localhost/...), so their stream_url is rewritten to this
 /// server's own /stream route - relative, so it resolves against whatever
 /// LAN address the guest loaded the page from.
 fn apply_party_state(hub: &Hub, data: &serde_json::Value) -> serde_json::Value {
-    let playlist = data.get("playlist").and_then(|x| x.as_str()).unwrap_or("");
-    let file = data.get("file").and_then(|x| x.as_str()).unwrap_or("");
+    let mut playlist = data.get("playlist").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let mut file = data.get("file").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    // Titel aus der Warteschlange (z. B. ein angenommener Wunsch) kamen ohne
+    // playlist/file an - die Gaeste bekamen dann keine Stream-Adresse und
+    // warteten fuer immer. Die Host-Adresse endet aber immer auf
+    // /<playlist>/<datei>.
+    if playlist.is_empty() || file.is_empty() {
+        if let Some((pl, f)) = data.get("stream_url").and_then(|x| x.as_str()).and_then(split_stream_url) {
+            playlist = pl;
+            file = f;
+        }
+    }
+    let (playlist, file) = (playlist.as_str(), file.as_str());
     let guest_stream = if !playlist.is_empty() && !file.is_empty() {
         json!(format!("/stream/{}/{}", enc(playlist), enc(file)))
     } else {
@@ -218,6 +249,18 @@ fn apply_party_state(hub: &Hub, data: &serde_json::Value) -> serde_json::Value {
     });
     *hub.0.party.lock().unwrap() = snapshot.clone();
     hub.broadcast("party_sync", &snapshot);
+    // Party vorbei: offene Wuensche gehoeren nicht in die naechste.
+    if snapshot["active"] != json!(true) {
+        let had = {
+            let mut w = hub.0.wishes.lock().unwrap();
+            let had = !w.is_empty();
+            w.clear();
+            had
+        };
+        if had {
+            broadcast_wishes(hub);
+        }
+    }
 
     // Neuer Track (file+title geaendert) - alte Skip-Stimmen sind
     // gegenstandslos, sonst wuerde ein Vote fuer Song A den nagelneuen
@@ -266,6 +309,8 @@ fn queue_add_inner(hub: &Hub, playlist: &str, file: &str) -> Result<serde_json::
         // Host-internal URL - the HOST plays queued entries, guests only
         // see title/artist/cover in their queue list.
         "stream_url": crate::commands::stream_url_for(playlist, &meta.file),
+        "playlist": playlist,
+        "file": meta.file,
         "added": std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs_f64())
@@ -305,6 +350,125 @@ const CHAT_HISTORY_LIMIT: usize = 100;
 /// Obergrenzen fuer alles, was von aussen (LAN, ohne Anmeldung) waechst.
 const QUEUE_LIMIT: usize = 200;
 const PARTICIPANT_LIMIT: usize = 60;
+const WISH_LIMIT: usize = 50;
+const WISHES_PER_GUEST: usize = 3;
+const REACTION_KINDS: [&str; 4] = ["heart", "fire", "up", "wow"];
+/// Mindestabstand zwischen zwei Reaktionen desselben Gastes (Sekunden).
+const REACTION_GAP: f64 = 0.6;
+
+/// Name eines gerade angemeldeten (nicht entfernten) Gastes. Wuensche und
+/// Reaktionen gibt es nur von echten Teilnehmern, nicht von beliebigen
+/// Aufrufen aus dem Netz.
+fn participant_name(hub: &Hub, id: &str) -> Option<String> {
+    if id.is_empty() || hub.0.kicked.lock().unwrap().contains(id) {
+        return None;
+    }
+    hub.0.participants.lock().unwrap().iter()
+        .find(|p| p.get("id").and_then(|x| x.as_str()) == Some(id))
+        .map(|p| p.get("name").and_then(|x| x.as_str()).unwrap_or("Gast").to_string())
+}
+
+fn broadcast_wishes(hub: &Hub) {
+    let list = hub.0.wishes.lock().unwrap().clone();
+    hub.broadcast("wishes", &json!({ "wishes": list }));
+}
+
+/// Gast wuenscht sich einen Titel aus der Bibliothek des Gastgebers
+/// (playlist + file) oder schreibt frei, was er hoeren will (text).
+fn wish_add_inner(hub: &Hub, guest_id: &str, body: &serde_json::Value) -> Result<serde_json::Value, String> {
+    let name = participant_name(hub, guest_id).ok_or("Nicht in der Party.")?;
+    let playlist = body.get("playlist").and_then(|x| x.as_str()).unwrap_or("").trim();
+    let file = body.get("file").and_then(|x| x.as_str()).unwrap_or("").trim();
+    let entry = if !playlist.is_empty() && !file.is_empty() {
+        let dir = crate::commands::safe_join(&hub.0.music_root, &crate::commands::safe_filename(playlist))?;
+        let path = crate::commands::safe_join(&dir, file)?;
+        if !path.is_file() {
+            return Err("Titel nicht gefunden.".into());
+        }
+        let meta = crate::commands::read_track_meta(&path);
+        json!({ "title": meta.title, "artist": meta.artist, "cover": meta.cover,
+                "playlist": playlist, "file": meta.file, "text": false })
+    } else {
+        let text: String = body.get("text").and_then(|x| x.as_str()).unwrap_or("").trim().chars().take(120).collect();
+        if text.is_empty() {
+            return Err("Wunsch ist leer.".into());
+        }
+        json!({ "title": text, "artist": "", "cover": null, "playlist": null, "file": null, "text": true })
+    };
+    let mut list = hub.0.wishes.lock().unwrap();
+    let mine = || list.iter().filter(|w| w.get("guest_id").and_then(|x| x.as_str()) == Some(guest_id));
+    let same = |w: &serde_json::Value| {
+        if entry["text"] == json!(true) {
+            w["text"] == json!(true)
+                && w["title"].as_str().unwrap_or("").to_lowercase() == entry["title"].as_str().unwrap_or("").to_lowercase()
+        } else {
+            w["playlist"] == entry["playlist"] && w["file"] == entry["file"]
+        }
+    };
+    if mine().any(|w| same(w)) {
+        return Err("Diesen Wunsch gibt es schon.".into());
+    }
+    if mine().count() >= WISHES_PER_GUEST {
+        return Err("Du hast schon 3 offene Wünsche.".into());
+    }
+    if list.len() >= WISH_LIMIT {
+        return Err("Zu viele Wünsche.".into());
+    }
+    let mut entry = entry;
+    entry["id"] = json!(uuid::Uuid::new_v4().to_string());
+    entry["guest_id"] = json!(guest_id);
+    entry["name"] = json!(name);
+    entry["at"] = json!(now_secs());
+    list.push(entry.clone());
+    drop(list);
+    broadcast_wishes(hub);
+    Ok(entry)
+}
+
+/// Gastgeber nimmt an (Bibliothekstitel landet in der Warteschlange) oder
+/// lehnt ab. Der Gast erfaehrt es ueber "wish_answer".
+fn wish_answer_inner(hub: &Hub, wish_id: &str, accept: bool) -> Result<serde_json::Value, String> {
+    let wish = {
+        let mut list = hub.0.wishes.lock().unwrap();
+        let pos = list.iter().position(|w| w.get("id").and_then(|x| x.as_str()) == Some(wish_id))
+            .ok_or("Wunsch nicht gefunden.")?;
+        list.remove(pos)
+    };
+    let mut error = serde_json::Value::Null;
+    if accept {
+        if let (Some(pl), Some(f)) = (wish["playlist"].as_str(), wish["file"].as_str()) {
+            if let Err(e) = queue_add_inner(hub, pl, f) {
+                error = json!(e);
+            }
+        }
+    }
+    broadcast_wishes(hub);
+    let answer = json!({
+        "id": wish["id"], "guest_id": wish["guest_id"], "title": wish["title"],
+        "accepted": accept && error.is_null(), "text": wish["text"], "error": error,
+    });
+    hub.broadcast("wish_answer", &answer);
+    Ok(answer)
+}
+
+fn reaction_inner(hub: &Hub, key: &str, name: &str, kind: &str) -> Result<(), String> {
+    if !REACTION_KINDS.contains(&kind) {
+        return Err("Unbekannte Reaktion.".into());
+    }
+    let now = now_secs();
+    {
+        let mut at = hub.0.reaction_at.lock().unwrap();
+        if at.get(key).is_some_and(|last| now - last < REACTION_GAP) {
+            return Err("Zu schnell.".into());
+        }
+        if at.len() > 200 {
+            at.clear();
+        }
+        at.insert(key.to_string(), now);
+    }
+    hub.broadcast("reaction", &json!({ "kind": kind, "name": name, "id": uuid::Uuid::new_v4().to_string() }));
+    Ok(())
+}
 
 /// Sanitize + append a chat message, broadcast just the new message (not
 /// the whole history - guests append locally, only a fresh page load needs
@@ -381,12 +545,82 @@ pub fn party_info(hub: tauri::State<Hub>) -> Result<serde_json::Value, String> {
 /// die zweite Adresse wuerde auch anders lauten und den jeweils anderen
 /// Link nicht ersetzen.
 pub(crate) async fn ensure_tunnel(app: &tauri::AppHandle, hub: &Hub) -> Result<String, String> {
-    use tauri_plugin_shell::process::CommandEvent;
-    use tauri_plugin_shell::ShellExt;
-
     if let Some(existing) = hub.0.public_url.lock().unwrap().clone() {
         return Ok(existing);
     }
+    // Cloudflare vergibt manchmal Adressen, die nie im DNS landen (Dezember
+    // 2026: cloudflared-Issue #1835) - der Gast bekam dann einen toten Link
+    // und "nicht erreichbar". Erst wenn die Adresse von aussen wirklich
+    // antwortet, gilt der Tunnel; sonst ein neuer Versuch.
+    let mut last_err = String::new();
+    for attempt in 0..3 {
+        let origin = match spawn_tunnel(app, hub).await {
+            Ok(o) => o,
+            Err(e) => {
+                last_err = e;
+                continue;
+            }
+        };
+        if tunnel_reachable(&origin).await {
+            *hub.0.public_url.lock().unwrap() = Some(origin.clone());
+            return Ok(origin);
+        }
+        eprintln!("[party] Tunnel {origin} nicht erreichbar (Versuch {}), neuer Tunnel", attempt + 1);
+        if let Some(child) = hub.0.tunnel.lock().unwrap().take() {
+            let _ = child.kill();
+        }
+        *hub.0.public_url.lock().unwrap() = None;
+        last_err = "Cloudflare stellt gerade keine erreichbaren Party-Links bereit. Bitte in ein paar Minuten nochmal versuchen.".into();
+    }
+    Err(last_err)
+}
+
+/// Fragt ueber DNS-over-HTTPS nach (nicht ueber das System: eine zu frueh
+/// gestellte Frage bliebe dort als "gibt es nicht" im Zwischenspeicher
+/// haengen) und ruft dann den Party-Zustand ueber genau diese Adresse ab.
+async fn tunnel_reachable(origin: &str) -> bool {
+    let Some(host) = origin.strip_prefix("https://") else { return false };
+    let Ok(doh) = reqwest::Client::builder().timeout(std::time::Duration::from_secs(5)).build() else { return false };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(40);
+    // Ein frischer Tunnel braucht ein paar Sekunden, bis er im DNS steht.
+    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    while std::time::Instant::now() < deadline {
+        let ip = async {
+            let res = doh
+                .get("https://cloudflare-dns.com/dns-query")
+                .query(&[("name", host), ("type", "A")])
+                .header("accept", "application/dns-json")
+                .send()
+                .await
+                .ok()?;
+            let body: serde_json::Value = res.json().await.ok()?;
+            body.get("Answer")?.as_array()?.iter()
+                .filter(|a| a.get("type").and_then(|t| t.as_u64()) == Some(1))
+                .find_map(|a| a.get("data")?.as_str()?.parse::<std::net::IpAddr>().ok())
+        }
+        .await;
+        if let Some(ip) = ip {
+            let check = reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(8))
+                .resolve(host, std::net::SocketAddr::new(ip, 443))
+                .build();
+            if let Ok(client) = check {
+                if let Ok(res) = client.get(format!("{origin}/api/party/state")).send().await {
+                    if res.status().is_success() {
+                        return true;
+                    }
+                }
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    }
+    false
+}
+
+/// Startet cloudflared und liefert die zugewiesene Adresse (noch ungeprueft).
+async fn spawn_tunnel(app: &tauri::AppHandle, hub: &Hub) -> Result<String, String> {
+    use tauri_plugin_shell::process::CommandEvent;
+    use tauri_plugin_shell::ShellExt;
 
     let port = hub.0.port.load(Ordering::Relaxed);
     let spawned = app
@@ -407,6 +641,9 @@ pub(crate) async fn ensure_tunnel(app: &tauri::AppHandle, hub: &Hub) -> Result<S
     // cloudflared prints the assigned URL to stderr within a few seconds -
     // scan its output until it shows up (or give up after 45s).
     let url_re = regex::Regex::new(r"https://[a-z0-9-]+\.trycloudflare\.com").unwrap();
+    // In Fehler- und Wiederholungszeilen steht die Adresse der Cloudflare-
+    // Schnittstelle selbst - die ist kein Gastlink.
+    let is_guest_link = |u: &str| u != "https://api.trycloudflare.com";
     let mut rx_opt = Some(rx);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(45);
     while std::time::Instant::now() < deadline {
@@ -414,14 +651,28 @@ pub(crate) async fn ensure_tunnel(app: &tauri::AppHandle, hub: &Hub) -> Result<S
         match tokio::time::timeout(std::time::Duration::from_secs(5), rx_ref.recv()).await {
             Ok(Some(CommandEvent::Stdout(bytes))) | Ok(Some(CommandEvent::Stderr(bytes))) => {
                 let line = String::from_utf8_lossy(&bytes);
-                if let Some(m) = url_re.find(&line) {
+                if let Some(m) = url_re.find_iter(&line).find(|m| is_guest_link(m.as_str())) {
                     let origin = m.as_str().to_string();
-                    *hub.0.public_url.lock().unwrap() = Some(origin.clone());
                     // Keep draining cloudflared's output so its pipe never
                     // fills up and blocks the tunnel process.
                     let mut rx_bg = rx_opt.take().unwrap();
+                    let hub_bg = hub.clone();
+                    let mine = origin.clone();
                     tauri::async_runtime::spawn(async move {
-                        while rx_bg.recv().await.is_some() {}
+                        while let Some(ev) = rx_bg.recv().await {
+                            if matches!(ev, CommandEvent::Terminated(_)) {
+                                break;
+                            }
+                        }
+                        // cloudflared ist beendet (Absturz, Standby, Netz weg):
+                        // den toten Link vergessen, sonst bekaeme jede neue
+                        // Einladung ihn mit. Der naechste Aufruf startet neu.
+                        let mut url = hub_bg.0.public_url.lock().unwrap();
+                        if url.as_deref() == Some(mine.as_str()) {
+                            *url = None;
+                            drop(url);
+                            hub_bg.0.tunnel.lock().unwrap().take();
+                        }
                     });
                     return Ok(origin);
                 }
@@ -522,6 +773,21 @@ pub fn party_chat_list(hub: tauri::State<Hub>) -> Vec<serde_json::Value> {
 }
 
 #[tauri::command]
+pub fn party_wishes(hub: tauri::State<Hub>) -> Vec<serde_json::Value> {
+    hub.0.wishes.lock().unwrap().clone()
+}
+
+#[tauri::command]
+pub fn party_wish_answer(hub: tauri::State<Hub>, id: String, accept: bool) -> Result<serde_json::Value, String> {
+    wish_answer_inner(&hub, &id, accept)
+}
+
+#[tauri::command]
+pub fn party_react(hub: tauri::State<Hub>, kind: String) -> Result<(), String> {
+    reaction_inner(&hub, "__host", "Gastgeber", &kind)
+}
+
+#[tauri::command]
 pub fn party_chat_send(hub: tauri::State<Hub>, text: String) -> serde_json::Value {
     add_chat_message(&hub, "Host", &text)
 }
@@ -546,6 +812,7 @@ async fn app_guest_cors(req: axum::extract::Request, next: axum::middleware::Nex
         || matches!(
             path.as_str(),
             "/api/party/state" | "/api/party/join" | "/api/party/heartbeat" | "/api/party/chat" | "/api/party/skip-vote"
+                | "/api/party/wish" | "/api/party/react" | "/api/library"
         );
     let origin = req
         .headers()
@@ -596,6 +863,8 @@ pub async fn run_server(hub: Hub) {
         .route("/api/party/participants", get(api_party_participants))
         .route("/api/party/skip-vote", post(api_party_skip_vote))
         .route("/api/party/chat", get(api_party_chat_list).post(api_party_chat_send))
+        .route("/api/party/wish", get(api_party_wish_list).post(api_party_wish_add))
+        .route("/api/party/react", post(api_party_react))
         .route("/api/events", get(api_events))
         .route("/stream/:playlist/:file", get(api_stream))
         // Handy-Sync (sync.rs): peer devices POST files straight into this
@@ -863,6 +1132,33 @@ async fn api_party_chat_send(
     Json(json!({ "ok": true, "message": add_chat_message(&hub, name, text) })).into_response()
 }
 
+async fn api_party_wish_list(State(hub): State<Hub>) -> Json<serde_json::Value> {
+    Json(json!({ "wishes": hub.0.wishes.lock().unwrap().clone() }))
+}
+
+async fn api_party_wish_add(State(hub): State<Hub>, Json(body): Json<serde_json::Value>) -> Response {
+    let id = body.get("id").and_then(|x| x.as_str()).unwrap_or("");
+    match wish_add_inner(&hub, id, &body) {
+        Ok(wish) => Json(json!({ "ok": true, "wish": wish })).into_response(),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))).into_response(),
+    }
+}
+
+async fn api_party_react(State(hub): State<Hub>, Json(body): Json<serde_json::Value>) -> Response {
+    let id = body.get("id").and_then(|x| x.as_str()).unwrap_or("");
+    let kind = body.get("kind").and_then(|x| x.as_str()).unwrap_or("");
+    let Some(name) = participant_name(&hub, id) else {
+        return (StatusCode::BAD_REQUEST, Json(json!({ "error": "Nicht in der Party." }))).into_response();
+    };
+    match reaction_inner(&hub, id, &name, kind) {
+        Ok(()) => Json(json!({ "ok": true })).into_response(),
+        Err(e) => {
+            let code = if e == "Zu schnell." { StatusCode::TOO_MANY_REQUESTS } else { StatusCode::BAD_REQUEST };
+            (code, Json(json!({ "error": e }))).into_response()
+        }
+    }
+}
+
 async fn api_party_post(
     State(hub): State<Hub>,
     Json(body): Json<serde_json::Value>,
@@ -908,4 +1204,76 @@ async fn api_stream(
     let resp = crate::commands::stream_file(&hub.0.music_root, &rel, range).await;
     let (parts, body) = resp.into_parts();
     Response::from_parts(parts, axum::body::Body::from(body))
+}
+
+// Nur unter Linux: ein Hub zieht Tauris Fenster-Code mit, dessen Test-
+// Programm unter Windows ohne App-Manifest gar nicht startet
+// (STATUS_ENTRYPOINT_NOT_FOUND). Die CI testet auch unter Ubuntu.
+#[cfg(all(test, not(windows)))]
+mod tests {
+    use super::*;
+
+    fn hub_with_guest() -> (Hub, String) {
+        let hub = Hub::new(std::env::temp_dir().join("reson-party-test"));
+        let id = "gast-1".to_string();
+        hub.0.participants.lock().unwrap().push(json!({ "id": id, "name": "Lea", "last_seen": now_secs() }));
+        (hub, id)
+    }
+
+    #[test]
+    fn wuensche_nur_von_gaesten_und_begrenzt() {
+        let (hub, id) = hub_with_guest();
+        assert!(wish_add_inner(&hub, "fremd", &json!({ "text": "Song" })).is_err());
+        assert!(wish_add_inner(&hub, &id, &json!({ "text": "   " })).is_err());
+        let w = wish_add_inner(&hub, &id, &json!({ "text": "Around the World" })).unwrap();
+        assert_eq!(w["name"], "Lea");
+        assert_eq!(w["text"], true);
+        // gleicher Wunsch (Gross/Klein egal) nicht doppelt
+        assert!(wish_add_inner(&hub, &id, &json!({ "text": "around the world" })).is_err());
+        wish_add_inner(&hub, &id, &json!({ "text": "B" })).unwrap();
+        wish_add_inner(&hub, &id, &json!({ "text": "C" })).unwrap();
+        assert!(wish_add_inner(&hub, &id, &json!({ "text": "D" })).is_err(), "max. 3 offene Wuensche");
+        // Ablehnen entfernt den Wunsch, danach ist wieder Platz
+        let a = wish_answer_inner(&hub, w["id"].as_str().unwrap(), false).unwrap();
+        assert_eq!(a["accepted"], false);
+        assert!(wish_answer_inner(&hub, w["id"].as_str().unwrap(), false).is_err());
+        assert!(wish_add_inner(&hub, &id, &json!({ "text": "D" })).is_ok());
+        // Bibliothekstitel, den es nicht gibt
+        assert!(wish_add_inner(&hub, &id, &json!({ "playlist": "X", "file": "y.mp3" })).is_err());
+    }
+
+    #[test]
+    fn reaktionen_gebremst_und_geprueft() {
+        let (hub, id) = hub_with_guest();
+        assert!(reaction_inner(&hub, &id, "Lea", "kotzen").is_err());
+        assert!(reaction_inner(&hub, &id, "Lea", "heart").is_ok());
+        assert_eq!(reaction_inner(&hub, &id, "Lea", "fire"), Err("Zu schnell.".to_string()));
+        assert!(reaction_inner(&hub, "__host", "Gastgeber", "fire").is_ok());
+    }
+
+    #[test]
+    fn party_ende_loescht_wuensche() {
+        let (hub, id) = hub_with_guest();
+        wish_add_inner(&hub, &id, &json!({ "text": "A" })).unwrap();
+        apply_party_state(&hub, &json!({ "active": false }));
+        assert!(hub.0.wishes.lock().unwrap().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod stream_url_tests {
+    use super::split_stream_url;
+
+    #[test]
+    fn playlist_und_datei_aus_host_adresse() {
+        assert_eq!(
+            split_stream_url("http://stream.localhost/Mix%20A/S%C3%BC%C3%9F%20%231.mp3"),
+            Some(("Mix A".into(), "Süß #1.mp3".into()))
+        );
+        assert_eq!(split_stream_url("stream://localhost/Rock/a.mp3?x=1"), Some(("Rock".into(), "a.mp3".into())));
+        assert_eq!(split_stream_url("http://127.0.0.1:5123/Rock/a.mp3"), Some(("Rock".into(), "a.mp3".into())));
+        assert_eq!(split_stream_url(""), None);
+        assert_eq!(split_stream_url("a.mp3"), None);
+        assert_eq!(split_stream_url("http://stream.localhost/../a.mp3"), None);
+    }
 }

@@ -68,9 +68,13 @@ export function createParty() {
     file: track + ".wav", playlist: "Reson", artist: "Reson", title: track ? "Nachthimmel" : "Lichtprobe",
     stream_url: "/stream/Reson/" + track + ".wav", cover: null,
   });
-  function publish() {
-    const message = "event: party_sync\ndata: " + JSON.stringify(snapshot()) + "\n\n";
+  const wishes = [];
+  function send(event, data) {
+    const message = "event: " + event + "\ndata: " + JSON.stringify(data) + "\n\n";
     for (const client of events) client.write(message);
+  }
+  function publish() {
+    send("party_sync", snapshot());
   }
 
   const server = http.createServer(async (req, res) => {
@@ -86,6 +90,8 @@ export function createParty() {
     if (req.method === "GET" || req.method === "HEAD") {
       if (/^\/stream\/Reson\/[01]\.wav$/.test(path)) return stream(req, res, wav);
       if (path === "/api/party/state") return json(snapshot());
+      if (path === "/api/library") return json({ playlists: [{ name: "Reson", tracks: [ { title: "Lichtprobe", artist: "Reson", file: "0.wav", cover: null }, { title: "Nachthimmel", artist: "Reson", file: "1.wav", cover: null } ] }] });
+      if (path === "/api/party/wish") return json({ wishes });
       if (path === "/api/events") {
         res.writeHead(200, { "Content-Type": "text/event-stream", "Connection": "keep-alive" });
         res.write("event: party_sync\ndata: " + JSON.stringify(snapshot()) + "\n\n");
@@ -110,6 +116,40 @@ export function createParty() {
         return json({ ok: true, id });
       }
       if (path === "/api/party/heartbeat") return json({ ok: guests.has(body.id) });
+      if (path === "/api/party/wish") {
+        if (!guests.has(body.id)) return res.writeHead(400).end(JSON.stringify({ error: "Nicht in der Party." }));
+        let title, text;
+        if (body.playlist === "Reson" && (body.file === "0.wav" || body.file === "1.wav")) {
+          const track = ["Lichtprobe", "Nachthimmel"][Number(body.file[0])];
+          title = track;
+          text = false;
+        } else {
+          text = String(body.text || "").trim().slice(0, 120);
+          if (!text) return res.writeHead(400).end(JSON.stringify({ error: "Wunsch ist leer." }));
+          title = text;
+          text = true;
+        }
+        const count = wishes.filter(w => w.guest_id === body.id).length;
+        if (count >= 3) return res.writeHead(400).end(JSON.stringify({ error: "Du hast schon 3 offene Wünsche." }));
+        const entry = {
+          id: randomUUID(),
+          guest_id: body.id,
+          name: "Test-Gast",
+          title, artist: text ? "" : "Reson", cover: null,
+          playlist: text ? null : "Reson", file: text ? null : body.file,
+          text, at: Date.now()/1000
+        };
+        wishes.push(entry);
+        send("wishes", { wishes });
+        return json({ ok: true, wish: entry });
+      }
+      if (path === "/api/party/react") {
+        if (!guests.has(body.id)) return res.writeHead(400).end(JSON.stringify({ error: "Nicht in der Party." }));
+        const kinds = ["heart", "fire", "up", "wow"];
+        if (!kinds.includes(body.kind)) return res.writeHead(400).end(JSON.stringify({ error: "Unbekannte Reaktion." }));
+        send("reaction", { kind: body.kind, name: "Test-Gast", id: randomUUID() });
+        return json({ ok: true });
+      }
       if (path === "/test") {
         offset = position();
         since = performance.now();
@@ -118,7 +158,16 @@ export function createParty() {
           case "voice": offset = 8; break;
           case "next": track = 1 - track; offset = 0; break;
           case "end": active = false; playing = false; break;
-          case "restart": guests.clear(); active = playing = true; offset = 0; break;
+          case "restart": guests.clear(); active = playing = true; offset = 0; wishes.length = 0; break;
+          case "accept":
+          case "reject": {
+            const w = wishes.shift();
+            if (!w) return res.writeHead(400).end();
+            send("wishes", { wishes });
+            send("wish_answer", { id: w.id, guest_id: w.guest_id, title: w.title, accepted: body.action === "accept", text: w.text, error: null });
+            break;
+          }
+          case "react": send("reaction", { kind: "fire", name: "Gastgeber", id: randomUUID() }); break;
           default: return res.writeHead(400).end();
         }
         publish();

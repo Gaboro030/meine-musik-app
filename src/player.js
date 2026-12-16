@@ -1699,6 +1699,9 @@ function selectPlaylist(idx) {
   currentPlaylist = library[idx];
   if (!currentPlaylist) return;
   if (bulkSelectMode) setBulkSelectMode(false);
+  // Die Index-Liste gehoert noch zur vorigen Playlist: showView baut sonst
+  // deren Zeilen mit den Titeln der neuen (kuerzere Playlist -> Absturz).
+  trackDisplayIndices = [];
 
   const cameFrom = currentView === "playlist" ? previousView : currentView;
   showView("playlist");
@@ -7409,6 +7412,18 @@ function renderShortcutsCheatsheet() {
     row.append(label, combo);
     shortcutsList.appendChild(row);
   });
+  // Fest belegt (command-palette.js), nicht umstellbar.
+  if (window.ResonCommandPalette) {
+    const row = document.createElement("div");
+    row.className = "hotkey-row";
+    const label = document.createElement("span");
+    label.textContent = t("Befehlssuche");
+    const combo = document.createElement("span");
+    combo.className = "hotkey-combo";
+    combo.textContent = /Mac/.test(navigator.platform) ? "⌘ + K" : "Strg + K";
+    row.append(label, combo);
+    shortcutsList.appendChild(row);
+  }
 }
 function openShortcutsCheatsheet() {
   renderShortcutsCheatsheet();

@@ -256,6 +256,7 @@
     root.classList.add("theme-switching");
     if (originEl) root.classList.add("theme-reveal");
     const transition = document.startViewTransition(update);
+    transition.ready.catch(() => {});
     if (originEl) {
       const r = originEl.getBoundingClientRect();
       const x = r.left + r.width / 2;
@@ -266,9 +267,9 @@
           { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
           { duration: 700, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" }
         );
-      });
+      }).catch(() => {}); // schnell nochmal umgeschaltet: der alte Uebergang wird uebersprungen
     }
-    transition.finished.finally(() => root.classList.remove("theme-switching", "theme-reveal"));
+    transition.finished.catch(() => {}).finally(() => root.classList.remove("theme-switching", "theme-reveal"));
   }
 
   /* ===== Theme wirklich anwenden ===== */

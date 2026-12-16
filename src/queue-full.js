@@ -109,6 +109,10 @@
       const i = Number(r.dataset.i);
       const user = r.dataset.kind === "user";
       if (e.target.closest(".nq-del")) {
+        // Doppelklick waehrend der Ausblende-Animation haette zweimal entfernt -
+        // der zweite Aufruf traf mit dem alten Index den NAECHSTEN Titel.
+        if (r.dataset.removing) return;
+        r.dataset.removing = "1";
         const go = () => (user ? window.ResonQueue.removeUser(i) : window.ResonQueue.skipUpcoming(i));
         if (reduced.matches || !r.animate) return go();
         r.animate([{ opacity: 1, transform: "none", height: r.offsetHeight + "px" }, { opacity: 0, transform: "translateX(40px)", height: "0px", paddingTop: "0px", paddingBottom: "0px" }],

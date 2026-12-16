@@ -289,6 +289,18 @@
       if (parts[2] === "chat") {
         return jsonResponse({ messages: await invoke("party_chat_list") });
       }
+      // Songwuensche der Gaeste + Reaktionen (party-social.js)
+      if (parts[2] === "wish" && parts[3] === "answer" && method === "POST") {
+        const b = jsonBody();
+        return jsonResponse({ ok: true, answer: await invoke("party_wish_answer", { id: String(b.id || ""), accept: !!b.accept }) });
+      }
+      if (parts[2] === "wish") {
+        return jsonResponse({ wishes: await invoke("party_wishes") });
+      }
+      if (parts[2] === "react" && method === "POST") {
+        await invoke("party_react", { kind: String(jsonBody().kind || "") });
+        return jsonResponse({ ok: true });
+      }
       if (method === "POST") {
         await invoke("party_set_state", { state: jsonBody() });
         return jsonResponse({ ok: true });
