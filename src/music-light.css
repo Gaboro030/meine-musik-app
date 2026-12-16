@@ -1,0 +1,386 @@
+/* ===== Musiklicht (music-light.js) =====
+   Eine Ebene ueber der ganzen App, die keine Klicks abfaengt. Pro Bild
+   setzt JS nur CSS-Variablen auf diesem Element:
+     --ml      weicher Gesamtpegel    --ml-hit  Schlag (klingt schnell ab)
+     --ml-b    Bass                    --ml-m    Mitten / Stimme
+     --ml-t    Hoehen                  --ml-h    Regenbogen: Farbdrehung
+   Die Verlaeufe selbst bleiben unveraendert - es aendern sich nur opacity,
+   transform und filter, das zeichnet die Grafikkarte, ohne neu zu rastern.
+   Ausgeschaltete Bereiche sind display:none und kosten nichts. */
+.music-light {
+  --ml: 0;
+  --ml-hit: 0;
+  --ml-b: 0;
+  --ml-m: 0;
+  --ml-t: 0;
+  --ml-h: 0;
+  --ml-s: 0.7;
+  --ml-mouse: 0;
+  --ml-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ml-c1: var(--sp-green);
+  --ml-c2: color-mix(in srgb, var(--sp-green) 45%, #ffffff);
+  --ml-c3: color-mix(in srgb, var(--sp-green) 65%, #ff3d8b);
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  /* Auf dunklem Grund addiert sich das Licht wie echtes Licht; weisser
+     Text bleibt weiss. */
+  mix-blend-mode: screen;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 700ms var(--ml-ease), visibility 0s linear 700ms;
+}
+.music-light.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 700ms var(--ml-ease), visibility 0s;
+}
+.music-light > div { position: absolute; inset: 0; display: none; }
+.music-light.show-field > .ml-field,
+.music-light.show-sky > .ml-sky,
+.music-light.show-edges > .ml-edges,
+.music-light.show-mouse > .ml-mouse { display: block; }
+
+/* ---------- Farben ---------- */
+.music-light.mode-cover {
+  --ml-c1: rgb(var(--dyn-c1, 120, 140, 255));
+  --ml-c2: color-mix(in srgb, rgb(var(--dyn-c1, 120, 140, 255)) 55%, rgb(var(--dyn-c2, 60, 40, 120)));
+  --ml-c3: color-mix(in srgb, rgb(var(--dyn-c2, 60, 40, 120)) 70%, #ffffff);
+  filter: saturate(1.6) brightness(1.2);
+}
+.music-light.mode-rainbow {
+  /* Kuehle, leuchtende Grundtoene: warme Toene werden mit wenig Deckkraft
+     auf Schwarz braun. hue-rotate dreht alle drei gemeinsam weiter. */
+  --ml-c1: #ff3d8b;
+  --ml-c2: #8a5cff;
+  --ml-c3: #1fd2ff;
+  filter: hue-rotate(calc(var(--ml-h) * 1deg)) saturate(1.15);
+  will-change: filter;
+}
+
+/* ---------- Ueberall: Lichtorgel ---------- */
+.ml-f {
+  position: absolute;
+  border-radius: 50%;
+  will-change: opacity, transform;
+  transition: opacity 80ms linear, transform 180ms var(--ml-ease);
+}
+/* Schimmer ueber alles, folgt dem Gesamtpegel */
+.ml-f-wash {
+  inset: -10%;
+  border-radius: 0;
+  background:
+    radial-gradient(60% 55% at 30% 70%, color-mix(in srgb, var(--ml-c1) 55%, transparent), transparent 70%),
+    radial-gradient(55% 60% at 75% 30%, color-mix(in srgb, var(--ml-c3) 50%, transparent), transparent 70%);
+  opacity: calc((0.04 + var(--ml) * 0.2 + var(--ml-hit) * 0.12) * var(--ml-s));
+}
+/* Bass: unten links, gross und warm */
+.ml-f-bass {
+  width: 95vmax;
+  height: 95vmax;
+  left: -30vmax;
+  bottom: -40vmax;
+  background: radial-gradient(closest-side, var(--ml-c1), color-mix(in srgb, var(--ml-c1) 40%, transparent) 45%, transparent);
+  opacity: calc((0.06 + var(--ml-b) * 0.55 + var(--ml-hit) * 0.2) * var(--ml-s));
+  transform: scale(calc(0.82 + var(--ml-b) * 0.28));
+}
+/* Mitten: rechts, ruhiger */
+.ml-f-mid {
+  width: 80vmax;
+  height: 80vmax;
+  right: -28vmax;
+  top: 6vh;
+  background: radial-gradient(closest-side, var(--ml-c2), color-mix(in srgb, var(--ml-c2) 38%, transparent) 45%, transparent);
+  opacity: calc((0.05 + var(--ml-m) * 0.5) * var(--ml-s));
+  transform: scale(calc(0.85 + var(--ml-m) * 0.22));
+}
+/* Hoehen: oben, kleiner und schnell */
+.ml-f-high {
+  width: 60vmax;
+  height: 60vmax;
+  left: 16vw;
+  top: -28vmax;
+  background: radial-gradient(closest-side, var(--ml-c3), color-mix(in srgb, var(--ml-c3) 35%, transparent) 45%, transparent);
+  opacity: calc((0.04 + var(--ml-t) * 0.5) * var(--ml-s));
+  transform: scale(calc(0.9 + var(--ml-t) * 0.2));
+  transition-duration: 50ms, 120ms;
+}
+/* Die Felder treiben langsam, damit es lebt statt zu stehen. */
+.ml-field { animation: ml-field-drift 34s ease-in-out infinite alternate; will-change: transform; }
+@keyframes ml-field-drift {
+  from { transform: translate3d(-2%, 1.5%, 0) rotate(-2deg); }
+  to   { transform: translate3d(2%, -1.5%, 0) rotate(2deg); }
+}
+
+/* ---------- Himmel: drei treibende Lichtwolken oben ---------- */
+.ml-sky {
+  inset: -18vh -12vw auto !important;
+  height: 62vh;
+  transform-origin: 50% 0;
+  transform: scaleY(calc(0.78 + var(--ml) * 0.34));
+  opacity: calc((0.1 + var(--ml) * 0.75 + var(--ml-hit) * 0.25) * var(--ml-s));
+  transition: opacity 90ms linear, transform 160ms var(--ml-ease);
+  will-change: opacity, transform;
+}
+.ml-blob {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 58%;
+  border-radius: 50%;
+  will-change: transform;
+}
+.ml-b1 {
+  left: 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ml-c1) 90%, transparent), color-mix(in srgb, var(--ml-c1) 35%, transparent) 55%, transparent);
+  animation: ml-drift-a 23s ease-in-out infinite alternate;
+}
+.ml-b2 {
+  right: 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ml-c3) 90%, transparent), color-mix(in srgb, var(--ml-c3) 35%, transparent) 55%, transparent);
+  animation: ml-drift-b 29s ease-in-out infinite alternate;
+}
+.ml-b3 {
+  left: 24%;
+  width: 52%;
+  height: 80%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ml-c2) 80%, transparent), transparent);
+  animation: ml-drift-c 19s ease-in-out infinite alternate;
+}
+@keyframes ml-drift-a { from { transform: translate3d(-6%, -4%, 0) scale(1); } to { transform: translate3d(14%, 3%, 0) scale(1.12); } }
+@keyframes ml-drift-b { from { transform: translate3d(8%, 2%, 0) scale(1.08); } to { transform: translate3d(-12%, -5%, 0) scale(0.94); } }
+@keyframes ml-drift-c { from { transform: translate3d(-10%, -8%, 0) scale(0.9); } to { transform: translate3d(10%, 0, 0) scale(1.1); } }
+
+/* ---------- Raender: Licht von links, rechts und unten ---------- */
+.ml-edge {
+  position: absolute;
+  opacity: calc((0.04 + var(--ml) * 0.4 + var(--ml-hit) * 0.65) * var(--ml-s));
+  transition: opacity 70ms linear;
+  will-change: opacity;
+}
+.ml-edge-l {
+  inset: 0 auto 0 0;
+  width: min(24vw, 320px);
+  background: radial-gradient(ellipse 100% 62% at 0% 50%, var(--ml-c1), color-mix(in srgb, var(--ml-c1) 30%, transparent) 45%, transparent 75%);
+}
+.ml-edge-r {
+  inset: 0 0 0 auto;
+  width: min(24vw, 320px);
+  background: radial-gradient(ellipse 100% 62% at 100% 50%, var(--ml-c3), color-mix(in srgb, var(--ml-c3) 30%, transparent) 45%, transparent 75%);
+}
+.ml-edge-b {
+  inset: auto 0 0 0;
+  height: min(28vh, 260px);
+  background: radial-gradient(ellipse 58% 100% at 50% 100%, var(--ml-c2), color-mix(in srgb, var(--ml-c2) 30%, transparent) 45%, transparent 75%);
+}
+
+/* ---------- Maus: Leuchten am Zeiger + Lichtringe im Takt ---------- */
+.ml-halo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  /* Heller Kern, weicher Hof in zwei Farben */
+  background:
+    radial-gradient(closest-side, color-mix(in srgb, #ffffff 55%, var(--ml-c2)) 0%, color-mix(in srgb, var(--ml-c2) 70%, transparent) 10%, transparent 26%),
+    radial-gradient(closest-side, color-mix(in srgb, var(--ml-c1) 75%, transparent) 0%, color-mix(in srgb, var(--ml-c1) 28%, transparent) 45%, transparent 100%);
+  opacity: calc((0.3 + var(--ml) * 0.5 + var(--ml-hit) * 0.4) * var(--ml-s) * var(--ml-mouse));
+  transition: opacity 120ms linear;
+  will-change: transform, opacity;
+  transform: translate3d(-400px, -400px, 0);
+}
+.ml-ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--ml-c3) 85%, #ffffff);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ml-c3) 70%, transparent), inset 0 0 14px color-mix(in srgb, var(--ml-c1) 55%, transparent);
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+/* Pause/Ende: weich ausklingen statt hart aus. */
+.music-light.idle .ml-f,
+.music-light.idle .ml-sky,
+.music-light.idle .ml-edge,
+.music-light.idle .ml-halo { transition: opacity 900ms var(--ml-ease), transform 900ms var(--ml-ease); }
+
+/* Helles Design: "screen" waere auf Weiss unsichtbar - dort als zarte
+   Farbtoenung, schwaecher. */
+:root[data-scheme="light"] .music-light { mix-blend-mode: normal; }
+:root[data-scheme="light"] .music-light.on { opacity: 0.5; }
+/* Linux (WebKitGTK): Mischmodi ueber die ganze Flaeche sind dort teuer. */
+.os-linux .music-light { mix-blend-mode: normal; }
+.os-linux .music-light.on { opacity: 0.7; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ml-blob, .ml-field { animation: none; }
+  .ml-f, .ml-sky, .ml-edge, .ml-halo { transition-duration: 600ms; }
+  .ml-ring { display: none; }
+}
+
+/* ===== Einstellungen ===== */
+
+/* Farbpunkte in der Farbauswahl */
+.ml-choice { display: inline-flex; align-items: center; gap: 7px; }
+.ml-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--sp-text) 14%, transparent);
+  transition: transform var(--dur-fast, 120ms) var(--ease-out, ease), box-shadow var(--dur-base, 220ms) var(--ease-out, ease);
+}
+.ml-dot-accent { background: var(--sp-green); }
+.ml-dot-cover { background: linear-gradient(135deg, rgb(var(--dyn-c1, 230, 160, 90)), rgb(var(--dyn-c2, 70, 40, 120))); }
+.ml-dot-rainbow { background: conic-gradient(from 200deg, #ff3d8b, #ffb020, #6be36b, #1fd2ff, #2f7bff, #8a5cff, #ff3d8b); }
+.lang-switch-btn.active .ml-dot { transform: scale(1.12); box-shadow: 0 0 0 1.5px var(--sp-on-accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .lang-switch-btn.active .ml-dot-rainbow { animation: ml-spin 6s linear infinite; }
+}
+@keyframes ml-spin { to { rotate: 360deg; } }
+
+/* "Wo leuchtet es": Kacheln mit kleiner Vorschau der App */
+.ml-places {
+  --mp1: var(--sp-green);
+  --mp2: color-mix(in srgb, var(--sp-green) 45%, #ffffff);
+  --mp3: color-mix(in srgb, var(--sp-green) 65%, #ff3d8b);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 2px 0 14px;
+}
+.ml-places[data-color="cover"] {
+  --mp1: rgb(var(--dyn-c1, 230, 160, 90));
+  --mp2: color-mix(in srgb, rgb(var(--dyn-c1, 230, 160, 90)) 55%, rgb(var(--dyn-c2, 70, 40, 120)));
+  --mp3: color-mix(in srgb, rgb(var(--dyn-c2, 70, 40, 120)) 70%, #ffffff);
+}
+.ml-places[data-color="rainbow"] { --mp1: #ff3d8b; --mp2: #8a5cff; --mp3: #1fd2ff; }
+@media (hover: none), (pointer: coarse) {
+  .ml-places { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ml-place[data-ml-place="mouse"] { display: none; }
+}
+@media (max-width: 460px) {
+  .ml-places { gap: 8px; }
+}
+
+.ml-place {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 7px 7px 9px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--sp-text) 4%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sp-text) 9%, transparent);
+  color: var(--sp-muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  min-width: 0;
+  transition: transform var(--dur-fast, 120ms) var(--ease-out, ease), border-color var(--dur-base, 220ms) var(--ease-out, ease),
+    background-color var(--dur-base, 220ms) var(--ease-out, ease), color var(--dur-base, 220ms) var(--ease-out, ease),
+    box-shadow var(--dur-base, 220ms) var(--ease-out, ease);
+}
+.ml-place:hover { background: color-mix(in srgb, var(--sp-text) 7%, transparent); color: var(--sp-text); transform: translateY(-1px); }
+.ml-place:active { transform: scale(0.97); }
+.ml-place:focus-visible { outline: 2px solid var(--sp-green); outline-offset: 2px; }
+.ml-place[aria-pressed="true"] {
+  color: var(--sp-text);
+  border-color: color-mix(in srgb, var(--sp-green) 60%, transparent);
+  background: color-mix(in srgb, var(--sp-green) 10%, transparent);
+  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--sp-green) 70%, transparent);
+}
+.ml-place-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Haken oben rechts */
+.ml-place-check {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--sp-green);
+  color: var(--sp-on-accent);
+  transform: scale(0);
+  opacity: 0;
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 160ms var(--ease-out, ease);
+}
+.ml-place-check svg { width: 11px; height: 11px; }
+.ml-place[aria-pressed="true"] .ml-place-check { transform: scale(1); opacity: 1; }
+
+/* Mini-App: dunkler Bildschirm mit angedeuteter Seitenleiste und Zeilen */
+.ml-mini {
+  position: relative;
+  height: 54px;
+  border-radius: 9px;
+  overflow: hidden;
+  isolation: isolate;
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 24%, transparent 24%),
+    repeating-linear-gradient(180deg, transparent 0 9px, rgb(255 255 255 / 0.06) 9px 12px) 30% 10px / 60% 34px no-repeat,
+    #0d0d10;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+.ml-mini::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  mix-blend-mode: screen;
+  opacity: 0.4;
+  transition: opacity var(--dur-slow, 380ms) var(--ease-out, ease);
+}
+.ml-place[aria-pressed="true"] .ml-mini::after { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .ml-place[aria-pressed="true"] .ml-mini::after { animation: ml-mini-pulse 1s ease-in-out infinite alternate; }
+}
+@keyframes ml-mini-pulse { from { filter: brightness(0.75); } to { filter: brightness(1.2); } }
+
+.ml-place[data-ml-place="field"] .ml-mini::after {
+  background:
+    radial-gradient(circle at 15% 95%, var(--mp1), transparent 55%),
+    radial-gradient(circle at 92% 45%, var(--mp2), transparent 50%),
+    radial-gradient(circle at 50% -10%, var(--mp3), transparent 45%);
+}
+.ml-place[data-ml-place="sky"] .ml-mini::after {
+  background:
+    radial-gradient(ellipse 55% 75% at 22% -15%, var(--mp1), transparent 70%),
+    radial-gradient(ellipse 55% 75% at 78% -15%, var(--mp3), transparent 70%),
+    radial-gradient(ellipse 40% 55% at 50% -10%, var(--mp2), transparent 70%);
+}
+.ml-place[data-ml-place="edges"] .ml-mini::after {
+  background:
+    radial-gradient(ellipse 22% 70% at 0% 50%, var(--mp1), transparent 80%),
+    radial-gradient(ellipse 22% 70% at 100% 50%, var(--mp3), transparent 80%),
+    radial-gradient(ellipse 45% 40% at 50% 100%, var(--mp2), transparent 80%);
+}
+.ml-place[data-ml-place="mouse"] .ml-mini::after {
+  background:
+    radial-gradient(circle at 58% 52%, #fff 0 3%, var(--mp2) 7%, transparent 22%),
+    radial-gradient(circle at 58% 52%, var(--mp1), transparent 42%);
+}
+/* Zeiger in der Mouse-Kachel */
+.ml-mini-cursor {
+  position: absolute;
+  left: 57%;
+  top: 48%;
+  z-index: 1;
+  width: 13px;
+  height: 13px;
+  color: #fff;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6));
+}

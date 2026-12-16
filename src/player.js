@@ -2465,25 +2465,56 @@ function updateTrackWindow() {
   const end = Math.min(total, Math.ceil((lastVisible + TRACK_VIRTUAL_OVERSCAN) / TRACK_VIRTUAL_BLOCK) * TRACK_VIRTUAL_BLOCK);
   if (start === trackWindowStart && end === trackWindowEnd) return;
 
+  const prevStart = trackWindowStart;
+  const prevEnd = trackWindowEnd;
   trackWindowStart = start;
   trackWindowEnd = end;
 
-  const fragment = document.createDocumentFragment();
-  for (let pos = start; pos < end; pos++) {
-    const origIdx = trackDisplayIndices[pos];
-    fragment.appendChild(buildTrackRow(currentPlaylist.tracks[origIdx], origIdx, pos + 1));
-  }
-  // Alte Zeilen zwischen den Platzhaltern raus, neue rein - in einem Zug,
-  // damit dazwischen kein halb gefuellter Zustand gezeichnet wird.
-  let node = trackSpacerTop.nextSibling;
-  while (node && node !== trackSpacerBottom) {
-    const next = node.nextSibling;
-    node.remove();
-    node = next;
-  }
+  // Beim Scrollen ueberlappt das neue Fenster das alte: die Zeilen, die
+  // schon stehen, bleiben stehen. Frueher wurden ALLE Zeilen neu gebaut -
+  // dann blendete anim.js die sichtbaren Zeilen gestaffelt neu ein und die
+  // Cover luden neu, die Liste war bei jedem Block kurz leer.
+  const keepFrom = Math.max(start, prevStart);
+  const keepTo = Math.min(end, prevEnd);
+  const reuse = prevStart >= 0 && keepFrom < keepTo;
+  // Beim Scrollen nachgebaute Zeilen erscheinen sofort, ohne Einblenden -
+  // auch nach einem weiten Sprung (Rollbalken gezogen). Nur ein frischer
+  // Aufbau (Playlist geoeffnet, sortiert, gefiltert) blendet ein.
+  const noFade = prevStart >= 0;
+  const build = (from, to) => {
+    const fragment = document.createDocumentFragment();
+    for (let pos = from; pos < to; pos++) {
+      const origIdx = trackDisplayIndices[pos];
+      const row = buildTrackRow(currentPlaylist.tracks[origIdx], origIdx, pos + 1);
+      if (noFade) {
+        row.dataset.noFade = "";
+        row.querySelector(".track-thumb")?.setAttribute("data-no-fade", "");
+      }
+      fragment.appendChild(row);
+    }
+    return fragment;
+  };
+
   trackSpacerTop.firstChild.style.height = `${start * rowH}px`;
   trackSpacerBottom.firstChild.style.height = `${(total - end) * rowH}px`;
-  trackTableBody.insertBefore(fragment, trackSpacerBottom);
+  if (reuse) {
+    // Raus, was das Fenster verlassen hat (oben bzw. unten) ...
+    for (let n = keepFrom - prevStart; n > 0; n--) trackSpacerTop.nextSibling.remove();
+    for (let n = prevEnd - keepTo; n > 0; n--) trackSpacerBottom.previousSibling.remove();
+    // ... und nur die neuen Zeilen dazu.
+    if (start < keepFrom) trackSpacerTop.after(build(start, keepFrom));
+    if (keepTo < end) trackTableBody.insertBefore(build(keepTo, end), trackSpacerBottom);
+  } else {
+    // Alte Zeilen zwischen den Platzhaltern raus, neue rein - in einem Zug,
+    // damit dazwischen kein halb gefuellter Zustand gezeichnet wird.
+    let node = trackSpacerTop.nextSibling;
+    while (node && node !== trackSpacerBottom) {
+      const next = node.nextSibling;
+      node.remove();
+      node = next;
+    }
+    trackTableBody.insertBefore(build(start, end), trackSpacerBottom);
+  }
 
   if (!trackRowHeight) measureTrackRowHeight();
 }
@@ -4316,8 +4347,9 @@ function smoothProgressFrame(ts) {
 }
 let lastBeatWritten = -1;
 function smoothProgressFrameBody() {
-  if (audioEl.paused || document.hidden) {
+  if ((audioEl.paused && !guestMusicPlaying()) || document.hidden) {
     if (lastBeatWritten !== 0) { lastBeatWritten = 0; pbProgressWrap.style.setProperty("--beat", "0"); }
+    if (window.ResonMusicLight) window.ResonMusicLight.idle();
     // Striche sinken weich in die Linie zurueck, statt zu verschwinden.
     if (beatSpikesEnabled && !document.hidden && drawBeatSpikes(null)) {
       smoothRafId = requestAnimationFrame(smoothProgressFrame);
@@ -4329,13 +4361,19 @@ function smoothProgressFrameBody() {
   if (!isSeeking && audioEl.duration && isFinite(audioEl.duration)) {
     renderProgress(audioEl.currentTime / audioEl.duration, true);
   }
-  if ((beatGlowEnabled || beatSpikesEnabled) && beatAnalyser) {
+  // Musiklicht (music-light.js) haengt am selben Spektrum und Beat.
+  const musicLight = window.ResonMusicLight && window.ResonMusicLight.on ? window.ResonMusicLight : null;
+  // Player-Leiste (player-style.js): Takt fuer Knopf, Cover, Leuchtkante ...
+  const barStyle = window.ResonPlayerStyle || null;
+  let beatResult = null;
+  if ((beatGlowEnabled || beatSpikesEnabled || musicLight || (barStyle && barStyle.needsBeat)) && beatAnalyser) {
     if (!beatBuf || beatBuf.length !== beatAnalyser.frequencyBinCount) {
       beatBuf = new Uint8Array(beatAnalyser.frequencyBinCount);
     }
     beatAnalyser.getByteFrequencyData(beatBuf);
     {
       const r = detectBeatFrame(beatBuf);
+      beatResult = r;
       if (r.hit && beatSpikesEnabled) {
         spikeBeat = r.hitLevel;
         spikesOnBeat(r.hitLevel);
@@ -4348,9 +4386,11 @@ function smoothProgressFrameBody() {
         pbProgressWrap.style.setProperty("--beat", lvl.toFixed(2));
       }
       window.__resonBeat = r.level; // Vollbild-Player am Handy liest das im eigenen Bild-Takt
+      if (musicLight) musicLight.frame(beatBuf, r);
     }
     if (beatSpikesEnabled && progressStyle !== "wave") drawBeatSpikes(beatBuf);
   }
+  if (barStyle && barStyle.needsLoop) barStyle.frame(beatResult);
   smoothRafId = requestAnimationFrame(smoothProgressFrame);
 }
 /* "Spitzen im Takt"
@@ -4503,8 +4543,11 @@ function clearBeatSpikes() {
   else if (pbSpikesPath) pbSpikesPath.setAttribute("d", "");
 }
 
+// Beim Mithoeren (party-guest.js) spielt ein eigenes Element - Licht und
+// Takt sollen trotzdem laufen.
+const guestMusicPlaying = () => !!(window.ResonPartyGuest && window.ResonPartyGuest.playing);
 function startSmoothProgress() {
-  if (!smoothRafId && !audioEl.paused && !document.hidden) smoothRafId = requestAnimationFrame(smoothProgressFrame);
+  if (!smoothRafId && (!audioEl.paused || guestMusicPlaying()) && !document.hidden) smoothRafId = requestAnimationFrame(smoothProgressFrame);
 }
 ["play", "playing", "seeked", "loadedmetadata"].forEach((ev) => audioEl.addEventListener(ev, startSmoothProgress));
 // Pause: die Schleife noch laufen lassen, bis die Striche zurueckgesunken sind.
@@ -4610,6 +4653,7 @@ document.documentElement.classList.toggle("beat-spikes", beatSpikesEnabled);
 
 function paintProgress(pct) {
   placeHandle(pbProgressHandle, progressTrackWidth, pct);
+  if (window.ResonPlayerStyle) window.ResonPlayerStyle.onProgress(pct);
   if (progressStyle === "wave") drawWaveform();
   else pbProgressBar.style.transform = `scaleX(${pct})`;
   // Striche an, aber gerade keine Animation (Pause, Ziehen): die gespielte
@@ -6694,7 +6738,10 @@ let lastCoverSrc = null; // re-sampled when Dynamic Glow gets switched back on
 
 function updateAmbientGlow(coverSrc) {
   if (coverSrc) lastCoverSrc = coverSrc;
-  if (!glowEnabled || !coverSrc) return;
+  // Das Musiklicht in Cover-Farbe braucht die Farben auch ohne Dynamic Glow.
+  const forLight = !!(window.ResonMusicLight && window.ResonMusicLight.wantsCover) ||
+    !!(window.ResonPlayerStyle && window.ResonPlayerStyle.wantsCover);
+  if ((!glowEnabled && !forLight) || !coverSrc) return;
   const img = new Image();
   img.onload = () => {
     try {
@@ -6734,7 +6781,7 @@ function updateAmbientGlow(coverSrc) {
       const root = document.documentElement;
       if (bright) root.style.setProperty("--dyn-c1", `${bright[0]}, ${bright[1]}, ${bright[2]}`);
       if (dark) root.style.setProperty("--dyn-c2", `${dark[0]}, ${dark[1]}, ${dark[2]}`);
-      document.body.classList.add("has-dynamic-colors");
+      if (glowEnabled) document.body.classList.add("has-dynamic-colors");
     } catch (_) {
       // Cross-origin or decode failure - just keep the previous glow color.
     }
