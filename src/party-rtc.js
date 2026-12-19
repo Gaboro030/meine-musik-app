@@ -286,8 +286,13 @@
       if (s === "failed" || s === "closed") drop(msg.sid);
       else if (s === "disconnected") lostTimer = setTimeout(() => drop(msg.sid), 20000);
     };
-    // Kommt nie eine Verbindung zustande: aufraeumen.
-    setTimeout(() => { if (peers.get(msg.sid) === peer && pc.connectionState !== "connected") drop(msg.sid); }, 45000);
+    // Kommt nie eine Verbindung zustande: aufraeumen und den Tunnel als
+    // Notweg anfordern (friends.js) - fuer den naechsten Versuch des Gastes.
+    setTimeout(() => {
+      if (peers.get(msg.sid) !== peer || pc.connectionState === "connected") return;
+      drop(msg.sid);
+      document.dispatchEvent(new CustomEvent("party-rtc-failed"));
+    }, 20000);
     try {
       await pc.setRemoteDescription({ type: "offer", sdp: await unpack(msg.sdp) });
       const answer = await pc.createAnswer();

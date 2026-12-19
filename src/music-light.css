@@ -404,7 +404,7 @@
 .music-light.idle .ml-frame-glow { transition: opacity 1200ms var(--ml-ease); }
 
 /* Spektrum + Glimmer */
-.ml-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ml-canvas { position: absolute; left: 0; top: 0; }
 /* Unsichtbare Mess-Elemente: liefern die aufgeloesten Farben fuer den Canvas */
 .ml-probe { position: absolute; width: 0; height: 0; overflow: hidden; }
 .ml-probe-1 { color: var(--ml-c1); }

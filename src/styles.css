@@ -2783,7 +2783,7 @@ body.modal-scroll-lock { overflow: hidden; }
    --lyrics-veil ist dieselbe Farbe wie der Hintergrund hier, damit die
    Streifen nicht als dunklere Bänder auffallen. */
 .lyrics-overlay {
-  --lyrics-veil: rgba(9, 9, 9, 0.97);
+  --lyrics-veil: #090909; /* deckend: sonst scheint die Startseite durch */
   position: fixed;
   inset: 0;
   bottom: 90px;

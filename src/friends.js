@@ -178,16 +178,10 @@
       if (typeof partyModeActive !== "undefined" && !partyModeActive && typeof setPartyMode === "function") {
         setPartyMode(true);
       }
-      // Mithoeren laeuft direkt (party-rtc.js). Der Tunnel-Link ist nur noch
-      // Notweg: mitschicken, wenn er schon steht, sonst im Hintergrund
-      // starten - nie darauf warten (Cloudflare vergibt zeitweise tote Links).
+      // Mithoeren laeuft direkt (party-rtc.js). Den Tunnel-Link nur
+      // mitschicken, wenn er schon steht (siehe party-rtc-failed unten).
       const info = await core.invoke("party_info").catch(() => null);
       const url = info && info.internet && GUEST_URL_RE.test(info.url || "") ? info.url : undefined;
-      if (!url) {
-        core.invoke("party_internet", { enable: true })
-          .then(() => { document.dispatchEvent(new CustomEvent("party-internet-changed")); publishStatus(true); })
-          .catch(() => {});
-      }
       await sendTo(friend, { type: "invite", rtc: true, url });
       toast(tr("{name} ist eingeladen!", { name: friend.name }));
     } catch (err) {
@@ -840,14 +834,6 @@
           setPartyMode(true);
           openStartedParty = true;
         }
-        const info = await core.invoke("party_info").catch(() => null);
-        if (!info || !info.internet) {
-          openStartedLink = true;
-          // Nur Notweg (Mithoeren laeuft direkt): im Hintergrund, Fehler egal.
-          core.invoke("party_internet", { enable: true })
-            .then(() => { document.dispatchEvent(new CustomEvent("party-internet-changed")); lastSig = ""; publishStatus(true); })
-            .catch(() => {});
-        }
       } else {
         // Nur zuruecknehmen, was dieser Schalter selbst gestartet hat.
         if (openStartedLink) await core.invoke("party_internet", { enable: false }).catch(() => {});
@@ -862,6 +848,22 @@
     publishStatus(true);
   }
   if (openOn()) setTimeout(() => applyOpenParty(true), 3000);
+
+  /* Notweg: der Cloudflare-Tunnel (eigener Prozess, ~70 MB) startet erst,
+     wenn bei einem Freund die Direktverbindung gescheitert ist. Sein Link
+     geht mit dem naechsten Status raus, der zweite Versuch nutzt ihn. */
+  document.addEventListener("party-rtc-failed", async () => {
+    if (!canHost() || typeof partyModeActive === "undefined" || !partyModeActive) return;
+    const core = window.__TAURI__.core;
+    const info = await core.invoke("party_info").catch(() => null);
+    if (info && info.internet) return;
+    try {
+      await core.invoke("party_internet", { enable: true });
+      openStartedLink = true;
+      document.dispatchEvent(new CustomEvent("party-internet-changed"));
+      publishStatus(true);
+    } catch (_) { /* Cloudflare gestoert - dann bleibt nur die Direktverbindung */ }
+  });
 
   // "hoert gerade"/"vor x Min." aktuell halten.
   setInterval(() => { if (!document.hidden) renderList(); }, 30000);

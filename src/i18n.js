@@ -481,7 +481,7 @@
     "Verbindung zu {name} verloren.": "Lost connection to {name}.",
     "Warte auf {name} …": "Waiting for {name} …",
     "{name} antwortet nicht – läuft die Party noch?": "{name} isn't answering – is the party still on?",
-    "Keine direkte Verbindung möglich – das Netzwerk blockiert sie.": "A direct connection isn't possible – the network is blocking it.",
+    "Keine direkte Verbindung möglich – das Netzwerk blockiert sie. Versuch es in einer Minute nochmal.": "A direct connection isn't possible – the network is blocking it. Try again in a minute.",
     "Direktverbindung klappt nicht – versuche den Party-Link …": "Direct connection failed – trying the party link …",
     "Cloudflare stellt gerade keine erreichbaren Party-Links bereit. Bitte in ein paar Minuten nochmal versuchen.": "Cloudflare isn't providing reachable party links right now. Please try again in a few minutes.",
     "Abgelehnt": "Declined",

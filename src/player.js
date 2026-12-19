@@ -3895,9 +3895,10 @@ function renderQueuePanel() {
    Netzwerk, nur Disk-IO). Peak-Werte pro Bucket statt RMS, damit auch
    kurze, laute Schlaege sichtbar bleiben statt im Mittelwert unterzugehen. */
 const WAVEFORM_BUCKETS = 100;
-// ~25 min MP3 bei 128 kbps bzw. ~10 min bei 320 kbps - normale Songs liegen
-// weit darunter.
-const WAVEFORM_MAX_BYTES = 24 * 1024 * 1024;
+// Dekodiert braucht Audio ~21 MB pro Minute. 16 MB MP3 sind ~7 min bei
+// 320 kbps / ~17 min bei 128 kbps; auf dem Handy ist der Speicher knapper.
+const ANALYZE_ANDROID = /android/i.test(navigator.userAgent);
+const WAVEFORM_MAX_BYTES = (ANALYZE_ANDROID ? 8 : 16) * 1024 * 1024;
 const WAVEFORM_PLACEHOLDER_PEAKS = new Float32Array(WAVEFORM_BUCKETS).fill(0.14);
 let waveformPeaks = null; // Float32Array[0..1] pro Bucket, oder null solange nicht geladen/fehlgeschlagen
 let waveformToken = 0;
@@ -3910,6 +3911,22 @@ const waveformCtx = pbWaveformCanvas.getContext("2d");
 // derselbe Track spaeter nochmal gespielt wird.
 let currentTrackBeatInfo = null;
 const beatInfoCache = new Map();
+const waveformCache = new Map(); // streamUrl -> Peaks (100 Zahlen), spart erneutes Dekodieren
+
+/* Ganze Datei laden, aber erst nach der Groesse fragen: der stream://-Handler
+   liest eine Anfrage ohne Range komplett ein, BEVOR die Kopfzeilen hier
+   ankommen - bei einem langen Mix oder Video sprengt das auf dem Handy den
+   Speicher. null = zu gross oder nicht erreichbar. */
+async function fetchForDecode(streamUrl) {
+  const probe = await fetch(streamUrl, { headers: { Range: "bytes=0-0" } });
+  if (!probe.ok) return null;
+  const total = Number((probe.headers.get("content-range") || "").split("/")[1]) || 0;
+  if (total > WAVEFORM_MAX_BYTES) return null;
+  const resp = await fetch(streamUrl);
+  if (!resp.ok || Number(resp.headers.get("content-length")) > WAVEFORM_MAX_BYTES) return null;
+  const buf = await resp.arrayBuffer();
+  return buf.byteLength > WAVEFORM_MAX_BYTES ? null : buf;
+}
 
 function resizeWaveformCanvas() {
   const rect = pbWaveformCanvas.getBoundingClientRect();
@@ -4109,27 +4126,27 @@ function nearestBeatTime(beatInfo, targetSec) {
    Tracks ueberschreibt (gleiche Idee wie bei den Lyrics). */
 async function analyzeCurrentTrackAudio(streamUrl) {
   const token = ++waveformToken;
-  waveformPeaks = null;
+  waveformPeaks = waveformCache.get(streamUrl) || null;
   currentTrackBeatInfo = beatInfoCache.has(streamUrl)
     ? beatInfoCache.get(streamUrl)
     : (typeof djInfoFor === "function" ? djInfoFor(streamUrl) : null);
   drawWaveform();
-  const abort = typeof AbortController === "function" ? new AbortController() : null;
+  // Nur dekodieren, wenn es jemand braucht. Frueher lief das bei JEDEM Titel
+  // (~85 MB fuer 4 Minuten) - auf dem Handy hat Android dafuer die WebView
+  // und damit die App beendet. Das Beatraster braucht am Handy nur der
+  // DJ-Modus, am PC auch Smart-Playlists/Radio (BPM); es bleibt gespeichert.
+  const needPeaks = progressStyle === "wave" && !waveformPeaks;
+  const needBeat = !currentTrackBeatInfo && !beatInfoCache.has(streamUrl) && (djBeatmatchEnabled || !ANALYZE_ANDROID);
+  if (!needPeaks && !needBeat) {
+    if (djBeatmatchEnabled) setTimeout(djPrefetchNext, 4000);
+    return;
+  }
   try {
-    const resp = await fetch(streamUrl, abort ? { signal: abort.signal } : undefined);
-    if (!resp.ok || token !== waveformToken) return;
-    // Lange Mixes und Videos NICHT komplett dekodieren: eine Stunde Audio
-    // sind dekodiert über 600 MB Rohdaten - auf dem Handy reisst das die
-    // ganze WebView mit (App stürzt ab), auf dem PC friert sie kurz ein.
-    // Dann bleibt es bei der flachen Platzhalter-Wellenform.
-    const size = Number(resp.headers.get("content-length")) || 0;
-    if (size > WAVEFORM_MAX_BYTES) {
-      if (abort) abort.abort();
-      return;
-    }
-    const buf = await resp.arrayBuffer();
-    if (buf.byteLength > WAVEFORM_MAX_BYTES) return;
+    // Schnelles Weiterschalten soll nicht jeden Titel dekodieren.
+    await new Promise((r) => setTimeout(r, needPeaks ? 600 : 3000));
     if (token !== waveformToken) return;
+    const buf = await fetchForDecode(streamUrl);
+    if (!buf || token !== waveformToken) return;
     const OfflineCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     if (!OfflineCtx) return;
     const decoded = await new OfflineCtx(1, 1, 44100).decodeAudioData(buf);
@@ -4151,6 +4168,7 @@ async function analyzeCurrentTrackAudio(streamUrl) {
     let loudest = 0.01;
     for (let i = 0; i < peaks.length; i++) if (peaks[i] > loudest) loudest = peaks[i];
     for (let i = 0; i < peaks.length; i++) peaks[i] = peaks[i] / loudest;
+    waveformCache.set(streamUrl, peaks);
     if (token === waveformToken) {
       waveformPeaks = peaks;
       drawWaveform();
@@ -4569,6 +4587,7 @@ function setProgressStyle(style) {
   if (progressStyle === "wave") {
     resizeWaveformCanvas();
     drawWaveform(true);
+    if (nowPlayingMeta) analyzeCurrentTrackAudio(nowPlayingMeta.stream_url);
   }
   paintProgress(lastProgressPct);
 }
@@ -6667,6 +6686,8 @@ function completeCrossfadeHandoff() {
   // play/pause-Konsumenten (Android-Notification in nowplaying-native.js,
   // MediaSession-Status, Play-Button) den neuen Titel mitbekommen.
   audioEl.dispatchEvent(new Event("play"));
+  // Ebenso "loadedmetadata": ohne das blieb die Laenge des vorigen Titels stehen.
+  if (audioEl.duration) pbTimeTotal.textContent = fmtTime(audioEl.duration);
   return true;
 }
 
@@ -7078,6 +7099,7 @@ function setDjBeatmatchEnabled(enabled) {
   localStorage.setItem(DJ_BEATMATCH_ENABLED_KEY, enabled ? "1" : "0");
   djBeatmatchToggleSwitch.classList.toggle("active", enabled);
   djBeatmatchToggleSwitch.setAttribute("aria-checked", String(enabled));
+  if (enabled && nowPlayingMeta) analyzeCurrentTrackAudio(nowPlayingMeta.stream_url);
 }
 djBeatmatchToggleSwitch.addEventListener("click", () => setDjBeatmatchEnabled(!djBeatmatchEnabled));
 djBeatmatchToggleSwitch.classList.toggle("active", djBeatmatchEnabled);
@@ -7953,6 +7975,8 @@ async function fetchLyricsData(playlist, file, title, artist, duration, force = 
     return res.json();
   })();
   lyricsMemCache.set(key, promise);
+  // Nur die letzten 150 behalten - der Rest liegt im Datei-Cache (Rust).
+  if (lyricsMemCache.size > 150) lyricsMemCache.delete(lyricsMemCache.keys().next().value);
   try {
     const data = await promise;
     // Ein "nicht gefunden" NICHT behalten. Die Rust-Seite schreibt so ein

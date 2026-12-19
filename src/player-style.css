@@ -487,7 +487,8 @@
      720px-Spalte: die Rollleiste sitzt damit am rechten Rand statt direkt
      neben dem Text. */
 @media (pointer: fine), (min-width: 901px) and (min-height: 501px) {
-  .lyrics-overlay { bottom: var(--player-bar-h, 90px); padding-bottom: 0; }
+  /* 4px unter die Kante: sonst blitzt dort ein Streifen der Seite durch */
+  .lyrics-overlay { bottom: calc(var(--player-bar-h, 90px) - 4px); padding-bottom: 0; }
   .lyrics-overlay .lyrics-panel { max-width: none; height: 100%; }
   .lyrics-overlay .lyrics-panel-header { width: 100%; max-width: 720px; margin-inline: auto; }
   .lyrics-overlay .lyrics-body {

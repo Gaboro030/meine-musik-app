@@ -208,7 +208,8 @@
   }
 
   /* ---------- Spektrum + Glimmer (ein Canvas) ----------
-     Ein Canvas ueber dem ganzen Fenster, gezeichnet nur, solange einer der
+     Ein Canvas nur so gross wie der Streifen ueber der Leiste (fensterweit
+     kostete er rund 300 MB Grafikspeicher), gezeichnet nur, solange einer der
      beiden Bereiche an ist. Farben kommen aus denselben CSS-Variablen wie
      der Rest (ueber kleine Mess-Elemente, damit color-mix/var() aufgeloest
      sind); den Farbwandel dreht der hue-rotate-Filter der Ebene mit. */
@@ -221,19 +222,26 @@
     colors = probes.map((p) => getComputedStyle(p).color);
     colorsAt = performance.now();
   }
-  let cw = 0, ch = 0, dpr = 1, barTop = 0;
+  // Glimmer steigt hoechstens ~260px auf, die Welle ist hoechstens 820px breit.
+  const FX_W = 920, FX_H = 290;
+  let cw = 0, ch = 0, dpr = 1, barTop = 0, fxX = 0, fxY = 0;
   const anchorEl = document.querySelector(".player-bar-anchor");
   function measureBase() {
-    if (stage) { barTop = ch; return; }
-    const r = anchorEl?.getBoundingClientRect();
-    barTop = r?.height ? r.top : ch;
+    const r = !stage && anchorEl?.getBoundingClientRect();
+    barTop = r && r.height ? r.top : ch;
+    fxX = Math.max(0, Math.round((cw - FX_W) / 2));
+    fxY = Math.max(0, Math.round(barTop - FX_H));
+    canvas.style.transform = `translate(${fxX}px, ${fxY}px)`;
   }
   function measureFx() {
     dpr = Math.min(1.5, window.devicePixelRatio || 1);
     cw = innerWidth;
     ch = innerHeight;
-    canvas.width = Math.round(cw * dpr);
-    canvas.height = Math.round(ch * dpr);
+    const w = Math.min(cw, FX_W), h = Math.min(ch, FX_H);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + "px";
+    canvas.style.height = h + "px";
     measureBase();
   }
   // Der Canvas belegt erst Speicher, wenn Spektrum oder Glimmer an sind.
@@ -364,8 +372,8 @@
       readColors();
       measureBase();
     }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, cw, ch);
+    ctx.setTransform(dpr, 0, 0, dpr, -fxX * dpr, -fxY * dpr);
+    ctx.clearRect(fxX, fxY, cw, ch);
     let alive = false;
     if (wantSparks) {
       if (buf && !reduced.matches) {
@@ -438,18 +446,31 @@
     const r = x.getBoundingClientRect();
     return r.width > 0 && r.height > 0;
   });
-  const coverEl = () => visibleEl("#partyGuestBar:not(.hidden) #pgCover") || visibleEl("#pbCover");
-  let laidOutAt = 0;
+  // Was liegt in der Mitte einer Flaeche obenauf, wenn nicht sie selbst?
+  function coveredBy(t) {
+    const r = t.getBoundingClientRect();
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return top && !t.contains(top) ? top : null;
+  }
+  let laidOutAt = 0, coverNow = null;
   function layoutPanels() {
     laidOutAt = performance.now();
     const glow = has("glow") && !stage;
     for (const d of panelDivs) {
-      const t = glow && visibleEl(PANEL_SEL[d.dataset.for]);
+      let t = glow && visibleEl(PANEL_SEL[d.dataset.for]);
+      const over = t && coveredBy(t);
+      if (over) {
+        // Songtext oder Dialog davor: dann leuchtet dessen Rand statt der
+        // verdeckten Flaechen - sonst liefen die Kanten quer durch den Text.
+        const box = d.dataset.for === "main" && over.closest(".lyrics-overlay, .modal-overlay");
+        t = box && box.matches(".modal-overlay") ? box.firstElementChild : box;
+      }
       if (!t) { d.style.display = "none"; continue; }
       const r = t.getBoundingClientRect();
       d.style.cssText = `display:block;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border-radius:${getComputedStyle(t).borderRadius}`;
     }
-    const c = has("cover") && !stage && coverEl();
+    coverNow = (has("cover") && !stage && (visibleEl("#partyGuestBar:not(.hidden) #pgCover") || visibleEl("#pbCover"))) || null;
+    const c = coverNow && !coveredBy(coverNow) ? coverNow : null;
     if (c) {
       const r = c.getBoundingClientRect();
       const size = Math.max(r.width, r.height) * 3.2;
@@ -460,7 +481,7 @@
 
   let pulsedCover = null;
   function coverFrame() {
-    const c = has("cover") && !stage && !reduced.matches ? coverEl() : null;
+    const c = has("cover") && !stage && !reduced.matches ? coverNow : null;
     if (pulsedCover && pulsedCover !== c) pulsedCover.style.scale = "";
     pulsedCover = c;
     if (c) c.style.scale = (1 + hit * 0.045 + level * 0.02).toFixed(3);
@@ -552,7 +573,7 @@
     drawMouse(dt, strike);
     drawFx(buf, dt, strike, binHz);
     lyricsFrame();
-    if ((has("glow") || has("cover")) && now - laidOutAt > 1000) layoutPanels();
+    if ((has("glow") || has("cover")) && now - laidOutAt > 250) layoutPanels();
     coverFrame();
     accentFrame();
   }

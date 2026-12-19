@@ -243,13 +243,18 @@ class NowPlayingPlugin(private val activity: Activity) : Plugin(activity) {
         intent.putExtra("cover", args.cover)
         intent.putExtra("positionMs", args.positionMs)
         intent.putExtra("durationMs", args.durationMs)
-        ContextCompat.startForegroundService(activity, intent)
-        invoke.resolve()
+        try {
+            if (!PlaybackService.uebergeben(intent)) ContextCompat.startForegroundService(activity, intent)
+            invoke.resolve()
+        } catch (e: Exception) {
+            // Android 12+: Start aus dem Hintergrund verboten
+            invoke.reject(e.message ?: "Benachrichtigung nicht gestartet")
+        }
     }
 
     @Command
     fun clearNowPlaying(invoke: Invoke) {
-        activity.stopService(Intent(activity, PlaybackService::class.java))
+        PlaybackService.beenden()
         invoke.resolve()
     }
 

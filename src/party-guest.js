@@ -415,7 +415,7 @@
     await pc.setRemoteDescription({ type: "answer", sdp: await R.unpack(answer.sdp) });
     await new Promise((resolve, reject) => {
       if (dc.readyState === "open") return resolve();
-      const t = setTimeout(() => reject(new Error(tr("Keine direkte Verbindung möglich – das Netzwerk blockiert sie."))), 15000);
+      const t = setTimeout(() => reject(new Error(tr("Keine direkte Verbindung möglich – das Netzwerk blockiert sie. Versuch es in einer Minute nochmal."))), 15000);
       dc.onopen = () => { clearTimeout(t); resolve(); };
     });
     mine.rtc.open = true;

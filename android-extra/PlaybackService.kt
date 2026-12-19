@@ -42,6 +42,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import android.net.Uri
@@ -67,6 +68,9 @@ class PlaybackService : MediaBrowserServiceCompat() {
     private var lastCover: Bitmap? = null
     private var lastPosition = 0L
     private var lastDuration = 0L
+    @Volatile private var imVordergrund = false
+    private var letzteStartId = -1
+    private var angezeigt = ""
 
     /**
      * Kopfhoerer abgezogen / Bluetooth getrennt: Android meldet das als
@@ -108,6 +112,37 @@ class PlaybackService : MediaBrowserServiceCompat() {
         @Volatile var wartend: Pair<String, String?>? = null
 
         @Volatile private var instanz: PlaybackService? = null
+
+        /**
+         * Laeuft der Dienst schon im Vordergrund, den neuen Stand direkt
+         * uebergeben statt ueber startForegroundService. Das lief alle fuenf
+         * Sekunden, und jeder Aufruf kann die App beenden: im Hintergrund
+         * verbietet Android 12+ den Start, und kommt der Dienst bei
+         * ausgelastetem Geraet nicht rechtzeitig dran, gilt er als haengend.
+         * false = Dienst laeuft noch nicht, der Aufrufer muss ihn starten.
+         */
+        fun uebergeben(intent: Intent): Boolean {
+            val s = instanz ?: return false
+            if (!s.imVordergrund) return false
+            s.haupt.post { s.uebernehmen(intent, gestartet = false) }
+            return true
+        }
+
+        /**
+         * Wiedergabe vorbei. stopSelfResult mit der letzten startId statt
+         * stopService: ist gerade noch ein Start unterwegs, bleibt der Dienst
+         * stehen - ihn vor seinem startForeground() zu stoppen, beendet Android
+         * mit einem Absturz der App.
+         */
+        fun beenden() {
+            val s = instanz ?: return
+            s.haupt.post {
+                s.imVordergrund = false
+                s.angezeigt = ""
+                ServiceCompat.stopForeground(s, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                s.stopSelfResult(s.letzteStartId)
+            }
+        }
 
         private const val ROOT = "__root__"
         private const val LEER = "__leer__"
@@ -396,7 +431,7 @@ class PlaybackService : MediaBrowserServiceCompat() {
      * DURATION plus die Position im PlaybackState, die Fortschrittsleiste
      * mit der Minutenangabe.
      */
-    private fun sessionAktualisieren(playing: Boolean, cover: Bitmap) {
+    private fun metadatenSetzen(playing: Boolean, cover: Bitmap) {
         // Startbildschirm-Widget mitziehen (Farben aus dem Theme der App)
         try {
             val th = autoZustand.optJSONObject("theme")
@@ -412,6 +447,9 @@ class PlaybackService : MediaBrowserServiceCompat() {
                 .putBitmap(MediaMetadataCompat.METADATA_KEY_ART, cover)
                 .build()
         )
+    }
+
+    private fun positionSetzen(playing: Boolean) {
         lastPlaying = playing
         mediaSession.setPlaybackState(
             eigeneKnoepfe(PlaybackStateCompat.Builder())
@@ -515,10 +553,16 @@ class PlaybackService : MediaBrowserServiceCompat() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // null = Neustart nach START_STICKY, das ist in Ordnung. Alles andere
-        // muss von uns selbst kommen (siehe TOKEN).
-        if (intent != null && intent.getStringExtra(EXTRA_TOKEN) != TOKEN) return START_NOT_STICKY
-        when (intent?.action) {
+        // Alles muss von uns selbst kommen (siehe TOKEN). Kein START_STICKY:
+        // startet Android den Dienst nach einem Prozess-Ende neu, laeuft keine
+        // Seite mehr, die Musik spielt - und startForeground() aus dem
+        // Hintergrund beendet die App gleich noch einmal.
+        letzteStartId = startId
+        if (intent == null || intent.getStringExtra(EXTRA_TOKEN) != TOKEN) {
+            if (!imVordergrund) stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
+        when (intent.action) {
             ACTION_PLAY, ACTION_PAUSE, ACTION_NEXT, ACTION_PREV -> {
                 // Button tap in the notification/lockscreen - not a JS
                 // update - forward to NowPlayingPlugin's receiver, which
@@ -530,31 +574,51 @@ class PlaybackService : MediaBrowserServiceCompat() {
                     else -> "prev"
                 }
                 sendBroadcast(Intent(ACTION_MEDIA_CONTROL).putExtra("control", control).setPackage(packageName))
-                return START_STICKY
+                return START_NOT_STICKY
             }
         }
+        uebernehmen(intent, gestartet = true)
+        return START_NOT_STICKY
+    }
 
+    /** gestartet: kam ueber startForegroundService - dann MUSS startForeground() folgen. */
+    private fun uebernehmen(intent: Intent, gestartet: Boolean) {
         // Plain update from JS (nowplaying.rs) with the currently playing
         // track's metadata - rebuild the notification to match.
-        lastTitle = intent?.getStringExtra("title") ?: lastTitle
-        lastArtist = intent?.getStringExtra("artist") ?: lastArtist
-        lastPosition = intent?.getLongExtra("positionMs", lastPosition) ?: lastPosition
-        lastDuration = intent?.getLongExtra("durationMs", lastDuration) ?: lastDuration
-        val playing = intent?.getBooleanExtra("playing", true) ?: true
-        val cover = coverBild(intent?.getStringExtra("cover") ?: lastCoverPath, lastTitle)
+        lastTitle = intent.getStringExtra("title") ?: lastTitle
+        lastArtist = intent.getStringExtra("artist") ?: lastArtist
+        lastPosition = intent.getLongExtra("positionMs", lastPosition)
+        lastDuration = intent.getLongExtra("durationMs", lastDuration)
+        val playing = intent.getBooleanExtra("playing", true)
+        val pfad = intent.getStringExtra("cover") ?: lastCoverPath
 
-        sessionAktualisieren(playing, cover)
+        // Alle fuenf Sekunden kommt nur eine neue Position: dafuer weder
+        // Cover noch Benachrichtigung neu bauen (mehrere MB Bilder je Mal).
+        positionSetzen(playing)
+        val stand = "$lastTitle|$lastArtist|$lastDuration|$playing|$pfad"
+        if (!gestartet && stand == angezeigt) return
+
+        val cover = coverBild(pfad, lastTitle)
+        metadatenSetzen(playing, cover)
         val notification = buildNotification(playing, cover)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(NOTIF_ID, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIF_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            } else {
+                startForeground(NOTIF_ID, notification)
+            }
+            imVordergrund = true
+            angezeigt = stand
+        } catch (e: Exception) {
+            // Android 12+: aus dem Hintergrund nicht erlaubt. Dann eben ohne
+            // Benachrichtigung - die Wiedergabe darf daran nicht sterben.
+            imVordergrund = false
         }
-        return START_STICKY
     }
 
     override fun onDestroy() {
         instanz = null
+        imVordergrund = false
         haupt.removeCallbacksAndMessages(null)
         try {
             unregisterReceiver(kopfhoererWeg)

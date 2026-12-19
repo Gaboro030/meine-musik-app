@@ -257,12 +257,8 @@
     const url = next.streamUrl;
     prefetching = url;
     try {
-      const resp = await fetch(url);
-      if (!resp.ok) return;
-      const size = Number(resp.headers.get("content-length")) || 0;
-      if (size > WAVEFORM_MAX_BYTES) return;
-      const buf = await resp.arrayBuffer();
-      if (buf.byteLength > WAVEFORM_MAX_BYTES) return;
+      const buf = await fetchForDecode(url);
+      if (!buf) return;
       const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       if (!Off) return;
       const decoded = await new Off(1, 1, 44100).decodeAudioData(buf);

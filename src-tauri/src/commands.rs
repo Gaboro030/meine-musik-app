@@ -1603,7 +1603,11 @@ pub async fn stream_file(
         .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CONTENT_LENGTH, chunk_len.to_string());
     if is_partial {
-        builder = builder.header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{len}"));
+        // EXPOSE: ohne das darf die Seite (andere Origin) Content-Range nicht
+        // lesen - player.js fragt damit die Dateigroesse ab, bevor es laedt.
+        builder = builder
+            .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{len}"))
+            .header(header::ACCESS_CONTROL_EXPOSE_HEADERS, "Content-Range");
     }
     builder.body(buf).unwrap()
 }
@@ -1931,6 +1935,12 @@ mod tests {
 
         let r = stream_file(&root, "P/a.mp3", Some("bytes=10-19".into())).await;
         assert_eq!(r.body().len(), 10);
+
+        // Groessenabfrage der Seite: ein Byte, Gesamtgroesse lesbar
+        let r = stream_file(&root, "P/a.mp3", Some("bytes=0-0".into())).await;
+        assert_eq!(r.body().len(), 1);
+        assert_eq!(r.headers()[header::CONTENT_RANGE], format!("bytes 0-0/{size}").as_str());
+        assert_eq!(r.headers()[header::ACCESS_CONTROL_EXPOSE_HEADERS], "Content-Range");
 
         let r = stream_file(&root, "P/a.mp3", None).await;
         assert_eq!(r.status(), StatusCode::OK);
