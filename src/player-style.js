@@ -125,7 +125,7 @@
   const needsBeat = () =>
     cfg.knob === "glow" || cfg.line === "neon" || cfg.line === "squiggle" || cfg.bg === "beat" ||
     cfg.anim.playPulse || cfg.anim.coverBeat || cfg.anim.edgeGlow;
-  const needsLoop = () => needsBeat() || cfg.line === "squiggle";
+  const needsLoop = () => needsBeat() || cfg.color === "rainbow";
 
   /* ---------- Fortschritt (aus paintProgress in player.js) ---------- */
   let pct = 0;
@@ -153,6 +153,8 @@
       if (!el) continue;
       setOn(el, "--pb-beat", b);
       setOn(el, "--pb-hit", h);
+      // Regenbogen per JS statt Endlos-Animation: die liefe mit Monitorrate.
+      if (cfg.color === "rainbow") setOn(el, "--pb-hue", String(Math.round(performance.now() / 6000 * 360) % 360));
     }
   }
   function frame(beat) {

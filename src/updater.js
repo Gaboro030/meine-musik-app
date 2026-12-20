@@ -66,7 +66,7 @@
       async check() {
         pending = await updater.check();
         if (!pending) return null;
-        return { version: pending.version, current, notes: pending.body || "" };
+        return { version: pending.version.replace("+", "."), current, notes: pending.body || "" };
       },
       async install(onProgress) {
         let total = 0;

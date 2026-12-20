@@ -204,8 +204,14 @@ pub fn run() {
         })
         .on_window_event(|_window, _event| {
             #[cfg(desktop)]
-            if let tauri::WindowEvent::CloseRequested { api, .. } = _event {
-                desktop::on_close_requested(_window, api);
+            match _event {
+                tauri::WindowEvent::CloseRequested { api, .. } => desktop::on_close_requested(_window, api),
+                // Minimieren und Zurueckholen kommen als Groessenaenderung an.
+                tauri::WindowEvent::Resized(_) if _window.label() == "main" => {
+                    desktop::save_memory(_window.app_handle(), _window.is_minimized().unwrap_or(false));
+                }
+                tauri::WindowEvent::Focused(false) if _window.label() == "main" => desktop::trim_memory(_window.app_handle()),
+                _ => {}
             }
         })
         .register_asynchronous_uri_scheme_protocol("stream", |ctx, request, responder| {

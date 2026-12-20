@@ -84,7 +84,24 @@
   }
   function djInfoFor(url) {
     const p = store[keyOf(url)];
-    return p ? unpack(p) : null;
+    return p && !p.q ? unpack(p) : null;
+  }
+  /* Nur das Tempo, aus den ersten ~1,2 MB (rund eine Minute): fuer Smart-
+     Playlists und Radio. Den ganzen Song zu dekodieren kostet ~85 MB. q = 1
+     markiert den Teil-Eintrag - fuer Uebergaenge zaehlt er nicht. */
+  async function djQuickBpm(url) {
+    if (!url || store[keyOf(url)]) return;
+    let info = null;
+    try {
+      const resp = await fetch(url, { headers: { Range: "bytes=0-1199999" } });
+      if (!resp.ok) return;
+      const buf = await resp.arrayBuffer();
+      // m4a ohne Index am Anfang laesst sich nicht anschneiden: dann ohne Tempo
+      const decoded = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(buf);
+      info = djAnalyze(decoded.getChannelData(0), decoded.sampleRate);
+    } catch (_) { /* bleibt ohne Tempo */ }
+    store[keyOf(url)] = info ? { b: Math.round(info.bpm * 1000) / 1000, c: Math.round(info.confidence * 100) / 100, t: Date.now(), q: 1 } : { b: 0, c: 0, t: Date.now(), q: 1 };
+    persist();
   }
   function djRemember(url, info) {
     if (!url || !info) return;
@@ -696,6 +713,7 @@
 
   window.djAnalyze = djAnalyze;
   window.djInfoFor = djInfoFor;
+  window.djQuickBpm = djQuickBpm;
   window.djRemember = djRemember;
   window.djPrefetchNext = djPrefetchNext;
   window.djMaybeTransition = djMaybeTransition;
@@ -705,7 +723,7 @@
   window.djOnHandoff = djOnHandoff;
   window.ResonDJ = {
     infoFor: djInfoFor,
-    bpmFor: (url) => { const i = djInfoFor(url); return i && i.confidence >= 2.6 ? i.bpm : null; },
+    bpmFor: (url) => { const p = store[keyOf(url)]; return p && p.c >= 2.6 ? p.b : null; },
     allKeys: () => Object.keys(store),
     bpmByKey: (k) => (store[k] && store[k].c >= 2.6 ? store[k].b : null),
     keyOf,

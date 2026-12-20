@@ -406,7 +406,7 @@
      Nur die gerade gesungene Zeile: Glanz in der Lichtfarbe, staerker mit
      der Musik, beim Schlag kurz groesser. Variablen direkt auf dieser einen
      Zeile, damit nicht der ganze Songtext pro Bild neu berechnet wird. */
-  let lyricLine = null;
+  let lyricLine = null, lyricStand = "";
   function lyricColor() {
     if (cfg.color === "rainbow") return `hsl(${Math.round(((hue % 360) + 360) % 360) + 348} 90% 68%)`;
     if (cfg.color === "cover") return "rgb(var(--dyn-c1, 120, 140, 255))";
@@ -423,9 +423,14 @@
       if (line) line.classList.add("ml-lyric");
     }
     if (!line) return;
-    line.style.setProperty("--ml-l", q(level));
-    line.style.setProperty("--ml-lh", q(hit));
-    line.style.setProperty("--ml-lc", lyricColor());
+    // Grobe Stufen: jede Aenderung zeichnet den Schein um die Zeile neu.
+    const stand = `${(Math.round(level * 8) / 8).toFixed(3)}|${(Math.round(hit * 4) / 4).toFixed(2)}|${lyricColor()}`;
+    if (stand === lyricStand && line.style.getPropertyValue("--ml-l")) return;
+    lyricStand = stand;
+    const [l, lh, lc] = stand.split("|");
+    line.style.setProperty("--ml-l", l);
+    line.style.setProperty("--ml-lh", lh);
+    line.style.setProperty("--ml-lc", lc);
   }
   function lyricsOff() {
     if (lyricLine) {
@@ -570,6 +575,7 @@
       setVar("--ml-m", q(Math.max(bands.mid.out * calm, cfg.source === "voice" ? level : 0)));
       setVar("--ml-t", q(bands.high.out * calm));
     }
+    if (has("sky")) setVar("--ml-d", Math.sin(now / 9000).toFixed(3));
     drawMouse(dt, strike);
     drawFx(buf, dt, strike, binHz);
     lyricsFrame();

@@ -57,7 +57,60 @@ fn save(app: &AppHandle) {
     std::fs::write(p, v.to_string()).ok();
 }
 
+/// Fenster nicht zu sehen (Infobereich, minimiert): der WebView Bescheid
+/// geben. Von selbst merkt sie das nicht - document.hidden blieb immer false,
+/// die Oberflaeche zeichnete unsichtbar mit voller Last weiter. Dazu soll sie
+/// Speicher freigeben. Musik und Skripte laufen weiter.
+pub fn save_memory(app: &AppHandle, hidden: bool) {
+    if HIDDEN.swap(hidden, Ordering::Relaxed) != hidden {
+        webview_state(app, !hidden, hidden);
+    }
+}
+
+/// Anderes Programm im Vordergrund, Fenster aber noch sichtbar: einmal
+/// aufraeumen lassen und nach drei Sekunden zurueck in den Normalbetrieb.
+pub fn trim_memory(app: &AppHandle) {
+    if HIDDEN.load(Ordering::Relaxed) {
+        return;
+    }
+    webview_state(app, true, true);
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+        let hidden = HIDDEN.load(Ordering::Relaxed);
+        webview_state(&app, !hidden, hidden);
+    });
+}
+
+static HIDDEN: AtomicBool = AtomicBool::new(false);
+
+fn webview_state(app: &AppHandle, visible: bool, low: bool) {
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.with_webview(move |wv| {
+                use webview2_com::Microsoft::Web::WebView2::Win32::{
+                    ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+                    COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+                };
+                use windows_core::Interface;
+                let level = if low { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL };
+                // Aeltere WebView2-Laufzeit kennt _19 nicht: dann bleibt es beim Alten.
+                unsafe {
+                    let _ = wv.controller().SetIsVisible(visible);
+                    if let Ok(core) = wv.controller().CoreWebView2().and_then(|c| c.cast::<ICoreWebView2_19>()) {
+                        let _ = core.SetMemoryUsageTargetLevel(level);
+                    }
+                }
+            });
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = (app, visible, low);
+}
+
 pub fn show_main(app: &AppHandle) {
+    save_memory(app, false);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
@@ -69,6 +122,7 @@ fn toggle_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         if w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false) {
             let _ = w.hide();
+            save_memory(app, true);
         } else {
             show_main(app);
         }
@@ -125,6 +179,7 @@ pub fn setup(app: &tauri::App) -> tauri::Result<()> {
     if by_system && START_HIDDEN.load(Ordering::Relaxed) {
         if let Some(w) = app.get_webview_window("main") {
             let _ = w.hide();
+            save_memory(&handle, true);
         }
     }
     Ok(())
@@ -138,6 +193,7 @@ pub fn on_close_requested(window: &tauri::Window, api: &tauri::CloseRequestApi) 
     if CLOSE_TO_TRAY.load(Ordering::Relaxed) {
         api.prevent_close();
         let _ = window.hide();
+        save_memory(window.app_handle(), true);
     }
 }
 

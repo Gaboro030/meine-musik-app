@@ -4133,12 +4133,13 @@ async function analyzeCurrentTrackAudio(streamUrl) {
   drawWaveform();
   // Nur dekodieren, wenn es jemand braucht. Frueher lief das bei JEDEM Titel
   // (~85 MB fuer 4 Minuten) - auf dem Handy hat Android dafuer die WebView
-  // und damit die App beendet. Das Beatraster braucht am Handy nur der
-  // DJ-Modus, am PC auch Smart-Playlists/Radio (BPM); es bleibt gespeichert.
+  // und damit die App beendet. Das volle Beatraster braucht nur der DJ-Modus;
+  // fuer das Tempo (Smart-Playlists, Radio) reicht ein kurzes Stueck.
   const needPeaks = progressStyle === "wave" && !waveformPeaks;
-  const needBeat = !currentTrackBeatInfo && !beatInfoCache.has(streamUrl) && (djBeatmatchEnabled || !ANALYZE_ANDROID);
+  const needBeat = djBeatmatchEnabled && !currentTrackBeatInfo && !beatInfoCache.has(streamUrl);
   if (!needPeaks && !needBeat) {
     if (djBeatmatchEnabled) setTimeout(djPrefetchNext, 4000);
+    else setTimeout(() => { if (token === waveformToken) djQuickBpm(streamUrl); }, 8000);
     return;
   }
   try {
@@ -4345,20 +4346,18 @@ function setBeatSensitivity(v) {
 }
 let inSmoothFrame = false; // waehrend eines Animationsbilds: paintProgress zeichnet die Striche nicht selbst
 /* Bildrate begrenzen: rAF laeuft mit der Bildrate des Monitors (144/240 Hz).
-   Fortschritt, Takt und Spitzen brauchen hoechstens 60 Bilder pro Sekunde,
-   ohne Fokus (Fenster im Hintergrund) reichen 20. Alles darin ist nach Zeit
-   gerechnet, die Bewegung bleibt gleich schnell. Spart spuerbar CPU/GPU. */
-let smoothLastRun = 0;
-function smoothProgressFrame(ts) {
-  smoothRafId = 0;
-  const now = typeof ts === "number" ? ts : performance.now();
+   Fortschritt, Takt und Licht kommen mit 30 Bildern pro Sekunde aus (Buehne
+   60, ohne Fokus 15). Alles darin ist nach Zeit gerechnet, die Bewegung
+   bleibt gleich schnell. Gewartet wird mit setTimeout statt in leeren
+   rAF-Runden: jedes angeforderte Bild laesst den Browser das ganze Fenster
+   neu zusammensetzen, auch wenn sich nichts aendert. */
+function nextSmoothFrame() {
   const focused = typeof fensterHatFokus === "undefined" ? true : fensterHatFokus;
-  const minGap = focused ? 15.5 : 48;
-  if (now - smoothLastRun < minGap) {
-    smoothRafId = requestAnimationFrame(smoothProgressFrame);
-    return;
-  }
-  smoothLastRun = now;
+  const wait = window.ResonStage?.active ? 10 : focused ? 27 : 60;
+  smoothRafId = setTimeout(() => { smoothRafId = requestAnimationFrame(smoothProgressFrame); }, wait);
+}
+function smoothProgressFrame() {
+  smoothRafId = 0;
   inSmoothFrame = true;
   try {
     smoothProgressFrameBody();
@@ -4374,7 +4373,7 @@ function smoothProgressFrameBody() {
     if (window.ResonStage?.active) window.ResonStage.frame(null);
     // Striche sinken weich in die Linie zurueck, statt zu verschwinden.
     if (beatSpikesEnabled && !document.hidden && drawBeatSpikes(null)) {
-      smoothRafId = requestAnimationFrame(smoothProgressFrame);
+      nextSmoothFrame();
     } else {
       clearBeatSpikes();
     }
@@ -4415,7 +4414,7 @@ function smoothProgressFrameBody() {
   }
   if (barStyle && barStyle.needsLoop) barStyle.frame(beatResult);
   if (stage) stage.frame(beatResult);
-  smoothRafId = requestAnimationFrame(smoothProgressFrame);
+  nextSmoothFrame();
 }
 /* "Spitzen im Takt"
    - EIN Umriss: der gespielte Teil der Linie und alle Striche sind ein
@@ -8529,7 +8528,8 @@ window.addEventListener("blur", () => {
    Zwischenstufe auf. Gegenüber den 60 bis 165 Bildern, die ein moderner
    Monitor sonst anfordert, spart das den Löwenanteil der Neuzeichnungen. */
 const LYRICS_HINTERGRUND_MS = 66;
-let lyricsLetzterFrame = 0;
+const LYRICS_VORDERGRUND_MS = 33;
+let lyricsTimer = 0;
 
 /* Die Schleife läuft NUR, solange auch wirklich etwas läuft. Vorher lief
    sie mit voller Bildrate weiter, während der Titel pausiert war - da
@@ -8537,22 +8537,19 @@ let lyricsLetzterFrame = 0;
    gerechnet und gezeichnet. Wieder angeworfen wird sie unten bei play,
    nach einem Sprung und bei Tempowechsel.
 
-   Ohne Fokus kommt die Drosselung dazu: die Schleife wird weiter pro Bild
-   aufgerufen (anders lässt sie sich nicht sauber wieder beschleunigen),
-   rechnet und zeichnet aber nur noch alle LYRICS_HINTERGRUND_MS. Der reine
-   Aufruf ohne Arbeit kostet nichts Messbares - teuer ist das Schreiben von
-   --wipe, weil daran ein clip-path samt Leuchten hängt. */
-function lyricsFrameLoop(zeit) {
-  const jetzt = typeof zeit === "number" ? zeit : performance.now();
-  if (fensterHatFokus || jetzt - lyricsLetzterFrame >= LYRICS_HINTERGRUND_MS) {
-    lyricsLetzterFrame = jetzt;
-    updateLyricsHighlight();
-  }
+   Gedrosselt wird immer (30 Bilder/s, ohne Fokus 15), und zwar mit einer
+   Pause per setTimeout: schon ein leeres requestAnimationFrame lässt den
+   Browser mit voller Monitorrate (144-240 Hz) weiterarbeiten. */
+function lyricsFrameLoop() {
+  updateLyricsHighlight();
   if (lyricsOverlay.classList.contains("hidden") || audioEl.paused) {
     lyricsRafId = null;
     return;
   }
-  lyricsRafId = requestAnimationFrame(lyricsFrameLoop);
+  lyricsRafId = 0; // läuft, wartet auf das nächste Bild
+  lyricsTimer = setTimeout(() => {
+    lyricsRafId = requestAnimationFrame(lyricsFrameLoop);
+  }, fensterHatFokus ? LYRICS_VORDERGRUND_MS - 6 : LYRICS_HINTERGRUND_MS - 6);
 }
 
 function startLyricsLoop() {
@@ -8569,6 +8566,7 @@ function startLyricsLoop() {
 
 function stopLyricsLoop() {
   if (lyricsRafId !== null) {
+    clearTimeout(lyricsTimer);
     cancelAnimationFrame(lyricsRafId);
     lyricsRafId = null;
   }

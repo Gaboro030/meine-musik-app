@@ -39,10 +39,8 @@
 :root:not(#_):not(.pb-color-theme) .pb-progress-wrap:hover .pb-progress-bar { background: var(--pb-line); }
 :root:not(#_):not(.pb-color-theme):not(.pb-knob-ring) .pb-progress-handle::before { background: var(--pb-line); }
 :root:not(#_).pb-color-rainbow .pb-progress-bar {
-  background: var(--pb-rainbow) 0 0 / 200% 100%;
-  animation: pbs-flow 5s linear infinite;
+  background: var(--pb-rainbow) calc(var(--pb-hue, 0) * -0.5556%) 0 / 200% 100%;
 }
-@keyframes pbs-flow { to { background-position: -200% 0; } }
 
 /* ---------- Stil: Verlauf und Perlen (Fortschritt per Ausschnitt) ----------
    Klassisch dehnt die Linie per scaleX. Ein Verlauf oder Perlen wuerden
@@ -100,7 +98,6 @@
     0 0 calc(4px + var(--pb-beat) * 8px) color-mix(in srgb, var(--pb-accent) 95%, transparent),
     0 0 calc(12px + var(--pb-beat) * 16px) color-mix(in srgb, var(--pb-accent) 60%, transparent),
     0 0 calc(26px + var(--pb-hit) * 18px) color-mix(in srgb, var(--pb-accent) 30%, transparent);
-  transition: box-shadow 90ms linear;
 }
 :root:not(#_).pb-line-neon:not(.pb-knob-ring) .pb-progress-handle::before {
   background: #ffffff;
@@ -129,8 +126,7 @@
   stroke-linejoin: round;
 }
 :root.pb-line-squiggle.pb-color-theme .pb-progress-wrap:hover .pbs-squiggle { color: var(--sp-green); }
-:root.pb-line-squiggle.pb-color-rainbow .pbs-squiggle { animation: pbs-hue 6s linear infinite; }
-@keyframes pbs-hue { to { filter: hue-rotate(360deg); } }
+:root.pb-line-squiggle.pb-color-rainbow .pbs-squiggle { filter: hue-rotate(calc(var(--pb-hue, 0) * 1deg)); }
 :root:not(#_).pb-line-squiggle .pb-progress-bar { opacity: 0; }
 :root.pb-line-squiggle .pb-progress-handle { z-index: 2; }
 /* Welle und Spitzen zugleich waere zu unruhig - die Welle gewinnt. */
@@ -148,7 +144,6 @@
   box-shadow:
     0 0 0 calc(var(--pb-beat) * 6px) color-mix(in srgb, var(--pb-accent) 30%, transparent),
     0 0 calc(8px + var(--pb-beat) * 18px) color-mix(in srgb, var(--pb-accent) 85%, transparent);
-  transition: transform 120ms var(--pb-spring), box-shadow 90ms linear;
 }
 :root:not(#_):not(.progress-wave).pb-knob-none .pb-progress-handle { opacity: 0; transition: opacity 160ms ease; }
 :root:not(#_):not(.progress-wave).pb-knob-none .pb-progress-wrap:is(:hover, .dragging) .pb-progress-handle { opacity: 1; }
@@ -231,7 +226,6 @@
 :root.pb-bg-beat .pbs-bg > i:first-child {
   background: radial-gradient(70% 130% at 50% 120%, color-mix(in srgb, var(--pb-accent) 70%, transparent), transparent 70%);
   opacity: calc(0.12 + var(--pb-beat) * 0.55 + var(--pb-hit) * 0.3);
-  transition: opacity 80ms linear;
 }
 
 /* ---------- Leuchtkante oben ---------- */
@@ -247,7 +241,6 @@
   background: linear-gradient(90deg, transparent, var(--pb-accent), color-mix(in srgb, var(--pb-accent) 40%, #ffffff), var(--pb-accent), transparent);
   opacity: calc(0.2 + var(--pb-beat) * 0.8);
   box-shadow: 0 0 calc(4px + var(--pb-beat) * 16px) color-mix(in srgb, var(--pb-accent) 80%, transparent);
-  transition: opacity 80ms linear, box-shadow 80ms linear;
 }
 
 /* ---------- Cover-Form ---------- */
@@ -278,14 +271,12 @@
     0 0 0 calc(var(--pb-hit) * 7px) color-mix(in srgb, var(--pb-accent) 28%, transparent),
     0 0 calc(var(--pb-beat) * 20px) color-mix(in srgb, var(--pb-accent) 55%, transparent);
   scale: calc(1 + var(--pb-hit) * 0.07);
-  transition: box-shadow 80ms linear, scale 120ms var(--pb-spring);
 }
 
 /* Cover im Takt */
 :root.pb-anim-coverBeat :is(.player-bar .pb-cover, .pbs-prev-cover) {
   scale: calc(1 + var(--pb-beat) * 0.06);
   filter: drop-shadow(0 0 calc(var(--pb-beat) * 12px) color-mix(in srgb, var(--pb-accent) 70%, transparent));
-  transition: scale 120ms var(--pb-spring), filter 90ms linear;
 }
 
 /* Lauftext fuer lange Titel */

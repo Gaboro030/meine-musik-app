@@ -17,14 +17,26 @@ const LABEL: &str = "mini";
 const W: f64 = 380.0;
 const H: f64 = 120.0;
 
+// async ist Pflicht: ein zweites Fenster aus einem synchronen Befehl zu
+// oeffnen blockiert unter Windows die ganze App (Tauri-Doku, WebView2).
 #[tauri::command]
-pub fn mini_player_open(app: AppHandle) -> Result<(), String> {
+pub async fn mini_player_open(app: AppHandle) -> Result<(), String> {
     if let Some(w) = app.get_webview_window(LABEL) {
         let _ = w.show();
         let _ = w.set_always_on_top(true);
         return Ok(());
     }
+    // Beide Fenster teilen sich einen WebView2-Browser - Windows verlangt
+    // dafuer exakt dieselben Startargumente, sonst oeffnet das zweite nicht.
+    let args = app
+        .config()
+        .app
+        .windows
+        .first()
+        .and_then(|w| w.additional_browser_args.clone())
+        .unwrap_or_default();
     let win = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::App("mini.html".into()))
+        .additional_browser_args(&args)
         .title("Reson Mini-Player")
         .inner_size(W, H)
         .min_inner_size(300.0, 96.0)
