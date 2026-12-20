@@ -2243,7 +2243,7 @@ checksum = "0e7465ac9959cc2b1404e8e2367b43684a6d13790fe23056cc8c6c5a6b7bcb94"
 
 [[package]]
 name = "meine-musik"
-version = "0.6.1"
+version = "0.6.1+1"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -2276,7 +2276,9 @@ dependencies = [
  "tokio-stream",
  "url",
  "uuid 1.24.0",
+ "webview2-com",
  "windows 0.61.3",
+ "windows-core 0.62.2",
  "zip 2.4.2",
 ]
 

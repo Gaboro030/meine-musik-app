@@ -66,7 +66,7 @@ for (const f of files) {
   const name =
     mode === "android" && (endung === ".apk" || endung === ".aab")
       ? `Reson${endung}`
-      : f.split(/[\\/]/).pop();
+      : f.split(/[\\/]/).pop().replace("+", "."); // 0.6.1+1 -> 0.6.1.1, "+" macht in Adressen Aerger
   const dest = join(distApp, `${mode}-${name}`);
   copyFileSync(f, dest);
   console.log(`-> dist-app/${dest.split(/[\\/]/).pop()}`);

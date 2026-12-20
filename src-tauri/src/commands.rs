@@ -1658,7 +1658,9 @@ pub async fn clear_lyrics_cache(state: tauri::State<'_, AppState>) -> Result<u32
 
 #[tauri::command]
 pub fn get_app_version() -> String {
-    env!("CARGO_PKG_VERSION").to_string()
+    // Nachbesserungen wie 0.6.1.1 heissen technisch "0.6.1+1" (SemVer kennt
+    // nur drei Stellen).
+    env!("CARGO_PKG_VERSION").replace('+', ".")
 }
 
 /// Standard-M3U mit absoluten Dateipfaden (nicht dem app-internen

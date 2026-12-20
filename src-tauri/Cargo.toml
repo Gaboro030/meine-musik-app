@@ -1,6 +1,6 @@
 [package]
 name = "meine-musik"
-version = "0.6.1"
+version = "0.6.1+1"
 edition = "2021"
 
 [lib]
@@ -84,6 +84,10 @@ tauri-plugin-single-instance = "2"
 # Tauri ohnehin schon mitbringt - eine zweite waere ein kompletter
 # zusaetzlicher Build derselben Bindings.
 [target.'cfg(target_os = "windows")'.dependencies]
+# Speicher-Sparmodus der WebView im Infobereich (desktop.rs) - beide bringt
+# Tauri schon in genau dieser Version mit.
+webview2-com = "0.39"
+windows-core = "0.62"
 windows = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_System_Com",

@@ -30,7 +30,8 @@ for (const [platform, match] of Object.entries(targets)) {
 }
 
 const latest = {
-  version: tag.replace(/^v/, ""),
+  // Tag v0.6.1.1 -> "0.6.1+1": der Updater versteht nur SemVer.
+  version: tag.replace(/^v/, "").replace(/^(\d+\.\d+\.\d+)\.(\d+)$/, "$1+$2"),
   notes: notesFile && existsSync(notesFile) ? readFileSync(notesFile, "utf8").trim() : "",
   pub_date: new Date().toISOString(),
   platforms,
