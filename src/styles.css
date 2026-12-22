@@ -2519,6 +2519,9 @@ body.modal-scroll-lock { overflow: hidden; }
   transform: scale(0.667); /* = 12px sichtbar */
   transition: transform 0.12s ease;
 }
+/* Folgt der Punkt dem Takt, startet der Uebergang bei jedem Bild neu und
+   laeuft dann mit voller Monitorrate. Nur beim Zeigen/Ziehen weich. */
+:root:is(.beat-glow, .pb-knob-glow) .pb-progress-wrap:not(:hover, .dragging) .pb-progress-handle::before { transition: none; }
 .pb-progress-wrap:hover .pb-progress-handle,
 .pb-progress-wrap.dragging .pb-progress-handle { opacity: 1; }
 /* Waehrend des Ziehens groesser: auf dem Handy liegt der Finger sonst

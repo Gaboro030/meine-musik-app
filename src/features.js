@@ -15,6 +15,7 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} };
   const toast = (m) => { if (typeof showToast === "function") showToast(m); };
   const keyOf = (pl, file) => `${pl || ""}::${file || ""}`;
+  const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/[’`´]/g, "'");
 
   /* ---------- Blatt (gemeinsame Huelle, Stil in extras.css) ---------- */
   function sheet({ title, html, wide, onClose }) {
@@ -312,9 +313,9 @@
      ===================================================================== */
   const SMART_KEY = "smartPlaylists";
   const FIELDS = [
-    ["title", "Titel", "text"], ["artist", "Interpret", "text"], ["album", "Album", "text"], ["playlist", "Playlist", "text"],
+    ["title", "Titel", "text"], ["artist", "Interpret", "text"], ["album", "Album", "text"], ["any", "Titel oder Interpret", "text"], ["playlist", "Playlist", "text"],
     ["plays", "Wiedergaben", "num"], ["lastDays", "Nicht gehört seit (Tagen)", "num"], ["addedDays", "Hinzugefügt vor (Tagen)", "num"],
-    ["minutes", "Länge (Minuten)", "num"], ["bpm", "Tempo (BPM)", "num"], ["liked", "Gemerkt", "bool"], ["lossless", "Verlustfrei", "bool"],
+    ["minutes", "Länge (Minuten)", "num"], ["bpm", "Tempo (BPM)", "num"], ["energy", "Energie (0–100)", "num"], ["liked", "Gemerkt", "bool"], ["lossless", "Verlustfrei", "bool"],
   ];
   const OPS = { text: [["has", "enthält"], ["is", "ist"], ["not", "enthält nicht"]], num: [["gte", "mindestens"], ["lte", "höchstens"]], bool: [["yes", "ja"], ["no", "nein"]] };
   const SORTS = [["random", "Zufällig"], ["plays", "Meist gehört"], ["added", "Neueste zuerst"], ["oldest", "Am längsten nicht gehört"], ["title", "Titel A–Z"]];
@@ -336,12 +337,14 @@
       case "title": return t.title || "";
       case "artist": return t.artist || "";
       case "album": return t.album || "";
+      case "any": return `${t.title || ""} ${t.artist || ""}`;
       case "playlist": return e.pl;
       case "plays": return counts[e.key] || 0;
       case "lastDays": return lastPlayed[e.key] ? (Date.now() - lastPlayed[e.key]) / 86400000 : Infinity;
       case "addedDays": return t.added ? (Date.now() / 1000 - t.added) / 86400 : Infinity;
       case "minutes": return (t.duration || 0) / 60;
       case "bpm": return window.ResonDJ ? window.ResonDJ.bpmFor(t.stream_url) : null;
+      case "energy": return window.ResonDJ ? window.ResonDJ.energyFor(t.stream_url) : null;
       case "liked": return likedTracks.has(e.key);
       case "lossless": return !!(t.quality && t.quality.lossless);
     }
@@ -351,8 +354,12 @@
     const v = fieldValue(e, r.f, counts);
     const kind = (FIELDS.find((x) => x[0] === r.f) || [])[2];
     if (kind === "text") {
-      const a = String(v).toLowerCase(), b = String(r.v || "").toLowerCase();
-      return r.op === "is" ? a === b : r.op === "not" ? !a.includes(b) : a.includes(b);
+      const a = norm(v), b = norm(r.v);
+      if (r.op === "is") return a === b;
+      // "drake|sza" = einer von beiden (kommt von "Playlist per Satz").
+      // Ganze Woerter: "ye" soll nicht in "yesterday" stecken.
+      const drin = b.split("|").some((w) => r.f === "any" ? new RegExp(`(?<![\\p{L}\\p{N}])${w.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(a) : a.includes(w));
+      return r.op === "not" ? !drin : drin;
     }
     if (kind === "num") {
       if (v == null || Number.isNaN(v)) return false;
@@ -376,6 +383,10 @@
     }[sp.sort];
     if (by) list.sort(by);
     else list = list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    if (sp.unique) { // derselbe Song in zwei Playlists zaehlt einmal
+      const da = new Set();
+      list = list.filter((e) => { const k = norm(e.track.title + "|" + e.track.artist); return !da.has(k) && da.add(k); });
+    }
     return list.slice(0, Math.max(1, Number(sp.limit) || 100));
   }
 
@@ -483,6 +494,7 @@
       <div class="fy-grid">${tiles.map(([id, ic, t1, t2]) => `<button type="button" class="fy-tile${id === "radio" && ResonRadio.on ? " active" : ""}" data-fy="${id}"><span class="fy-ic" data-icon="${ic}"></span><span class="fy-txt"><b>${esc(t1)}</b><small>${esc(t2)}</small></span></button>`).join("")}</div>
       <div class="recs-header"><h2 class="home-section-title">${esc(tr("Smart-Playlists"))}</h2>
         <button type="button" class="recs-refresh-btn" data-smart-new data-icon="plus" title="${esc(tr("Neue Smart-Playlist"))}" aria-label="${esc(tr("Neue Smart-Playlist"))}"></button></div>
+      <button type="button" class="satz-start" data-satz-open><span data-icon="sparkles"></span><span>${esc(tr("Beschreib deine Playlist"))}</span></button>
       <div class="sp-cards">${smart.map((sp, i) => `<button type="button" class="sp-card" data-sp="${esc(sp.id)}" style="--h:${(i * 67 + 200) % 360}"><span class="sp-card-ic" data-icon="wand"></span><b>${esc(sp.name)}</b><small>${esc(tr("{n} Titel", { n: evaluate(sp).length }))}</small></button>`).join("")}</div>`;
     if (window.hydrateIcons) window.hydrateIcons(sec);
   }
@@ -508,6 +520,14 @@
     evaluate: (id) => { const sp = smart.find((s) => s.id === id || s.name === id); return sp ? evaluate(sp) : []; },
     play(nameOrId, shuffle) { playList(this.evaluate(nameOrId), shuffle !== false); },
     openEditor: smartEditor,
+    evaluateRules: evaluate,
+    playEntries: (list) => playList(list, false),
+    add(sp) {
+      smart.push(sp);
+      save(SMART_KEY, smart);
+      renderSmartSection();
+      document.dispatchEvent(new CustomEvent("reson-smart-changed"));
+    },
   };
   window.ResonSmart = ResonSmart;
 

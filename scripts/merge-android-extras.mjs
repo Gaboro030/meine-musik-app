@@ -25,6 +25,28 @@ copyFileSync(join(root, "android-extra", "NowPlayingPlugin.kt"), join(pkgDir, "N
 console.log("-> copied NowPlayingPlugin.kt");
 copyFileSync(join(root, "android-extra", "ResonWidget.kt"), join(pkgDir, "ResonWidget.kt"));
 console.log("-> copied ResonWidget.kt");
+copyFileSync(join(root, "android-extra", "Neustart.kt"), join(pkgDir, "Neustart.kt"));
+console.log("-> copied Neustart.kt");
+
+// Zurueck auf der Startseite: App nach hinten legen statt beenden, sonst
+// bricht die laufende Musik ab. Zuerst angemeldet heisst zuletzt gefragt:
+// deshalb VOR super.onCreate(), dort meldet sich Tauri an. Nur so schliessen
+// offene Ebenen (back-nav.js) weiterhin zuerst.
+const mainPath = join(pkgDir, "MainActivity.kt");
+let main = readFileSync(mainPath, "utf8");
+if (!main.includes("moveTaskToBack")) {
+  const vorher = main;
+  main = main.replace(
+    /(super\.onCreate\(savedInstanceState\))/,
+    `onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+      override fun handleOnBackPressed() { moveTaskToBack(true) }
+    })
+    $1`
+  );
+  if (main === vorher) throw new Error("MainActivity.kt: onCreate nicht gefunden");
+  writeFileSync(mainPath, main);
+  console.log("-> Zurueck-Taste legt die App nach hinten");
+}
 
 let manifest = readFileSync(manifestPath, "utf8");
 
@@ -62,6 +84,15 @@ const serviceTag =
 manifest = manifest.replace(/\s*<service android:name="\.PlaybackService"[^>]*\/>/, "");
 if (!manifest.includes('android:name=".PlaybackService"')) {
   manifest = manifest.replace(/(<\/application>)/, `    ${serviceTag}\n$1`);
+}
+
+// Neustart nach Absturz der Anzeige (Neustart.kt), eigener Prozess.
+if (!manifest.includes('android:name=".NeustartActivity"')) {
+  manifest = manifest.replace(
+    /(<\/application>)/,
+    '    <activity android:name=".NeustartActivity" android:process=":neustart" android:exported="false" ' +
+      'android:taskAffinity="" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />\n$1'
+  );
 }
 
 // Android Auto: "diese App ist eine Medien-App".

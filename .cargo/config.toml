@@ -1,0 +1,9 @@
+# Stirbt der Anzeige-Prozess der Android-WebView (Speicher knapp, GPU-Fehler),
+# beendet Android die ganze App, solange niemand onRenderProcessGone behandelt.
+# wry setzt diesen Text in seine erzeugte Klasse RustWebViewClient ein
+# (wry/build.rs), der Rest steht in android-extra/Neustart.kt.
+# Muss hier stehen: Umgebungsvariablen aus dem Terminal oder der CI reicht
+# "tauri android build" nicht an cargo weiter. Im Hauptordner, weil cargo von
+# hier aus gestartet wird und nur hier und in den Ordnern darueber sucht.
+[env]
+WRY_RUSTWEBVIEWCLIENT_CLASS_EXTENSION = "override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean = Neustart.nachAbsturz(view.context)"

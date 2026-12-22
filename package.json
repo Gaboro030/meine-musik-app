@@ -1,12 +1,13 @@
 {
   "name": "meine-musik",
-  "version": "0.6.1+1",
+  "version": "0.6.1+2",
   "private": true,
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",
-    "test": "node --test scripts/party.test.mjs",
+    "test": "node --test scripts/*.test.mjs",
     "test:party": "node scripts/test-party.mjs",
+    "test:leistung": "node scripts/leistung.mjs",
     "build": "tauri build && node scripts/collect-dist.mjs",
     "build:android": "tauri android build --apk --debug && node scripts/collect-dist.mjs android",
     "build:android:release": "tauri android build --apk --aab && node scripts/collect-dist.mjs android",

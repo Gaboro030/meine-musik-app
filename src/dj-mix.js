@@ -42,7 +42,9 @@
   let store = {};
   try { store = JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch (_) { store = {}; }
   let saveTimer = 0;
+  let rang = null; // Energie-Rangliste, bei jeder neuen Messung verworfen
   function persist() {
+    rang = null;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       const keys = Object.keys(store);
@@ -103,9 +105,80 @@
     store[keyOf(url)] = info ? { b: Math.round(info.bpm * 1000) / 1000, c: Math.round(info.confidence * 100) / 100, t: Date.now(), q: 1 } : { b: 0, c: 0, t: Date.now(), q: 1 };
     persist();
   }
+  /* Wie viel passiert in einem Song: r = Lautheit (dB), h = Helligkeit (Anteil
+     hoher Toene, dB), p = Schlagdichte (mittlerer Anstieg der Energie). Einzeln
+     sagen sie wenig, zusammen und im Vergleich zur eigenen Bibliothek trennen
+     sie ruhig von energiegeladen. Eine Schaetzung, einzelne Ausreisser bleiben. */
+  function djEnergie(x) {
+    const hop = 512, n = Math.floor(x.length / hop);
+    if (n < 100) return null;
+    let summe = 0, fluss = 0, vorher = 0, hoch = 0, davor = 0;
+    for (let i = 0; i < n; i++) {
+      let e = 0;
+      for (let j = i * hop, end = j + hop; j < end; j++) {
+        e += x[j] * x[j];
+        hoch += (x[j] - davor) ** 2;
+        davor = x[j];
+      }
+      e /= hop;
+      summe += e;
+      const l = Math.log(1 + 1000 * e);
+      if (i && l > vorher) fluss += l - vorher;
+      vorher = l;
+    }
+    const db = (v) => Math.round(100 * Math.log10(v + 1e-9)) / 10;
+    return { r: db(summe / n), h: db(hoch / hop / (summe || 1)), p: Math.round((1000 * fluss) / n) / 1000 };
+  }
+  const needsMeasure = (url) => { const p = store[keyOf(url)]; return !p || p.r === undefined; };
+  /* Fuer "Playlist per Satz": Tempo und Energie aus rund einer Minute. Bei MP3
+     aus der Songmitte (laesst sich ueberall anschneiden) - am Anfang zaehlte ein
+     leises Intro, "Thriller" galt als ruhig. Andere Formate nur vom Anfang. Ein
+     vollstaendiger Eintrag (Uebergaenge) bleibt erhalten und wird ergaenzt. */
+  async function measure(url) {
+    if (!url || !needsMeasure(url)) return;
+    const k = keyOf(url);
+    let info = null, en = null, bytes = null;
+    try {
+      const teil = (von) => fetch(url, { headers: { Range: `bytes=${von}-${von + 1199999}` } });
+      let von = 0;
+      if (/\.mp3$/i.test(k)) {
+        const kopf = await fetch(url, { headers: { Range: "bytes=0-1" } });
+        const groesse = Number((kopf.headers.get("content-range") || "").split("/")[1]) || 0;
+        von = Math.max(0, Math.floor(groesse / 2) - 600000);
+      }
+      const resp = await teil(von);
+      if (resp.ok) bytes = await resp.arrayBuffer();
+    } catch (_) { /* gerade nicht erreichbar */ }
+    if (!bytes) return; // beim naechsten Mal neu versuchen
+    try {
+      const decoded = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(bytes);
+      const x = decoded.getChannelData(0);
+      en = djEnergie(x);
+      if (!store[k]) info = djAnalyze(x, decoded.sampleRate);
+    } catch (_) { /* nicht lesbar: als gemessen merken, sonst jedes Mal neu */ }
+    const r3 = (v) => Math.round(v * 1000) / 1000;
+    store[k] = Object.assign(store[k] || { b: info ? r3(info.bpm) : 0, c: info ? r3(info.confidence) : 0, t: Date.now(), q: 1 }, en || { r: null, h: null, p: null });
+    persist();
+  }
+  /* 0 = ruhigster, 100 = energischster Song der gemessenen Bibliothek */
+  function energyFor(url) {
+    if (!rang) {
+      const l = Object.entries(store).filter(([, p]) => p.r != null);
+      const z = (f) => {
+        const m = l.reduce((a, [, p]) => a + p[f], 0) / l.length;
+        const sd = Math.sqrt(l.reduce((a, [, p]) => a + (p[f] - m) ** 2, 0) / l.length) || 1;
+        return (p) => (p[f] - m) / sd;
+      };
+      const zr = z("r"), zh = z("h"), zp = z("p");
+      const werte = l.map(([k, p]) => [k, zr(p) + zh(p) + zp(p) / 2]).sort((a, b) => a[1] - b[1]);
+      rang = new Map(werte.map(([k], i) => [k, werte.length > 1 ? (100 * i) / (werte.length - 1) : 50]));
+    }
+    return rang.get(keyOf(url)) ?? null;
+  }
   function djRemember(url, info) {
     if (!url || !info) return;
-    store[keyOf(url)] = pack(info);
+    const alt = store[keyOf(url)];
+    store[keyOf(url)] = Object.assign(pack(info), alt && alt.r !== undefined ? { r: alt.r, h: alt.h, p: alt.p } : null);
     persist();
   }
 
@@ -724,6 +797,7 @@
   window.ResonDJ = {
     infoFor: djInfoFor,
     bpmFor: (url) => { const p = store[keyOf(url)]; return p && p.c >= 2.6 ? p.b : null; },
+    energyFor, measure, needsMeasure,
     allKeys: () => Object.keys(store),
     bpmByKey: (k) => (store[k] && store[k].c >= 2.6 ? store[k].b : null),
     keyOf,

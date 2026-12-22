@@ -414,7 +414,13 @@ class PlaybackService : MediaBrowserServiceCompat() {
         }
         val geladen = if (pfad.isNotEmpty()) {
             try {
-                BitmapFactory.decodeFile(pfad)
+                // Erst nur die Groesse lesen: ein 3000er-Cover braucht voll
+                // geladen 36 MB, angezeigt werden hoechstens 720 Pixel.
+                val opt = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(pfad, opt)
+                var teiler = 1
+                while (maxOf(opt.outWidth, opt.outHeight) / (teiler * 2) >= 720) teiler *= 2
+                BitmapFactory.decodeFile(pfad, BitmapFactory.Options().apply { inSampleSize = teiler })
             } catch (e: Throwable) {
                 null
             }

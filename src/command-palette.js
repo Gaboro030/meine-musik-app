@@ -22,6 +22,8 @@
       ["Equalizer", "sliders", "eq klang bass hoehen", () => openEqModal(), typeof openEqModal],
       ["Bühne öffnen", "expand", "stage vollbild party buehne", () => document.querySelector("[data-stage-open]")?.click(), "function"],
       ["Endlos-Radio", "radio", "radio aehnliche songs", () => window.ResonRadio?.toggle(), typeof window.ResonRadio?.toggle],
+      ["Playlist per Satz", "sparkles", "playlist beschreiben wunsch stimmung ki", () => window.ResonSatz.open(), typeof window.ResonSatz?.open],
+      ["Bibliothek aufräumen", "brush", "titel cover interpret sauber tags aufraeumen", () => window.ResonAufraeumen.open(), typeof window.ResonAufraeumen?.open],
       ["Einschlaf-Timer", "moon", "sleep timer wecker", () => window.ResonSleep?.open(), typeof window.ResonSleep?.open],
       ["Dein Rückblick", "sparkles", "wrapped statistik jahr", () => window.ResonWrapped?.open(), typeof window.ResonWrapped?.open],
       ["Mini-Player", "monitor", "mini klein fenster", () => openMiniPlayer(), typeof openMiniPlayer],
@@ -101,10 +103,13 @@
           cover: t.cover, hay: norm(title + " " + (t.artist || "") + " " + (t.album || "")), run: () => playTrackIn(pi, ti) });
       });
     });
+    // Ein ganzer Satz ist eher ein Wunsch als ein Suchwort.
+    const satz = words.length >= 3 && window.ResonSatz
+      ? [{ group: "act", title: q.trim(), sub: tr("Playlist per Satz"), icon: "sparkles", run: () => window.ResonSatz.open(q.trim()) }] : [];
     return [
       ["Songs", best(songs, words, 6)],
       ["Playlists", best(pls, words, 4)],
-      ["Aktionen", best(actions(), words, 6)],
+      ["Aktionen", best(actions(), words, 6).concat(satz)],
       ["Einstellungen", best(settingItems(), words, 5)],
     ].filter((g) => g[1].length);
   }

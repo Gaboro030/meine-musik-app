@@ -23,6 +23,8 @@
 }
 #resonStage[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 #resonStage::backdrop { background: #070811; }
+/* Die App liegt unsichtbar dahinter: nicht mehr mitzeichnen. */
+body:has(> #resonStage[open]) > :is(.app-shell, .player-bar-anchor) { visibility: hidden; }
 #resonStage .stage-sky {
   position: absolute; inset: -10%; z-index: -1;
   background:
@@ -63,7 +65,7 @@
 #stageCover {
   width: 100%; aspect-ratio: 1; display: block; object-fit: cover; border-radius: 6%;
   box-shadow: 0 32px 64px #01020a70, 0 0 105px color-mix(in srgb, var(--stage-wash) 23%, transparent);
-  transition: transform 110ms ease-out;
+  will-change: transform; /* kein Uebergang: JS glaettet, sonst zeichnet jedes Bild neu */
 }
 #stageCover.fallback { border-radius: 22%; }
 #resonStage .stage-record :is(h2,p) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -96,7 +98,7 @@
   text-shadow:
     0 0 calc(.2em + var(--ml-l) * .28em) color-mix(in srgb, var(--ml-lc) 72%, transparent),
     0 0 calc(.75em + var(--ml-lh) * .55em) color-mix(in srgb, var(--ml-lc) 60%, var(--stage-wash));
-  transition: color .4s, text-shadow .12s;
+  transition: color .4s;
 }
 #resonStage.static-text #stageLines { overflow-y: auto; scrollbar-width: thin; padding: 0 16px; }
 #resonStage.static-text #stageVerse { padding-block: 14vh; white-space: pre-line; font-size: clamp(19px, 2.1vw, 38px); line-height: 1.5; }

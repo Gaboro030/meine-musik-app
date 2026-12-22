@@ -204,29 +204,23 @@ jobs:
       - name: Merge background-playback service into generated Android project
         run: node scripts/merge-android-extras.mjs
 
-      # Stirbt der Render-Prozess der WebView (Speicher knapp, GPU-Fehler),
-      # beendet Android die ganze App, solange niemand onRenderProcessGone
-      # behandelt - wry tut das nicht. wry setzt den Inhalt dieser Variable in
-      # seine erzeugte Klasse RustWebViewClient ein (wry/build.rs): App neu
-      # starten statt abstuerzen. Nicht in den ersten 30 s, sonst Endlosschleife.
       - name: Build APK (+ signiertes AAB, wenn ein Schluessel hinterlegt ist)
-        env:
-          WRY_RUSTWEBVIEWCLIENT_CLASS_EXTENSION: |
-            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                val ctx = view.context.applicationContext
-                val alter = android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
-                val start = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
-                if (alter < 30_000 || start == null) return false
-                ctx.startActivity(start.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
-                Runtime.getRuntime().exit(0)
-                return true
-            }
         run: |
           if [ "$HAT_SCHLUESSEL" = "true" ]; then
             npm run build:android:release
           else
             npm run build:android
           fi
+
+      # Der Neustart nach einem Absturz der Anzeige fehlte bis 0.6.1.1
+      # unbemerkt in der App (.cargo/config.toml).
+      - name: Absturz-Schutz wirklich in der APK?
+        run: |
+          set -euo pipefail
+          for apk in dist-app/android-*.apk; do
+            rm -rf /tmp/dex; mkdir /tmp/dex; unzip -qo "$apk" 'classes*.dex' -d /tmp/dex
+            grep -aqr onRenderProcessGone /tmp/dex || { echo "onRenderProcessGone fehlt in $apk"; exit 1; }
+          done
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -235,9 +229,21 @@ jobs:
           path: dist-app/android-*
           if-no-files-found: error
 
+  # Tests der Oberflaeche + Leistungstest (scripts/leistung.mjs). Schlaegt er
+  # an, gibt es kein Release: irgendwo wird unnoetig viel gezeichnet.
+  oberflaeche:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # eingebauter WebSocket
+      - run: npm test
+      - run: npm run test:leistung
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [desktop, android]
+    needs: [desktop, android, oberflaeche]
     runs-on: ubuntu-22.04
     permissions:
       contents: write

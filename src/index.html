@@ -293,6 +293,14 @@
           </div>
 
           <div class="health-silence-section">
+            <h2 class="stats-section-heading" data-i18n="Bibliothek aufräumen">Bibliothek aufräumen</h2>
+            <div class="card-sub" style="padding: 0 0 16px;" data-i18n="Findet Titel mit Zusätzen wie „(Official Video)“, fehlende Interpreten und fehlende Cover. Du bestätigst jede Änderung.">Findet Titel mit Zusätzen wie „(Official Video)“, fehlende Interpreten und fehlende Cover. Du bestätigst jede Änderung.</div>
+            <div class="health-actions">
+              <button type="button" class="btn-secondary" data-aufraeumen data-icon="brush"><span data-i18n="Vorschläge ansehen">Vorschläge ansehen</span></button>
+            </div>
+          </div>
+
+          <div class="health-silence-section">
             <h2 class="stats-section-heading" data-i18n="Stille am Anfang/Ende">Stille am Anfang/Ende</h2>
             <div class="card-sub" style="padding: 0 0 16px;" data-i18n="Eigener, separater Scan (nicht Teil des normalen Health-Checks oben) - prüft jede MP3-Datei per ffmpeg auf längere Stille am Anfang oder Ende und kann sie verlustfrei wegschneiden. Braucht ein auf dem System installiertes ffmpeg.">
               Eigener, separater Scan (nicht Teil des normalen Health-Checks oben) - prüft jede MP3-Datei per ffmpeg
@@ -1975,7 +1983,23 @@
   <script src="i18n.js"></script>
   <script src="frame-bridge.js"></script>
   <script src="tauri-shim.js"></script>
-  <script src="player.js"></script>
+  <script src="player/core.js"></script>
+  <script src="player/home.js"></script>
+  <script src="player/library.js"></script>
+  <script src="player/playback.js"></script>
+  <script src="player/queue.js"></script>
+  <script src="player/progress.js"></script>
+  <script src="player/import.js"></script>
+  <script src="player/audio.js"></script>
+  <script src="player/transitions.js"></script>
+  <script src="player/settings.js"></script>
+  <script src="player/hotkeys.js"></script>
+  <script src="player/search.js"></script>
+  <script src="player/lyrics.js"></script>
+  <script src="player/panels.js"></script>
+  <script src="player/party.js"></script>
+  <script src="player/maintenance.js"></script>
+  <script src="player/init.js"></script>
   <script src="music-light.js"></script>
   <script src="player-style.js"></script>
   <script src="dj-mix.js"></script>
@@ -2000,6 +2024,8 @@
   <script src="ui-motion.js"></script>
   <script src="layout.js"></script>
   <script src="features.js"></script>
+  <script src="satz-playlist.js"></script>
+  <script src="aufraeumen.js"></script>
   <script src="wrapped.js"></script>
   <script src="shared.js"></script>
   <script src="party-rtc.js"></script>
