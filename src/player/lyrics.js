@@ -228,7 +228,10 @@ function parseLrc(lrc) {
     const text = raw.replace(/\[\d+:\d+(?:\.\d+)?\]/g, "").trim();
     times.forEach((m) => out.push({ t: Number(m[1]) * 60 + Number(m[2]), text }));
   });
-  return out.sort((a, b) => a.t - b.t);
+  out.sort((a, b) => a.t - b.t);
+  // Langes Intro: als Pause zeigen, damit man sieht, wann es losgeht.
+  if (out.length && out[0].t > 5) out.unshift({ t: 0, text: "" });
+  return out;
 }
 
 /* Grobe Silbenschätzung (Vokalgruppen zählen) statt reiner Zeichenlänge -
@@ -367,7 +370,7 @@ function splitAdlib(text) {
 /* Baut die Wort-Spans (Klick-zum-Springen + Wisch-Glow) in `container` und
    gibt die {start,end,el}-Liste für updateLyricsHighlight() zurück. Von
    Haupt- UND Ad-Lib-Zeile gleichermaßen genutzt. */
-function appendWordsToContainer(container, words) {
+function appendWordsToContainer(container, words, clickable = true) {
   const wordEls = [];
   words.forEach(({ text: w, isSpace, start, end }) => {
     if (isSpace) {
@@ -390,8 +393,9 @@ function appendWordsToContainer(container, words) {
     span.append(base, fill);
     // Klick auf ein Wort (egal ob vergangen oder zukünftig, egal ob
     // Haupt- oder Ad-Lib-Zeile) springt direkt an dessen Startzeit.
-    span.addEventListener("click", (e) => {
+    if (clickable) span.addEventListener("click", (e) => {
       e.stopPropagation(); // sonst schließt der Overlay-Klick-außerhalb-Handler das Overlay
+      lyricsLetzteNutzerBewegung = 0; // gefunden: wieder mitlaufen
       if (isFinite(start)) {
         // t_lyrics = t_audio + Offset (siehe updateLyricsHighlight) - umgekehrt
         // aufgelöst, damit ein Klick auf ein Wort wirklich an den Moment
@@ -406,61 +410,125 @@ function appendWordsToContainer(container, words) {
   return wordEls;
 }
 
+/* Eine Zeile mit ihren Wörtern in `div` bauen. Auch die Bühne (stage.js)
+   nutzt das, dort ohne Klick auf einzelne Wörter. */
+function buildLyricsLine(div, lines, i, clickable = true) {
+  const { t, text } = lines[i];
+  // Bis zur nächsten Zeile mit einem SPÄTEREN Zeitstempel, nicht einfach
+  // bis zur nächsten Zeile: viele LRC-Dateien geben zwei gleichzeitig
+  // gesungenen Stimmen denselben Zeitstempel. Die Differenz wäre dann 0
+  // und die Zeile hätte nur den Mindestwert von 0,3s zum Leuchten -
+  // sie blitzte kurz auf und war sofort wieder dunkel.
+  let next = i + 1;
+  while (next < lines.length && lines[next].t <= t) next++;
+  const lineEnd = next < lines.length ? lines[next].t : t + 6;
+  // Instrumental: drei Punkte, die sich bis zum nächsten Einsatz füllen.
+  if (/^[♪♫\s]*$/.test(text)) {
+    div.classList.add("lyrics-pause");
+    const step = (lineEnd - t) / 3;
+    return [0, 1, 2].map((n) => {
+      const dot = document.createElement("i");
+      div.appendChild(dot);
+      return { start: t + n * step, end: t + (n + 1) * step, el: dot };
+    });
+  }
+  const { main, adlib, startFraction } = splitAdlib(text);
+
+  let words = [];
+  if (adlib) {
+    // Der Haupttext bekommt die GANZE Zeile - so, als stünde die Klammer
+    // gar nicht da. Das Ad-Lib ist eine zweite Stimme im Hintergrund und
+    // setzt dort ein, wo die Klammer im Originaltext stand; beide dürfen
+    // sich dabei überlappen und gleichzeitig leuchten.
+    //
+    // Vorher wurde die Zeile zwischen Haupttext und Ad-Lib AUFGETEILT:
+    // der Haupttext war damit in einen Bruchteil seiner echten Zeit
+    // gequetscht und lief dem Gesang sichtbar davon, das Ad-Lib leuchtete
+    // erst danach - obwohl es in Wahrheit mitten hinein gerufen wird.
+    words = appendWordsToContainer(div, wordTimeWindows(main, t, lineEnd), clickable);
+
+    // Das Ad-Lib braucht ein Zeitfenster, das WIRKLICH noch in die Zeile
+    // passt. Stand die Klammer am Zeilenende ("Hold me down (down)") - und
+    // das ist der mit Abstand häufigste Fall -, ist startFraction 1, der
+    // Einsatz läge also exakt auf dem Zeilenende: das Fenster liegt dann
+    // komplett hinter der aktiven Zeile und das Ad-Lib leuchtete nie auf.
+    // Deshalb wird eine eigene Sprechdauer geschätzt (wie bei den Wörtern
+    // aus der Silbenzahl) und der Einsatz so weit nach vorn gezogen, dass
+    // diese Dauer vor dem Zeilenende noch Platz hat.
+    const lineSpan = Math.max(lineEnd - t, 0.3);
+    const adlibSpan = Math.min(
+      lineSpan,
+      Math.max(textWeight(adlib) * SECONDS_PER_SYLLABLE_WEIGHT, MIN_ADLIB_SECONDS)
+    );
+    const adlibStart = Math.max(t, Math.min(t + lineSpan * startFraction, lineEnd - adlibSpan));
+    const adlibDiv = document.createElement("div");
+    adlibDiv.className = "lyrics-line-adlib";
+    const adlibWords = appendWordsToContainer(adlibDiv, wordTimeWindows(adlib, adlibStart, lineEnd), clickable);
+    div.appendChild(adlibDiv);
+    words = words.concat(adlibWords);
+  } else {
+    words = appendWordsToContainer(div, wordTimeWindows(main, t, lineEnd), clickable);
+  }
+  return words;
+}
+
+/* Wort für Wort füllen. Nur schreiben, wenn sich etwas ändert: jede
+   Zuweisung zeichnet das Wort neu, und höchstens eines ist gerade dran. */
+function wipeLyricsWords(words, t) {
+  for (const w of words) {
+    const span = Math.max((w.end - w.start) * WORD_WIPE_LEAD, 0.05);
+    const value = `${(Math.min(Math.max((t - w.start) / span, 0), 1) * 100).toFixed(1)}%`;
+    if (w.lastWipe === value) continue;
+    w.lastWipe = value;
+    w.el.style.setProperty("--wipe", value);
+  }
+}
+function clearLyricsWipe(words) {
+  for (const w of words) {
+    if (w.lastWipe === undefined) continue;
+    w.lastWipe = undefined;
+    w.el.style.removeProperty("--wipe");
+  }
+}
+
+/* Zeilen gleiten nacheinander nach statt als starrer Block. Der Inhalt steht
+   schon am Ziel, jede Zeile startet um `delta` versetzt - nur translate, das
+   erledigt die Grafikkarte ohne Neuzeichnen. */
+const lyricsReduced = matchMedia("(prefers-reduced-motion: reduce)");
+function glideLyricsLines(els, active, delta) {
+  if (!delta || lyricsReduced.matches || !fensterHatFokus) return;
+  for (let i = Math.max(0, active - 6); i <= Math.min(els.length - 1, active + 9); i++) {
+    els[i].animate(
+      { translate: [`0 ${delta}px`, "0 0"] },
+      { duration: 640, delay: Math.max(0, i - active + 1) * 26, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" }
+    );
+  }
+}
+
+/* Aktive Zeile etwas über die Mitte holen. Wer gerade selbst scrollt, wird
+   nicht zurückgerissen; dann sind alle Zeilen gut lesbar. */
+function centerLyricsLine(idx) {
+  const browsing = Date.now() - lyricsLetzteNutzerBewegung < 4000;
+  lyricsBody.classList.toggle("browsing", browsing);
+  if (browsing) return;
+  const el = lyricsSyncLines[idx].el;
+  const from = lyricsBody.scrollTop;
+  lyricsBody.scrollTo({ top: el.offsetTop + el.offsetHeight / 2 - lyricsBody.clientHeight * 0.42, behavior: "instant" });
+  const delta = lyricsBody.scrollTop - from;
+  if (Math.abs(delta) < lyricsBody.clientHeight) glideLyricsLines(lyricsSyncLines.map((l) => l.el), idx, delta);
+}
+
 function renderSyncedLyrics(lines) {
   lyricsBody.textContent = "";
   lyricsBody.classList.remove("static");
   lyricsBodyWrap.classList.remove("static"); // Kantenblende sitzt am Wrapper
   lyricsSyncLines = [];
-  lyricsActiveIdx = -1;
-  lines.forEach(({ t, text }, i) => {
+  lyricsActiveIdx = -2;
+  lyricsLetzteNutzerBewegung = 0;
+  lines.forEach(({ t }, i) => {
     const div = document.createElement("div");
     div.className = "lyrics-line";
-    // Bis zur nächsten Zeile mit einem SPÄTEREN Zeitstempel, nicht einfach
-    // bis zur nächsten Zeile: viele LRC-Dateien geben zwei gleichzeitig
-    // gesungenen Stimmen denselben Zeitstempel. Die Differenz wäre dann 0
-    // und die Zeile hätte nur den Mindestwert von 0,3s zum Leuchten -
-    // sie blitzte kurz auf und war sofort wieder dunkel.
-    let next = i + 1;
-    while (next < lines.length && lines[next].t <= t) next++;
-    const lineEnd = next < lines.length ? lines[next].t : t + 6;
-    const { main, adlib, startFraction } = splitAdlib(text || "♪");
-
-    let words = [];
-    if (adlib) {
-      // Der Haupttext bekommt die GANZE Zeile - so, als stünde die Klammer
-      // gar nicht da. Das Ad-Lib ist eine zweite Stimme im Hintergrund und
-      // setzt dort ein, wo die Klammer im Originaltext stand; beide dürfen
-      // sich dabei überlappen und gleichzeitig leuchten.
-      //
-      // Vorher wurde die Zeile zwischen Haupttext und Ad-Lib AUFGETEILT:
-      // der Haupttext war damit in einen Bruchteil seiner echten Zeit
-      // gequetscht und lief dem Gesang sichtbar davon, das Ad-Lib leuchtete
-      // erst danach - obwohl es in Wahrheit mitten hinein gerufen wird.
-      words = appendWordsToContainer(div, wordTimeWindows(main, t, lineEnd));
-
-      // Das Ad-Lib braucht ein Zeitfenster, das WIRKLICH noch in die Zeile
-      // passt. Stand die Klammer am Zeilenende ("Hold me down (down)") - und
-      // das ist der mit Abstand häufigste Fall -, ist startFraction 1, der
-      // Einsatz läge also exakt auf dem Zeilenende: das Fenster liegt dann
-      // komplett hinter der aktiven Zeile und das Ad-Lib leuchtete nie auf.
-      // Deshalb wird eine eigene Sprechdauer geschätzt (wie bei den Wörtern
-      // aus der Silbenzahl) und der Einsatz so weit nach vorn gezogen, dass
-      // diese Dauer vor dem Zeilenende noch Platz hat.
-      const lineSpan = Math.max(lineEnd - t, 0.3);
-      const adlibSpan = Math.min(
-        lineSpan,
-        Math.max(textWeight(adlib) * SECONDS_PER_SYLLABLE_WEIGHT, MIN_ADLIB_SECONDS)
-      );
-      const adlibStart = Math.max(t, Math.min(t + lineSpan * startFraction, lineEnd - adlibSpan));
-      const adlibDiv = document.createElement("div");
-      adlibDiv.className = "lyrics-line-adlib";
-      const adlibWords = appendWordsToContainer(adlibDiv, wordTimeWindows(adlib, adlibStart, lineEnd));
-      div.appendChild(adlibDiv);
-      words = words.concat(adlibWords);
-    } else {
-      words = appendWordsToContainer(div, wordTimeWindows(main, t, lineEnd));
-    }
-
+    const words = buildLyricsLine(div, lines, i);
     lyricsBody.appendChild(div);
     lyricsSyncLines.push({ t, el: div, words });
   });
@@ -522,51 +590,18 @@ function updateLyricsHighlight() {
       const inGroup = i >= groupStart && i <= idx;
       el.classList.toggle("active", inGroup);
       el.classList.toggle("sung", i < groupStart); // seek-safe: recomputed every change
-      if (!inGroup) {
-        words.forEach((w) => {
-          if (w.lastWipe === undefined) return;
-          w.lastWipe = undefined;
-          w.el.style.removeProperty("--wipe");
-        });
-      }
+      el.classList.toggle("leaving", i === groupStart - 1); // klingt von Weiss aus
+      // Je weiter weg, desto ruhiger (styles.css)
+      el.style.setProperty("--fern", Math.min(5, i < groupStart ? groupStart - i : i - idx));
+      if (!inGroup) clearLyricsWipe(words);
     });
     lyricsActiveIdx = idx;
-    if (idx >= 0) {
-      // Ohne Fokus hart springen statt weich scrollen: ein weicher Scroll
-      // läuft über etliche Bilder, und jedes davon schiebt den kompletten
-      // Textblock samt Leuchten neu durch die Grafikkarte. Zusehen tut
-      // gerade ohnehin niemand - dann ist der Sprung das Günstigere.
-      lyricsSyncLines[groupStart].el.scrollIntoView({
-        block: "center",
-        behavior: fensterHatFokus ? "smooth" : "auto",
-      });
-    }
+    if (idx >= 0) centerLyricsLine(groupStart);
   }
 
   // Wort für Wort statt eines gleichmäßigen Wischs über die ganze Zeile:
-  // jedes Wort hat sein eigenes geschätztes Zeitfenster (wordTimeWindows),
-  // volle Helligkeit sobald die aktuelle Zeit sein Fenster passiert hat,
-  // 0 davor, dazwischen ein weicher Übergang - so leuchtet immer nur das
-  // gerade gesungene Wort auf statt der ganzen Zeile auf einmal.
-  for (let i = groupStart; i <= idx && idx >= 0; i++) {
-    lyricsSyncLines[i].words.forEach((w) => {
-      const span = Math.max((w.end - w.start) * WORD_WIPE_LEAD, 0.05);
-      const pct = Math.min(Math.max((t - w.start) / span, 0), 1) * 100;
-      const value = `${pct.toFixed(1)}%`;
-      // NUR schreiben, wenn sich wirklich etwas ändert. --wipe steuert ein
-      // clip-path, jede Zuweisung zeichnet das Wort also neu. Zu jedem
-      // Zeitpunkt ist aber höchstens EIN Wort mitten im Wischen - alle
-      // anderen stehen längst auf 0% oder 100% und wurden bisher trotzdem
-      // 60-mal pro Sekunde neu beschrieben. Genau das hat die App
-      // ausgebremst, wenn sich die Grafikkarte nebenher noch um ein Spiel
-      // kümmern musste. (Der bildschirmfüllende Weichzeichner, der das
-      // früher zusätzlich verschlimmert hat, ist inzwischen weg - siehe
-      // .lyrics-overlay in styles.css.)
-      if (w.lastWipe === value) return;
-      w.lastWipe = value;
-      w.el.style.setProperty("--wipe", value);
-    });
-  }
+  // jedes Wort hat sein eigenes geschätztes Zeitfenster (wordTimeWindows).
+  for (let i = groupStart; i <= idx && idx >= 0; i++) wipeLyricsWords(lyricsSyncLines[i].words, t);
 }
 
 /* Hat das Reson-Fenster gerade den Tastaturfokus? Für den Songtext auf
@@ -728,7 +763,7 @@ function lyricsWacht() {
   const o = lyricsOverlay.getBoundingClientRect();
   const sichtbar = z.bottom > o.top && z.top < o.bottom;
   if (!sichtbar) {
-    zeile.scrollIntoView({ block: "center", behavior: fensterHatFokus ? "smooth" : "auto" });
+    centerLyricsLine(lyricsActiveIdx);
   }
 }
 
@@ -742,10 +777,19 @@ async function openLyrics(force = false) {
   const meta = nowPlayingMeta;
   lyricsShownForKey = `${meta.playlist || ""}::${meta.file || ""}`;
   const token = ++lyricsRequestToken;
+  const opening = lyricsOverlay.classList.contains("hidden");
   lyricsOverlay.classList.remove("hidden");
   pbLyrics.classList.add("active");
   pbLyrics.setAttribute("aria-pressed", "true");
   startLyricsLoop();
+  const art = document.getElementById("lyricsArt");
+  art.src = coverFor(meta);
+  if (!lyricsReduced.matches) {
+    art.animate(
+      { opacity: [0, 1], translate: [opening ? "-28px 0" : "0 18px", "0 0"], scale: [0.94, 1] },
+      { duration: 620, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+  }
   lyricsTitle.textContent = meta.title;
   lyricsArtist.textContent = meta.artist || t("Unbekannter Interpret");
   lyricsSyncOffset = loadLyricsSyncOffsetFor(meta.title, meta.artist);

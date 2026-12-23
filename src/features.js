@@ -495,7 +495,7 @@
       <div class="recs-header"><h2 class="home-section-title">${esc(tr("Smart-Playlists"))}</h2>
         <button type="button" class="recs-refresh-btn" data-smart-new data-icon="plus" title="${esc(tr("Neue Smart-Playlist"))}" aria-label="${esc(tr("Neue Smart-Playlist"))}"></button></div>
       <button type="button" class="satz-start" data-satz-open><span data-icon="sparkles"></span><span>${esc(tr("Beschreib deine Playlist"))}</span></button>
-      <div class="sp-cards">${smart.map((sp, i) => `<button type="button" class="sp-card" data-sp="${esc(sp.id)}" style="--h:${(i * 67 + 200) % 360}"><span class="sp-card-ic" data-icon="wand"></span><b>${esc(sp.name)}</b><small>${esc(tr("{n} Titel", { n: evaluate(sp).length }))}</small></button>`).join("")}</div>`;
+      <div class="sp-cards">${smart.map((sp, i) => `<button type="button" class="sp-card" data-sp="${esc(sp.id)}" style="--h:${(i * 67 + 200) % 360}"><span class="sp-card-ic" data-icon="wand"></span><b>${esc(sp.name)}</b><small>${esc(((n) => n ? tr("{n} Titel", { n }) : tr("Füllt sich beim Hören"))(evaluate(sp).length))}</small></button>`).join("")}</div>`;
     if (window.hydrateIcons) window.hydrateIcons(sec);
   }
   document.addEventListener("click", (e) => {

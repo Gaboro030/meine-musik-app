@@ -741,28 +741,31 @@
               <button type="button" id="musicLightToggle" class="toggle-switch" role="switch" aria-checked="false" data-i18n-aria-label="App leuchtet zur Musik" aria-label="App leuchtet zur Musik"></button>
             </div>
             <div class="settings-sub" data-depends="musicLightToggle"><div class="settings-sub-in">
-            <div class="settings-row">
-              <div>
-                <div class="settings-row-label" data-i18n="Wo es leuchtet">Wo es leuchtet</div>
-                <div class="settings-row-desc" data-i18n="Beliebig kombinierbar, auch alles aus. Flächen: die Ränder der App leuchten. Puls: die App hellt im Takt auf. Akzent: Play-Knopf und Fortschritt glühen.">Beliebig kombinierbar, auch alles aus. Flächen: die Ränder der App leuchten. Puls: die App hellt im Takt auf. Akzent: Play-Knopf und Fortschritt glühen.</div>
+            <div class="ml-studio" id="musicLightStudio">
+              <div class="ml-stage" aria-hidden="true"><span class="ml-scene ml-scene-big" id="musicLightPreview"></span></div>
+              <p class="ml-caption" id="musicLightCaption" aria-live="polite"></p>
+              <div class="ml-moods" id="musicLightMoods" role="group" data-i18n-aria-label="Schnellauswahl" aria-label="Schnellauswahl">
+                <button type="button" class="ml-mood" data-ml-mood="soft" data-i18n="Dezent">Dezent</button>
+                <button type="button" class="ml-mood" data-ml-mood="cinema" data-i18n="Kino">Kino</button>
+                <button type="button" class="ml-mood" data-ml-mood="concert" data-i18n="Konzert">Konzert</button>
+                <button type="button" class="ml-mood" data-ml-mood="none" data-i18n="Alles aus">Alles aus</button>
               </div>
-            </div>
             <div class="ml-places" id="musicLightPlaces" role="group" data-i18n-aria-label="Wo es leuchtet" aria-label="Wo es leuchtet">
               <div class="ml-places-head" data-i18n="Die App leuchtet mit">Die App leuchtet mit</div>
-              <button type="button" class="ml-place" data-ml-place="glow" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"></span><span class="ml-place-name" data-i18n="Flächen">Flächen</span></button>
-              <button type="button" class="ml-place" data-ml-place="pulse" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"></span><span class="ml-place-name" data-i18n="Puls">Puls</span></button>
-              <button type="button" class="ml-place" data-ml-place="cover" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"><span class="ml-mini-cover"></span></span><span class="ml-place-name" data-i18n="Cover">Cover</span></button>
-              <button type="button" class="ml-place" data-ml-place="accent" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"><span class="ml-mini-accent"></span></span><span class="ml-place-name" data-i18n="Akzent">Akzent</span></button>
+              <button type="button" class="ml-place" data-ml-place="glow" aria-pressed="false"><span class="ml-scene" data-on="glow"></span><span class="ml-place-name"><span class="ml-place-check"></span><span data-i18n="Flächen">Flächen</span></span></button>
+              <button type="button" class="ml-place" data-ml-place="pulse" aria-pressed="false"><span class="ml-scene" data-on="pulse"></span><span class="ml-place-name"><span class="ml-place-check"></span><span data-i18n="Puls">Puls</span></span></button>
+              <button type="button" class="ml-place" data-ml-place="cover" aria-pressed="false"><span class="ml-scene" data-on="cover"></span><span class="ml-place-name"><span class="ml-place-check"></span><span data-i18n="Cover">Cover</span></span></button>
+              <button type="button" class="ml-place" data-ml-place="accent" aria-pressed="false"><span class="ml-scene" data-on="accent"></span><span class="ml-place-name"><span class="ml-place-check"></span><span data-i18n="Akzent">Akzent</span></span></button>
               <div class="ml-places-head" data-i18n="Licht im Raum">Licht im Raum</div>
-              <button type="button" class="ml-place" data-ml-place="frame" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"><span class="ml-mini-frame"></span></span><span class="ml-place-name" data-i18n="Rahmen">Rahmen</span></button>
-              <button type="button" class="ml-place" data-ml-place="spectrum" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"><svg class="ml-mini-art" viewBox="0 0 120 54" preserveAspectRatio="none"><path class="ml-art-wave" d="M8 46 C28 46 34 36 44 30 S54 18 60 18 S70 26 76 30 S92 46 112 46 Z"/><rect class="ml-art-bar" x="0" y="46" width="120" height="8"/></svg></span><span class="ml-place-name" data-i18n="Spektrum">Spektrum</span></button>
-              <button type="button" class="ml-place" data-ml-place="sparks" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"><svg class="ml-mini-art" viewBox="0 0 120 54" preserveAspectRatio="none"><circle cx="38" cy="30" r="1.3" class="ml-art-dot2"/><circle cx="52" cy="22" r="1" class="ml-art-dot2"/><circle cx="63" cy="34" r="1.5" class="ml-art-dot2"/><circle cx="74" cy="18" r="1" class="ml-art-dot2"/><circle cx="84" cy="28" r="1.2" class="ml-art-dot2"/><circle cx="46" cy="12" r="0.9" class="ml-art-dot2"/><rect class="ml-art-bar" x="0" y="46" width="120" height="8"/></svg></span><span class="ml-place-name" data-i18n="Glimmer">Glimmer</span></button>
-              <button type="button" class="ml-place" data-ml-place="field" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"></span><span class="ml-place-name" data-i18n="Raumlicht">Raumlicht</span></button>
-              <button type="button" class="ml-place" data-ml-place="sky" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"></span><span class="ml-place-name" data-i18n="Himmel">Himmel</span></button>
-              <button type="button" class="ml-place" data-ml-place="edges" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"></span><span class="ml-place-name" data-i18n="Ränder">Ränder</span></button>
-              <button type="button" class="ml-place" data-ml-place="mouse" aria-pressed="false"><span class="ml-place-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span class="ml-mini"><svg class="ml-mini-cursor" viewBox="0 0 24 24" fill="currentColor" stroke="#000" stroke-width="1.2" stroke-linejoin="round"><path d="M4 3l6.6 17 2.4-7.1 7-2.5z"/></svg></span><span class="ml-place-name" data-i18n="Maus">Maus</span></button>
+              <button type="button" class="ml-place" data-ml-place="spectrum" aria-pressed="false"><span class="ml-scene" data-on="spectrum"></span><span class="ml-place-name"><span class="ml-place-check"></span><span data-i18n="Spektrum">Spektrum</span></span></button>
+              <button type="button" class="ml-place" data-ml-place="field" aria-pressed="false"><span class="ml-scene" data-on="field"></span><span class="ml-place-name"><span class="ml-place-check"></span><span data-i18n="Raumlicht">Raumlicht</span></span></button>
+              <button type="button" class="ml-place" data-ml-place="sky" aria-pressed="false"><span class="ml-scene" data-on="sky"></span><span class="ml-place-name"><span class="ml-place-check"></span><span data-i18n="Himmel">Himmel</span></span></button>
+              <button type="button" class="ml-place" data-ml-place="frame" aria-pressed="false"><span class="ml-scene" data-on="frame"></span><span class="ml-place-name"><span class="ml-place-check"></span><span data-i18n="Rahmen">Rahmen</span></span></button>
+              <button type="button" class="ml-place" data-ml-place="edges" aria-pressed="false"><span class="ml-scene" data-on="edges"></span><span class="ml-place-name"><span class="ml-place-check"></span><span data-i18n="Ränder">Ränder</span></span></button>
+              <button type="button" class="ml-place" data-ml-place="sparks" aria-pressed="false"><span class="ml-scene" data-on="sparks"></span><span class="ml-place-name"><span class="ml-place-check"></span><span data-i18n="Glimmer">Glimmer</span></span></button>
+              <button type="button" class="ml-place" data-ml-place="mouse" aria-pressed="false"><span class="ml-scene" data-on="mouse"></span><span class="ml-place-name"><span class="ml-place-check"></span><span data-i18n="Maus">Maus</span></span></button>
             </div>
-            <p class="ml-places-empty" id="musicLightEmpty" data-i18n="Kein Bereich gewählt – die App leuchtet gerade nicht." hidden>Kein Bereich gewählt – die App leuchtet gerade nicht.</p>
+            </div>
             <div class="settings-row">
               <div>
                 <div class="settings-row-label" data-i18n="Songtext leuchtet mit">Songtext leuchtet mit</div>
@@ -959,6 +962,10 @@
                 </span>
               </span>
               <span class="pbs-prev-right">
+                <span class="pbs-prev-btn" data-pbs-el="lyrics" data-pbs-icon="lyrics"></span>
+                <span class="pbs-prev-btn" data-pbs-el="queue" data-pbs-icon="list-music"></span>
+                <span class="pbs-prev-btn" data-pbs-el="tools" data-pbs-icon="gauge"></span>
+                <span class="pbs-prev-btn" data-pbs-el="eq" data-pbs-icon="sliders"></span>
                 <span class="pbs-prev-btn" data-pbs-el="like" data-pbs-icon="heart"></span>
                 <span class="pbs-prev-btn" data-pbs-el="volume" data-pbs-icon="volume-2"></span>
               </span>
@@ -975,10 +982,10 @@
             </div>
             <div class="pbs-tiles" role="radiogroup" data-i18n-aria-label="Stil" aria-label="Stil">
               <button type="button" class="pbs-tile" role="radio" data-pbs="line:classic"><span class="pbs-tile-art"><svg viewBox="0 0 120 40"><path class="a-track" d="M8 20H112"/><path class="a-fill" d="M8 20H62"/><circle class="a-knob" cx="62" cy="20" r="5"/></svg></span><span class="pbs-tile-name" data-i18n="Klassisch">Klassisch</span></button>
-              <button type="button" class="pbs-tile" role="radio" data-pbs="line:gradient"><span class="pbs-tile-art"><svg viewBox="0 0 120 40"><defs><linearGradient id="pbsArtG" x1="0" x2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".15"/><stop offset="1" stop-color="currentColor"/></linearGradient></defs><path class="a-track" d="M8 20H112"/><path d="M8 20H66" stroke="url(#pbsArtG)" stroke-width="6" stroke-linecap="round"/><circle class="a-knob" cx="66" cy="20" r="5"/></svg></span><span class="pbs-tile-name" data-i18n="Verlauf">Verlauf</span></button>
+              <button type="button" class="pbs-tile" role="radio" data-pbs="line:gradient"><span class="pbs-tile-art"><svg viewBox="0 0 120 40"><defs><linearGradient id="pbsArtG" gradientUnits="userSpaceOnUse" x1="8" y1="20" x2="66" y2="20"><stop offset="0" stop-color="currentColor" stop-opacity=".15"/><stop offset="1" stop-color="currentColor"/></linearGradient></defs><path class="a-track" d="M8 20H112"/><path d="M8 20H66" stroke="url(#pbsArtG)" stroke-width="6" stroke-linecap="round"/><circle class="a-knob" cx="66" cy="20" r="5"/></svg></span><span class="pbs-tile-name" data-i18n="Verlauf">Verlauf</span></button>
               <button type="button" class="pbs-tile" role="radio" data-pbs="line:neon"><span class="pbs-tile-art"><svg viewBox="0 0 120 40"><path class="a-track" d="M8 20H112"/><path class="a-neon" d="M8 20H66"/><path class="a-fill a-neon-core" d="M8 20H66"/><circle class="a-knob" cx="66" cy="20" r="5"/></svg></span><span class="pbs-tile-name" data-i18n="Neon">Neon</span></button>
               <button type="button" class="pbs-tile" role="radio" data-pbs="line:beads"><span class="pbs-tile-art"><svg viewBox="0 0 120 40"><circle class="a-bead-on" cx="10" cy="20" r="3"/><circle class="a-bead-on" cx="19" cy="20" r="3"/><circle class="a-bead-on" cx="28" cy="20" r="3"/><circle class="a-bead-on" cx="37" cy="20" r="3"/><circle class="a-bead-on" cx="46" cy="20" r="3"/><circle class="a-bead-on" cx="55" cy="20" r="3"/><circle class="a-bead-on" cx="64" cy="20" r="3"/><circle class="a-bead" cx="73" cy="20" r="3"/><circle class="a-bead" cx="82" cy="20" r="3"/><circle class="a-bead" cx="91" cy="20" r="3"/><circle class="a-bead" cx="100" cy="20" r="3"/><circle class="a-bead" cx="109" cy="20" r="3"/></svg></span><span class="pbs-tile-name" data-i18n="Perlen">Perlen</span></button>
-              <button type="button" class="pbs-tile" role="radio" data-pbs="line:squiggle"><span class="pbs-tile-art"><svg viewBox="0 0 120 40"><path class="a-track" d="M64 20H112"/><path class="a-wave" d="M8 20q5.5-7 11 0t11 0 11 0 11 0 11 0"/><circle class="a-knob" cx="64" cy="20" r="5"/></svg></span><span class="pbs-tile-name" data-i18n="Welle">Welle</span></button>
+              <button type="button" class="pbs-tile" role="radio" data-pbs="line:squiggle"><span class="pbs-tile-art"><svg viewBox="0 0 120 40"><path class="a-track" d="M64 20H112"/><svg x="8" y="0" width="56" height="40"><path class="a-wave" d="M-22 20q5.5-8 11 0t11 0 11 0 11 0 11 0 11 0 11 0 11 0"/></svg><circle class="a-knob" cx="64" cy="20" r="5"/></svg></span><span class="pbs-tile-name" data-i18n="Welle">Welle</span></button>
               <button type="button" class="pbs-tile" role="radio" data-pbs="line:wave"><span class="pbs-tile-art"><svg viewBox="0 0 120 40"><rect class="a-bar-on" x="8" y="16" width="3.4" height="8" rx="1.7"/><rect class="a-bar-on" x="14" y="12" width="3.4" height="16" rx="1.7"/><rect class="a-bar-on" x="20" y="8" width="3.4" height="24" rx="1.7"/><rect class="a-bar-on" x="26" y="13" width="3.4" height="14" rx="1.7"/><rect class="a-bar-on" x="32" y="6" width="3.4" height="28" rx="1.7"/><rect class="a-bar-on" x="38" y="10" width="3.4" height="20" rx="1.7"/><rect class="a-bar-on" x="44" y="15" width="3.4" height="10" rx="1.7"/><rect class="a-bar-on" x="50" y="9" width="3.4" height="22" rx="1.7"/><rect class="a-bar-on" x="56" y="5" width="3.4" height="30" rx="1.7"/><rect class="a-bar" x="62" y="12" width="3.4" height="16" rx="1.7"/><rect class="a-bar" x="68" y="8" width="3.4" height="24" rx="1.7"/><rect class="a-bar" x="74" y="14" width="3.4" height="12" rx="1.7"/><rect class="a-bar" x="80" y="10" width="3.4" height="20" rx="1.7"/><rect class="a-bar" x="86" y="7" width="3.4" height="26" rx="1.7"/><rect class="a-bar" x="92" y="13" width="3.4" height="14" rx="1.7"/><rect class="a-bar" x="98" y="16" width="3.4" height="8" rx="1.7"/><rect class="a-bar" x="104" y="11" width="3.4" height="18" rx="1.7"/></svg></span><span class="pbs-tile-name" data-i18n="Wellenform">Wellenform</span></button>
             </div>
             <div class="settings-row">
@@ -1666,6 +1673,7 @@
     <div class="lyrics-panel">
       <div class="lyrics-panel-header">
         <div class="lyrics-title-block">
+          <img id="lyricsArt" class="lyrics-art" alt="" />
           <div id="lyricsTitle" class="lyrics-title">—</div>
           <div id="lyricsArtist" class="lyrics-artist">—</div>
         </div>
@@ -1939,7 +1947,7 @@
     <div id="queuePanelBody" class="queue-panel-body"></div>
   </div>
 
-  <dialog id="resonStage" data-i18n-aria-label="Bühnen-Modus" aria-label="Bühnen-Modus">
+  <dialog id="resonStage" tabindex="-1" data-i18n-aria-label="Bühnen-Modus" aria-label="Bühnen-Modus">
     <div class="stage-sky" aria-hidden="true"></div>
     <div class="stage-head">
       <div class="stage-brand"><img src="icon.svg" width="24" height="24" alt="" />Reson</div>
@@ -1972,6 +1980,7 @@
       </div>
       <div id="stageGuest"></div>
     </div>
+    <div id="stageNextUp" aria-hidden="true"><img alt="" /><span><small data-i18n="Als Nächstes">Als Nächstes</small><b></b></span></div>
   </dialog>
 
   <audio id="audioEl" preload="auto" crossorigin="anonymous"></audio>

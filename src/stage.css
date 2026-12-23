@@ -24,7 +24,17 @@
 #resonStage[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
 #resonStage::backdrop { background: #070811; }
 /* Die App liegt unsichtbar dahinter: nicht mehr mitzeichnen. */
-body:has(> #resonStage[open]) > :is(.app-shell, .player-bar-anchor) { visibility: hidden; }
+body:has(> #resonStage[open]:not(.closing)) > :is(.app-shell, .player-bar-anchor) { visibility: hidden; }
+#resonStage { transition: opacity .2s ease; outline: none; }
+#resonStage.closing { opacity: 0; }
+#resonStage.closing::backdrop { background: transparent; }
+#resonStage .stage-sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 1; }
+/* Abdunkeln, damit weisse Schrift auch auf hellen Covern lesbar bleibt */
+#resonStage .stage-sky::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(#0708119e, #070811b8 55%, #070811e0);
+}
+#resonStage .stage-sky:not(:has(canvas))::after { display: none; }
 #resonStage .stage-sky {
   position: absolute; inset: -10%; z-index: -1;
   background:
@@ -62,12 +72,25 @@ body:has(> #resonStage[open]) > :is(.app-shell, .player-bar-anchor) { visibility
 }
 #resonStage .stage-record { min-width: 0; flex: 0 1 var(--art); text-align: center; }
 #resonStage:not(.has-text) .stage-record { flex-basis: min(70vw, 49vh, 610px); }
-#stageCover {
+:is(#stageCover, .stage-ghost) {
   width: 100%; aspect-ratio: 1; display: block; object-fit: cover; border-radius: 6%;
   box-shadow: 0 32px 64px #01020a70, 0 0 105px color-mix(in srgb, var(--stage-wash) 23%, transparent);
   will-change: transform; /* kein Uebergang: JS glaettet, sonst zeichnet jedes Bild neu */
 }
+.stage-ghost { position: absolute; top: 0; left: 0; }
+#resonStage .stage-record { position: relative; }
 #stageCover.fallback { border-radius: 22%; }
+#stageNextUp {
+  position: absolute; z-index: 2; left: max(var(--pad), var(--safe-left, 0px)); bottom: clamp(28px, 6vh, 70px);
+  display: flex; align-items: center; gap: 12px; max-width: min(24vw, 340px); padding: 9px 18px 9px 9px; border-radius: 16px;
+  background: #0b0c15b8; border: 1px solid #ffffff1f;
+  opacity: 0; translate: -20px 0; visibility: hidden; transition: opacity .5s, translate .6s cubic-bezier(.22,1,.36,1), visibility 0s .6s;
+}
+#stageNextUp.show { opacity: 1; translate: 0 0; visibility: visible; transition-delay: 0s; }
+#stageNextUp img { width: 44px; height: 44px; border-radius: 9px; object-fit: cover; flex-shrink: 0; }
+#stageNextUp span { display: grid; min-width: 0; gap: 2px; }
+#stageNextUp small { color: #ffffffa8; font-size: 12px; }
+#stageNextUp b { font-size: 14px; font-weight: 650; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #resonStage .stage-record :is(h2,p) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #stageTitle {
   margin: clamp(14px, 3.8vh, 46px) 0 0; font-size: clamp(24px, 2.45vw, 48px);
@@ -81,16 +104,22 @@ body:has(> #resonStage[open]) > :is(.app-shell, .player-bar-anchor) { visibility
 }
 #resonStage:not(.has-text) #stageLines { display: none; }
 #stageVerse {
-  position: relative; transition: transform .6s cubic-bezier(.18,.8,.25,1);
+  position: relative;
   font-size: clamp(26px, min(3.2vw, 5.4vh), 66px);
   font-weight: 740; line-height: 1.18; letter-spacing: -.038em; overflow-wrap: anywhere;
 }
 #resonStage #stageVerse :is(p,button) {
-  display: block; color: #ffffff69; margin: 0; padding: .38em .25em;
+  display: block; color: #fff; margin: 0; padding: .38em .25em;
   letter-spacing: inherit; width: 100%; text-align: left; text-wrap: balance;
-  transition: color .45s, text-shadow .45s;
+  opacity: calc(.62 - var(--fern, 1) * .1); transform-origin: left center;
+  transition: opacity .5s, scale .6s cubic-bezier(.22,1,.36,1);
 }
-#resonStage #stageVerse button:hover { color: #ffffffbb; }
+#resonStage #stageVerse .lyrics-pause { display: flex; }
+#resonStage #stageVerse button:hover { opacity: .85; }
+#resonStage #stageVerse .lyrics-word-base { color: inherit; transition: none; }
+#resonStage #stageVerse .current { opacity: 1; scale: 1.035; }
+#resonStage #stageVerse .current .lyrics-word-base { color: #ffffff70; }
+#resonStage #stageVerse .lyrics-word-fill { text-shadow: 0 0 .22em #ffffff59; }
 #resonStage #stageVerse .current {
   color: white; text-shadow: 0 2px 12px #08071850;
 }
@@ -135,7 +164,8 @@ body:has(> #resonStage[open]) > :is(.app-shell, .player-bar-anchor) { visibility
   #stageArtist { font-size: 15px; }
   #stageLines { flex: 1 1 0; min-height: 0; width: 100%; }
   #stageVerse { font-size: clamp(18px, min(6.4vw, 3.5vh), 32px); }
-  #resonStage #stageVerse :is(button,p) { text-align: center; }
+  #resonStage #stageVerse :is(button,p) { text-align: center; justify-content: center; transform-origin: center; }
+  #stageNextUp { display: none; }
   #resonStage .stage-brand { font-size: 16px; gap: 6px; }
   #resonStage .stage-actions { gap: 0; }
   #resonStage .stage-actions #stageClose { margin-left: 4px; }

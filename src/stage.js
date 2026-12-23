@@ -48,16 +48,22 @@
   const duration = () => guest.active ? guest.duration : audioEl.duration;
   let track = null, trackKey = null, lyricsRequest = 0, lines = [], activeLine = -2, offset = 0;
   let lastTime = "", lastTick = 0, lastPlay = null, lastScale = "", impulse = 0;
-  function centerLine() {
+  const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+  const animate = (el, frames, options) => reduced.matches ? null : el.animate(frames, { duration: 620, easing: EASE, fill: "backwards", ...options });
+  let verseTop = 0, direction = 1;
+  function centerLine(glide) {
     if (!stage.open || !lines.length) return;
     const target = verse.children[Math.max(0, activeLine)];
     if (!target) return;
     const height = $("stageLines").clientHeight;
     const middle = target.offsetTop + target.offsetHeight / 2;
     const top = Math.min(height * 0.18, height / 2 - middle);
-    verse.style.transform = "translateY(" + Math.round(top) + "px)";
+    const delta = verseTop - Math.round(top);
+    verseTop = Math.round(top);
+    verse.style.transform = "translateY(" + verseTop + "px)";
+    if (glide === true && Math.abs(delta) < height) glideLyricsLines(verse.children, Math.max(0, activeLine), delta);
   }
-  new ResizeObserver(centerLine).observe($("stageLines"));
+  new ResizeObserver(() => centerLine()).observe($("stageLines"));
 
   function syncLines(time) {
     if (!lines.length) return;
@@ -72,10 +78,15 @@
     }
     i = lo - 1;
     if (activeLine === i) return;
-    verse.children[activeLine]?.classList.remove("current");
+    const glide = activeLine !== -2;
+    if (lines[activeLine]) clearLyricsWipe(lines[activeLine].words);
+    [...verse.children].forEach((el, n) => {
+      el.classList.toggle("current", n === i);
+      el.classList.toggle("leaving", glide && n === i - 1);
+      el.style.setProperty("--fern", Math.min(5, Math.abs(n - i)));
+    });
     activeLine = i;
-    verse.children[i]?.classList.add("current");
-    centerLine();
+    centerLine(glide);
   }
 
   async function loadLines() {
@@ -96,9 +107,10 @@
       if (result.synced) lines = parseLrc(result.synced);
       if (lines.some(l => l.text)) {
         const fragment = document.createDocumentFragment();
-        lines.forEach(line => {
+        lines.forEach((line, i) => {
           const el = document.createElement(guest.active ? "p" : "button");
-          el.textContent = line.text || "♪";
+          line.words = buildLyricsLine(el, lines, i, false);
+          if (!line.text) el.setAttribute("aria-label", t("Instrumental"));
           if (!guest.active) {
             el.type = "button";
             el.onclick = () => { audioEl.currentTime = Math.max(0, line.t - offset); updateTime(); };
@@ -108,6 +120,7 @@
         verse.append(fragment);
         stage.classList.add("has-text");
         syncLines(position());
+        animate($("stageLines"), { opacity: [0, 1], translate: ["0 28px", "0 0"] }, { delay: 120 });
       } else if (result.lyrics?.trim()) {
         lines = [];
         verse.textContent = result.lyrics.trim();
@@ -121,6 +134,8 @@
     const item = guest.active ? guest.track : nowPlayingMeta;
     const key = guest.active ? item?.stream_url : item;
     if (key === trackKey && item?.cover === track?.cover) return;
+    const swap = track && item && typeof trackKey !== "symbol" && item.title !== track.title;
+    if (swap) changeRecord();
     trackKey = key;
     track = item;
     stage.classList.toggle("guest", guest.active);
@@ -132,6 +147,42 @@
     if (guest.active) $("stageGuest").textContent = $("pgSyncText").textContent;
     loadLines();
   }
+  /* Songwechsel: das alte Cover zieht zur Seite weg, das neue kommt nach. */
+  function changeRecord() {
+    const x = 70 * direction;
+    if (!reduced.matches) {
+      const ghost = cover.cloneNode();
+      ghost.removeAttribute("id");
+      ghost.className = "stage-ghost";
+      cover.after(ghost);
+      ghost.animate({ opacity: [1, 0], translate: ["0 0", -x + "px 0"], scale: [1, 0.9] }, { duration: 420, easing: "cubic-bezier(0.4, 0, 0.6, 1)", fill: "forwards" })
+        .finished.finally(() => ghost.remove());
+    }
+    animate(cover, { opacity: [0, 1], translate: [x + "px 0", "0 0"], scale: [0.9, 1] }, { delay: 90, duration: 720 });
+    animate($("stageTitle"), { opacity: [0, 1], translate: ["0 16px", "0 0"] }, { delay: 160 });
+    animate($("stageArtist"), { opacity: [0, 1], translate: ["0 16px", "0 0"] }, { delay: 210 });
+    direction = 1;
+  }
+
+  /* Hintergrund aus dem Cover selbst: winzig verkleinert und weich
+     hochgezogen. Einmal gemalt statt eines grossen CSS-Weichzeichners. */
+  const sky = stage.querySelector(".stage-sky");
+  function paintSky() {
+    const old = [...sky.children];
+    const fade = el => el.animate({ opacity: [1, 0] }, { duration: 900, fill: "forwards" }).finished.finally(() => el.remove());
+    if (cover.classList.contains("fallback") || !cover.naturalWidth) { old.forEach(fade); return; }
+    const tiny = document.createElement("canvas"), art = document.createElement("canvas");
+    tiny.width = 12; tiny.height = 8;
+    tiny.getContext("2d").drawImage(cover, 0, 0, 12, 8);
+    art.width = 240; art.height = 160;
+    const g = art.getContext("2d");
+    g.imageSmoothingQuality = "high";
+    if ("filter" in g) g.filter = "blur(16px) saturate(1.5)";
+    g.drawImage(tiny, -24, -16, 288, 192);
+    sky.append(art);
+    art.animate({ opacity: [0, 1] }, { duration: 900, easing: "ease-out" }).finished.finally(() => old.forEach(el => el.remove()));
+  }
+  cover.onload = () => { if (stage.open) paintSky(); };
   cover.onerror = () => {
     cover.classList.add("fallback");
     if (cover.getAttribute("src") !== "icon.svg") cover.src = "icon.svg";
@@ -160,17 +211,35 @@
       lastPlay = playing();
       const play = $("stagePlay");
       play.innerHTML = icon(lastPlay ? "pause" : "play");
+      if (play.firstElementChild) animate(play.firstElementChild, { scale: [0.6, 1], opacity: [0.2, 1] }, { duration: 260 });
       play.title = t(lastPlay ? "Pause" : "Abspielen");
       play.setAttribute("aria-label", play.title);
       stage.classList.toggle("paused", !lastPlay);
       if (!lastPlay) stage.classList.remove("quiet");
       else showControls();
     }
+    showNext(valid && !guest.active && total > 60 && total - time < 18 && total - time > 1);
     syncLines(time);
+    if (lines[activeLine]) wipeLyricsWords(lines[activeLine].words, time + offset);
+  }
+  let nextShown = false;
+  function showNext(on) {
+    if (on === nextShown) return;
+    const next = on ? peekNextEntry() : null;
+    const item = next && (next.entry || playingPlaylist?.tracks[next.index]);
+    if (on && !item) return;
+    nextShown = on;
+    const box = $("stageNextUp");
+    if (item) {
+      box.querySelector("img").src = coverFor(item);
+      box.querySelector("b").textContent = [item.title, item.artist].filter(Boolean).join(" · ");
+    }
+    box.classList.toggle("show", on);
   }
   function frame(beat) {
     const now = performance.now();
     if (!beat || now - lastTick >= 65) { lastTick = now; updateTime(); }
+    if (lines[activeLine]) wipeLyricsWords(lines[activeLine].words, position() + offset);
     const movement = beat && !reduced.matches && prefs.pulse;
     impulse = movement ? Math.max(beat.hit ? beat.hitLevel : 0, impulse * 0.88) : 0;
     const scale = movement ? (1 + prefs.pulse * (beat.level * 0.00032 + impulse * 0.00042)).toFixed(3) : "1";
@@ -185,7 +254,7 @@
     }
   };
   for (const action of ["Prev", "Play", "Next"]) {
-    $("stage" + action).onclick = () => { if (!guest.active) $("pb" + action).click(); };
+    $("stage" + action).onclick = () => { if (!guest.active) { direction = action === "Prev" ? -1 : 1; $("pb" + action).click(); } };
   }
   // Player und Party können auch im pausierten Zustand den Titel wechseln.
   new MutationObserver(updateTime).observe($("pbTitle"), { childList: true, subtree: true, characterData: true });
@@ -268,8 +337,10 @@
     if (ownsBrowser && !document.fullscreenElement) close();
   });
   function open(manual) {
+    if (closing) finishClose();
     if (stage.open) return;
     clearTimeout(timer);
+    const small = document.getElementById("pbCover").getBoundingClientRect();
     stage.showModal();
     enterFullscreen(manual);
     trackKey = Symbol();
@@ -279,10 +350,31 @@
     if (!track) light.demo();
     startSmoothProgress();
     showControls();
-    $("stageClose").focus({ preventScroll: true });
+    // Nicht den Schliessen-Knopf: dessen Fokusring verhinderte das Ausblenden.
+    stage.focus({ preventScroll: true });
+    // Das Cover fliegt aus der Player-Leiste auf die Buehne.
+    const big = cover.getBoundingClientRect();
+    const x = small.left + small.width / 2 - big.left - big.width / 2, y = small.top + small.height / 2 - big.top - big.height / 2;
+    if (small.width && big.width) animate(cover, { translate: [x + "px " + y + "px", "0 0"], scale: [small.width / big.width, 1] }, { duration: 760 });
+    animate(sky, { opacity: [0, 1] }, { duration: 900, easing: "ease-out" });
+    for (const [i, el] of [$("stageTitle"), $("stageArtist"), stage.querySelector(".stage-transport"), stage.querySelector(".stage-head")].entries())
+      animate(el, { opacity: [0, 1], translate: [i === 3 ? "0 -16px" : "0 22px", "0 0"] }, { delay: 180 + i * 60 });
   }
+  let closing = 0;
   function close() {
-    if (!stage.open) return;
+    if (!stage.open || closing) return;
+    if (reduced.matches) { finishClose(); return; }
+    stage.classList.add("closing");
+    animate(cover, { scale: [1, 0.94] }, { duration: 220, fill: "forwards", id: "zu" });
+    closing = setTimeout(finishClose, 200);
+  }
+  function finishClose() {
+    clearTimeout(closing);
+    closing = 0;
+    stage.classList.remove("closing");
+    cover.getAnimations().forEach(a => a.id === "zu" && a.cancel());
+    showNext(false);
+    sky.replaceChildren();
     clearTimeout(hideTimer);
     exitFullscreen();
     stage.close();

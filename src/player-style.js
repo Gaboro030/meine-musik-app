@@ -71,6 +71,7 @@
     measureBar();
   }
   const previewEl = document.getElementById("pbsPreview");
+  const tilesEl = document.querySelector("#pbsSettings .pbs-tiles");
   // Ebenen fuer Hintergrund (Cover/Polarlicht/Takt) und Leuchtkante.
   for (const host of [document.querySelector(".player-bar:not(.party-guest-bar)"), previewEl]) {
     if (host) host.insertAdjacentHTML("afterbegin", '<span class="pbs-bg" aria-hidden="true"><i></i><i></i></span><span class="pbs-edge" aria-hidden="true"></span>');
@@ -149,7 +150,7 @@
   function writeBeat() {
     const b = (Math.round(level * 50) / 50).toFixed(2);
     const h = (Math.round(hit * 50) / 50).toFixed(2);
-    for (const el of [anchor, previewEl]) {
+    for (const el of [anchor, previewEl, previewShown && tilesEl]) {
       if (!el) continue;
       setOn(el, "--pb-beat", b);
       setOn(el, "--pb-hit", h);
@@ -288,6 +289,8 @@
     const pCover = previewEl.querySelector(".pbs-prev-cover");
     const pTitle = previewEl.querySelector(".pbs-prev-title");
     const pArtist = previewEl.querySelector(".pbs-prev-artist");
+    const pTimes = previewEl.querySelectorAll(".pbs-prev-time");
+    let shownSec = -1, shownTime = "";
     if (pTrack) {
       const s = makeSquiggle(pTrack);
       s.preview = true;
@@ -307,7 +310,17 @@
       const playing = typeof audioEl !== "undefined" && audioEl && !audioEl.paused;
       if (!t0) t0 = now;
       const t = now - t0;
-      previewPct = 0.2 + ((t / 22000) % 0.6);
+      // Echter Stand des laufenden Songs, sonst ein Beispiel.
+      const real = typeof audioEl !== "undefined" && audioEl && audioEl.duration > 0 && isFinite(audioEl.duration);
+      previewPct = real ? audioEl.currentTime / audioEl.duration : 0.2 + ((t / 22000) % 0.6);
+      const sec = Math.floor(real ? audioEl.currentTime : 101);
+      if (sec !== shownSec || cfg.time !== shownTime) {
+        shownSec = sec;
+        shownTime = cfg.time;
+        const total = real ? audioEl.duration : 278;
+        pTimes[0].textContent = fmtTime(sec);
+        pTimes[1].textContent = cfg.time === "remaining" ? "-" + fmtTime(total - sec) : fmtTime(total);
+      }
       const w = pTrack ? pTrack.clientWidth : 0;
       if (pKnob) pKnob.style.transform = `translate(-50%, -50%) translateX(${(previewPct * w).toFixed(1)}px)`;
       if (pBar) pBar.style.transform = cfg.line === "classic" ? `scaleX(${previewPct.toFixed(4)})` : "";

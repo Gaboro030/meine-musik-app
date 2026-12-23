@@ -590,18 +590,42 @@ historyClearBtn.addEventListener("click", () => {
 });
 
 /* ===== Mood-Playlists (Home) =====
-   Keine echte Audio-Analyse (BPM/Energy) - würde einen schweren Decoder
-   als neue Rust-Abhängigkeit brauchen (Cross-Compile-Risiko, siehe
-   Kommentar bei normalizerCompressor). Stattdessen: Titel/Album-Text nach
-   Stimmungs-Stichworten durchsucht, alles ohne Treffer wird deterministisch
-   (Hash des Dateinamens, kein Zufall bei jedem Rendern) gleichmäßig auf
-   die drei Stimmungen verteilt, damit jede Stimmung auch bei einer
-   Bibliothek ohne passende Stichworte im Titel gefüllt ist. */
+   Zuordnung in dieser Reihenfolge: Stichwort im Titel/Album, dann die
+   gemessene Energie (dj-mix.js: Lautheit, Helligkeit, Schlagdichte im
+   Vergleich zur eigenen Bibliothek). Nur noch nicht gemessene Titel werden
+   gleichmäßig verteilt (Hash, kein Zufall bei jedem Rendern). */
 const MOOD_DEFS = [
   { id: "chill", label: "Chill", keywords: ["chill", "acoustic", "lofi", "lo-fi", "slowed", "piano", "ballad", "unplugged", "relax", "calm", "sad"] },
   { id: "workout", label: "Workout", keywords: ["workout", "gym", "pump", "hardstyle", "phonk", "hard", "energy", "hype", "bass boosted"] },
   { id: "party", label: "Party", keywords: ["party", "dance", "club", "remix", "edm", "banger", "hits"] },
 ];
+function moodByEnergy(track) {
+  const dj = window.ResonDJ;
+  const e = dj && dj.energyFor ? dj.energyFor(track.stream_url) : null;
+  if (e == null) return null;
+  if (e < 36) return "chill";
+  const bpm = dj.bpmFor(track.stream_url);
+  if (e >= 70 || (bpm && bpm > 132)) return "workout";
+  return "party";
+}
+
+/* Nach und nach in noch unbekannte Titel hineinhören, einen alle paar
+   Sekunden und nur nebenbei. Danach passen die Stimmungen wirklich. */
+async function measureMoodsInBackground() {
+  const dj = window.ResonDJ;
+  if (!dj || !dj.measure) return;
+  const next = library.flatMap((pl) => pl.tracks).find((x) => x.stream_url && dj.needsMeasure(x.stream_url) && !moodTried.has(x.stream_url));
+  if (!next) {
+    if (moodTried.size) renderMoodSection();
+    return;
+  }
+  moodTried.add(next.stream_url);
+  await dj.measure(next.stream_url);
+  if (moodTried.size % 25 === 0) renderMoodSection();
+  setTimeout(measureMoodsInBackground, 4000);
+}
+const moodTried = new Set();
+setTimeout(measureMoodsInBackground, 25000);
 
 function hashStr(s) {
   let h = 0;
@@ -617,7 +641,8 @@ function buildMoodBuckets() {
       const text = `${t.title} ${t.album || ""}`.toLowerCase();
       const hit = MOOD_DEFS.find((m) => m.keywords.some((kw) => text.includes(kw)));
       const entry = { track: t, plIdx, trackIdx };
-      if (hit) buckets[hit.id].push(entry);
+      const id = hit ? hit.id : moodByEnergy(t);
+      if (id) buckets[id].push(entry);
       else unmatched.push(entry);
     });
   });
@@ -691,15 +716,21 @@ function renderMoodSection() {
   MOOD_DEFS.forEach((m) => {
     const entries = buckets[m.id];
     if (!entries.length) return;
-    const card = document.createElement("div");
+    const card = document.createElement("button");
+    card.type = "button";
     card.className = `mood-card mood-card-${m.id}`;
+    // Drei verschiedene Cover als Faecher
+    const covers = [...new Set(entries.map((e) => e.track.cover).filter(Boolean))].slice(0, 3);
+    const fan = document.createElement("div");
+    fan.className = "mood-card-fan";
+    covers.forEach((src) => { const i = new Image(); i.src = src; i.alt = ""; i.decoding = "async"; fan.appendChild(i); });
     const title = document.createElement("div");
     title.className = "mood-card-title";
     title.textContent = m.label;
     const count = document.createElement("div");
     count.className = "mood-card-count";
     count.textContent = t("{count} Songs", { count: entries.length });
-    card.append(title, count);
+    card.append(title, count, fan);
     card.addEventListener("click", () => playMoodPlaylist(entries));
     grid.appendChild(card);
   });

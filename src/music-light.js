@@ -85,10 +85,13 @@
 
   // Nur schreiben, wenn sich der Wert sichtbar aendert.
   const written = {};
+  const studio = document.getElementById("musicLightStudio");
+  let studioShown = false; // Einstellungen offen: Vorschau und Kacheln leuchten mit
   function setVar(name, value) {
     if (written[name] === value) return;
     written[name] = value;
     el.style.setProperty(name, value);
+    if (studioShown) studio.style.setProperty(name, value);
   }
   const q = (v) => (Math.round(v * 50) / 50).toFixed(2);
   // Staerke als Multiplikator aller Ebenen. In der Pause 0: dann blendet
@@ -196,13 +199,13 @@
       lastRingAt = now;
       const ring = rings[ringNext++ % rings.length];
       const pos = `translate3d(${haloX.toFixed(1)}px, ${haloY.toFixed(1)}px, 0) translate(-50%, -50%)`;
-      const peak = Math.min(0.6, 0.25 + strike * 0.35) * (cfg.strength / 100);
+      const peak = Math.min(0.5, 0.2 + strike * 0.3) * (cfg.strength / 100);
       ring.animate(
         [
-          { transform: `${pos} scale(0.25)`, opacity: peak },
-          { transform: `${pos} scale(${(1.4 + strike * 0.5).toFixed(2)})`, opacity: 0 },
+          { transform: `${pos} scale(0.3)`, opacity: peak },
+          { transform: `${pos} scale(${(1 + strike * 0.4).toFixed(2)})`, opacity: 0 },
         ],
-        { duration: 1100, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
+        { duration: 900, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }
       );
     }
   }
@@ -662,16 +665,78 @@
   const strength = document.getElementById("musicLightStrength");
   const strengthOut = document.getElementById("musicLightStrengthReadout");
   const lyricsToggle = document.getElementById("musicLightLyrics");
-  const emptyHint = document.getElementById("musicLightEmpty");
+  const preview = document.getElementById("musicLightPreview");
+  const caption = document.getElementById("musicLightCaption");
+  const tr = (s) => (window.t ? window.t(s) : s);
+
+  /* Kleine Reson-App aus ein paar Kaesten. Die grosse Vorschau und jede Kachel
+     benutzen dieselbe Szene, data-on sagt, welche Lichter an sind. */
+  const SCENE = '<span class="mls-ui"><i class="mls-side"></i><i class="mls-main"><b></b><b></b><b></b><b></b></i><i class="mls-bar"><b class="mls-cover"></b><b class="mls-play"></b><b class="mls-line"></b></i></span>' +
+    ["field", "sky", "edges", "frame", "pulse", "mouse"].map((x) => `<i class="mls-l mls-${x}"></i>`).join("") +
+    '<svg class="mls-l mls-spectrum" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 40C18 40 24 30 31 25S40 15 44 12 48 4 50 4 53 8 56 12 62 20 69 25 82 40 100 40Z"/></svg>' +
+    `<i class="mls-l mls-sparks">${"<b></b>".repeat(9)}</i>`;
+  document.querySelectorAll(".ml-scene").forEach((x) => { x.innerHTML = SCENE; });
+  const HELP = {
+    glow: "Die Ränder von Seitenleiste, Inhalt und Player leuchten.", pulse: "Die ganze App hellt im Takt kurz auf.",
+    cover: "Das Cover atmet und bekommt einen Lichthof.", accent: "Play-Knopf und Fortschritt glühen.",
+    spectrum: "Eine Klangwelle steigt über der Player-Leiste auf.", field: "Licht steigt von unten auf, stärker beim Bass.",
+    sky: "Ruhiges Polarlicht am oberen Rand.", frame: "Eine feine Lichtkante läuft um das Fenster.",
+    edges: "Licht fällt von den Seiten herein.", sparks: "Kleine Funken steigen bei jedem Schlag auf.", mouse: "Ein weiches Licht folgt dem Mauszeiger.",
+  };
+  const MOODS = {
+    soft: { places: ["glow", "accent"], strength: 45 },
+    cinema: { places: ["field", "sky", "cover"], strength: 70 },
+    concert: { places: ["field", "spectrum", "sparks", "glow", "cover", "accent"], strength: 100 },
+    none: { places: [] },
+  };
+  const sameMood = (m) => m.places.length === cfg.places.length && m.places.every((x) => cfg.places.includes(x)) && (!m.strength || m.strength === cfg.strength);
+  function setCaption(place) {
+    if (!caption) return;
+    const name = place && studio.querySelector(`[data-ml-place="${place}"] [data-i18n]`)?.textContent;
+    caption.textContent = place ? `${name}: ${tr(HELP[place])}`
+      : cfg.places.length ? tr(hasMouse.matches ? "So leuchtet deine App gerade. Fahr über eine Kachel, um mehr zu erfahren." : "So leuchtet deine App gerade.") : tr("Kein Bereich gewählt – die App leuchtet gerade nicht.");
+  }
+
+  /* Solange die Einstellungen offen sind: mit Musik kommen die Werte aus
+     frame(), in der Pause aus einem ruhigen Ersatz-Takt. */
+  let studioTimer = 0;
+  function studioTick() {
+    studioTimer = 0;
+    studioShown = !!studio && studio.offsetParent !== null && !document.hidden;
+    if (!studioShown) return;
+    const live = enabled() && !el.classList.contains("idle");
+    if (!live) {
+      const now = performance.now(), beat = reduced.matches ? 0.4 : Math.pow(1 - (now % 600) / 600, 2);
+      const v = { "--ml": 0.35 + beat * 0.4, "--ml-hit": beat * 0.7, "--ml-b": 0.3 + beat * 0.6, "--ml-m": 0.4, "--ml-t": 0.3, "--ml-d": Math.sin(now / 2600), "--ml-h": cfg.color === "rainbow" ? (now / 60) % 360 : 0 };
+      for (const k in v) studio.style.setProperty(k, v[k].toFixed(2));
+    } else for (const k in written) if (k !== "--ml-s" && k !== "--ml-mouse") studio.style.setProperty(k, written[k]);
+    studio.style.setProperty("--ml-s", (cfg.strength / 100).toFixed(2));
+    studioTimer = setTimeout(studioTick, live ? 500 : 40);
+  }
+  if (studio) {
+    new IntersectionObserver(() => { clearTimeout(studioTimer); studioTick(); }).observe(studio);
+    studio.addEventListener("pointerover", (e) => setCaption(e.target.closest("[data-ml-place]")?.dataset.mlPlace));
+    studio.addEventListener("pointerleave", () => setCaption(null));
+    studio.addEventListener("focusin", (e) => setCaption(e.target.closest("[data-ml-place]")?.dataset.mlPlace));
+    studio.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-ml-mood]");
+      if (b) change(() => Object.assign(cfg, MOODS[b.dataset.mlMood], { places: PLACES.filter((x) => MOODS[b.dataset.mlMood].places.includes(x)) }));
+    });
+    document.addEventListener("i18n-changed", () => setCaption(null));
+  }
 
   function render() {
     if (toggle) {
       toggle.classList.toggle("active", cfg.on);
       toggle.setAttribute("aria-checked", String(cfg.on));
     }
-    if (emptyHint) emptyHint.hidden = !cfg.on || anyPlace();
+    if (studio) {
+      studio.dataset.color = cfg.color;
+      preview.dataset.on = cfg.places.filter((x) => x !== "mouse" || hasMouse.matches).join(" ");
+      studio.querySelectorAll("[data-ml-mood]").forEach((b) => b.setAttribute("aria-pressed", String(sameMood(MOODS[b.dataset.mlMood]))));
+      if (!studio.matches(":hover")) setCaption(null);
+    }
     if (placesBox) {
-      placesBox.dataset.color = cfg.color;
       placesBox.querySelectorAll("[data-ml-place]").forEach((b) => {
         b.setAttribute("aria-pressed", String(cfg.places.includes(b.dataset.mlPlace)));
       });

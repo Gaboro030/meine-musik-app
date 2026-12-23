@@ -46,7 +46,7 @@
     // Neue Blaetter ab 0.5.4 (Einschlaf-Timer, Klang, Tags, Wrapped, Theme-
     // Editor ...): jedes bringt seine eigene Schliessen-Funktion mit.
     [".reson-sheet:not(.hidden)", (el) => (el.__close ? el.__close() : el.classList.add("hidden"))],
-    ["#resonStage[open]", () => window.ResonStage.close()],
+    ["#resonStage[open]:not(.closing)", () => window.ResonStage.close()],
   ];
 
   const open = new Map(); // el -> release()

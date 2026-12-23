@@ -2786,7 +2786,15 @@ body.modal-scroll-lock { overflow: hidden; }
    --lyrics-veil ist dieselbe Farbe wie der Hintergrund hier, damit die
    Streifen nicht als dunklere Bänder auffallen. */
 .lyrics-overlay {
-  --lyrics-veil: #090909; /* deckend: sonst scheint die Startseite durch */
+  /* Deckend (sonst scheint die Startseite durch), leicht in der Coverfarbe.
+     Immer dunkel, auch im hellen Theme: die Schrift leuchtet weiss. */
+  --lyrics-veil: color-mix(in srgb, rgb(var(--dyn-c1, 40, 40, 46)) 13%, #0b0b0d);
+  --sp-bg: var(--lyrics-veil);
+  --sp-text: #ffffff;
+  --sp-muted: #b9b9c0;
+  --sp-muted-2: #8b8b94;
+  color: var(--sp-text);
+  color-scheme: dark;
   position: fixed;
   inset: 0;
   bottom: 90px;
@@ -2873,12 +2881,12 @@ body.modal-scroll-lock { overflow: hidden; }
 .lyrics-body-wrap::before {
   top: 0;
   height: 14%;
-  background: linear-gradient(180deg, var(--lyrics-veil) 0%, rgba(9, 9, 9, 0) 100%);
+  background: linear-gradient(180deg, var(--lyrics-veil), transparent);
 }
 .lyrics-body-wrap::after {
   bottom: 0;
   height: 20%;
-  background: linear-gradient(0deg, var(--lyrics-veil) 0%, rgba(9, 9, 9, 0) 100%);
+  background: linear-gradient(0deg, var(--lyrics-veil), transparent);
 }
 /* Ohne synchronen Text (statischer Fallback) gibt es keine Karaoke-
    Zeilen - dann auch keine Kantenblende, sonst ist der Anfang des
@@ -2966,14 +2974,30 @@ body.modal-scroll-lock { overflow: hidden; }
      davon, dauerhaft, plus 40 animierte beim Wechsel. Sichtbar waren die
      0,4 Pixel praktisch nicht; das Abdunkeln (opacity) macht den
      Unterschied zwischen aktiver und ruhender Zeile ohnehin allein. */
-  transition: transform 0.4s ease, opacity 0.4s ease;
-  opacity: 0.55;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+  opacity: calc(0.82 - var(--fern, 1) * 0.13);
   cursor: default;
+  text-wrap: balance;
 }
 .lyrics-line.active {
   opacity: 1;
   transform: scale(1.06);
+  contain: layout style; /* ohne paint: sonst ist der Schein abgeschnitten */
 }
+.lyrics-body.browsing .lyrics-line { opacity: 0.85; }
+.lyrics-art { display: none; }
+/* Instrumentale Pause: drei Punkte fuellen sich bis zum naechsten Einsatz */
+.lyrics-pause { display: flex; align-items: center; gap: 0.32em; min-height: 1.1em; }
+.lyrics-pause i {
+  width: 0.34em; height: 0.34em; border-radius: 50%; background: currentColor;
+  opacity: calc(22% + var(--wipe, 0%) * 0.78);
+}
+.active.lyrics-pause i, .current.lyrics-pause i { animation: lyrics-breathe 2.4s ease-in-out infinite; }
+.lyrics-pause i:nth-child(2) { animation-delay: 0.2s !important; }
+.lyrics-pause i:nth-child(3) { animation-delay: 0.4s !important; }
+@keyframes lyrics-breathe { 50% { transform: scale(1.28); } }
+@keyframes lyrics-leave { from { color: #ffffff; } }
+@media (prefers-reduced-motion: reduce) { .lyrics-pause i { animation: none !important; } }
 
 /* Karaoke wipe - PER WORD, not per line: each word gets its own base+fill
    pair, each with its OWN --wipe custom property, so the highlight moves
@@ -3003,7 +3027,10 @@ body.modal-scroll-lock { overflow: hidden; }
 }
 .lyrics-word-fill {
   position: absolute;
-  inset: 0;
+  /* Rand fuer den Schein, die Maske schneidet sonst direkt am Wort ab */
+  inset: -0.35em;
+  padding: 0.35em;
+  visibility: hidden;
   /* Clear white, not the theme accent - "leuchtet in klarem Weiß", not a
      colored bar. Was a double shadow (16px + 40px blur) too - on real
      devices the big 40px blur smeared across the whole line height into a
@@ -3012,9 +3039,14 @@ body.modal-scroll-lock { overflow: hidden; }
      the text itself glowing, not a bar behind it. */
   color: #ffffff;
   text-shadow: 0 0 6px color-mix(in srgb, var(--sp-text) 70%, transparent);
-  clip-path: inset(0 calc(100% - var(--wipe, 0%)) 0 0);
+  /* Weiche Kante statt harter Schnitt; die 30 % sind ihre Breite */
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(var(--wipe, 0%) * 1.3 - 30%), transparent calc(var(--wipe, 0%) * 1.3));
+  mask-image: linear-gradient(90deg, #000 calc(var(--wipe, 0%) * 1.3 - 30%), transparent calc(var(--wipe, 0%) * 1.3));
   pointer-events: none;
 }
+/* Masken kosten: nur in der gerade gesungenen Zeile */
+:is(.active, .current) .lyrics-word-fill { visibility: visible; }
+.leaving .lyrics-word-base { animation: lyrics-leave 0.7s ease-out; }
 
 .lyrics-line.sung .lyrics-word-base { color: var(--sp-muted); }
 .lyrics-word { cursor: pointer; }
@@ -4242,7 +4274,22 @@ body { font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiase
 .mood-card-chill { --mood: #6aa7c9; }
 .mood-card-workout { --mood: #cf7a5c; }
 .mood-card-party { --mood: #a88ac9; }
-.mood-card-title { font-weight: 650; letter-spacing: -0.01em; }
+.mood-card { position: relative; overflow: hidden; color: var(--sp-text); font: inherit; text-align: start; }
+.mood-card-title { font-size: 1.15rem; font-weight: 650; letter-spacing: -0.01em; }
+/* Cover-Faecher rechts, faltet sich beim Ueberfahren auf */
+.mood-card-fan { position: absolute; right: 26px; top: 50%; width: 74px; height: 74px; translate: 0 -38%; pointer-events: none; }
+.mood-card-fan img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 10px; box-shadow: 0 8px 18px -6px rgb(0 0 0 / 0.55); transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1); }
+.mood-card-fan img:nth-child(1) { transform: translateX(-30px) rotate(-11deg) scale(0.86); }
+.mood-card-fan img:nth-child(2) { transform: translateX(-12px) rotate(-3deg) scale(0.94); }
+.mood-card-fan img:nth-child(3) { transform: translateX(8px) rotate(6deg); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .mood-card:hover .mood-card-fan img:nth-child(1) { transform: translateX(-50px) rotate(-15deg) scale(0.9); }
+  .mood-card:hover .mood-card-fan img:nth-child(2) { transform: translateX(-20px) rotate(-4deg) scale(0.98); }
+  .mood-card:hover .mood-card-fan img:nth-child(3) { transform: translateX(12px) rotate(9deg) scale(1.04); }
+}
+.mood-card { container-type: inline-size; }
+@container (max-width: 230px) { .mood-card-fan { width: 52px; height: 52px; right: 14px; } }
+@container (max-width: 165px) { .mood-card-fan { opacity: 0.3; } }
 .mood-card-count { color: var(--sp-muted); opacity: 1; }
 
 /* --- Karten: leichtes Anheben statt Leuchten --- */

@@ -165,11 +165,16 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 280px;
-  height: 280px;
+  width: 340px;
+  height: 340px;
   border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--ml-c2) 60%, transparent), color-mix(in srgb, var(--ml-c1) 26%, transparent) 40%, transparent);
-  opacity: calc((0.22 + var(--ml) * 0.38 + var(--ml-hit) * 0.14) * var(--ml-s) * var(--ml-mouse));
+  /* Viele Stufen: faellt weich ab wie echtes Licht, ohne sichtbaren Rand.
+     Kraeftige Hauptfarbe, die aufgehellte wirkte auf Grau wie ein Fleck. */
+  background: radial-gradient(closest-side,
+    color-mix(in srgb, var(--ml-c1) 72%, transparent), color-mix(in srgb, var(--ml-c1) 50%, transparent) 16%,
+    color-mix(in srgb, var(--ml-c1) 26%, transparent) 36%, color-mix(in srgb, var(--ml-c1) 9%, transparent) 58%,
+    color-mix(in srgb, var(--ml-c1) 3%, transparent) 80%, transparent);
+  opacity: calc((0.3 + var(--ml) * 0.45 + var(--ml-hit) * 0.2) * var(--ml-s) * var(--ml-mouse));
   will-change: transform, opacity;
   transform: translate3d(-400px, -400px, 0);
 }
@@ -177,13 +182,19 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 120px;
-  height: 120px;
+  width: 260px;
+  height: 260px;
   border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--ml-c2) 70%, transparent);
+  /* Weiche Lichtwelle statt gezeichnetem Kreis */
+  background: radial-gradient(closest-side, transparent 52%, color-mix(in srgb, var(--ml-c1) 45%, transparent) 78%, transparent);
   opacity: 0;
   will-change: transform, opacity;
 }
+
+/* Dialog offen: Klangwelle und Funken liefen quer durch den Text, volles
+   Licht ueberstrahlte ihn. */
+body:has(.modal-overlay:not(.hidden), .reson-sheet) > .music-light.on { opacity: 0.55; }
+body:has(.modal-overlay:not(.hidden), .reson-sheet) > .music-light > .ml-fx { display: none; }
 
 /* Pause/Ende: weich ausklingen statt hart aus. */
 .music-light.idle .ml-f,
@@ -226,140 +237,108 @@
 }
 @keyframes ml-spin { to { rotate: 360deg; } }
 
-/* "Wo leuchtet es": Kacheln mit kleiner Vorschau der App */
-.ml-places {
-  --mp1: var(--sp-green);
-  --mp2: color-mix(in srgb, var(--sp-green) 62%, #ffffff);
-  --mp3: var(--mp1);
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  padding: 2px 0 14px;
+/* ---------- Lichtstudio: Vorschau, Schnellauswahl, Kacheln ----------
+   Die Szene rechnet mit denselben Werten (--ml, --ml-hit ...) wie das echte
+   Licht, music-light.js schreibt sie bei offenen Einstellungen auch hierher. */
+.ml-studio {
+  --ml: 0.5; --ml-hit: 0; --ml-b: 0.5; --ml-m: 0.4; --ml-t: 0.3; --ml-d: 0; --ml-h: 0; --ml-s: 0.7;
+  --c1: var(--sp-green);
+  --c2: color-mix(in srgb, var(--c1) 60%, #ffffff);
+  padding: 14px 0 4px;
 }
-.ml-places[data-color="cover"] {
-  --mp1: rgb(var(--dyn-c1, 230, 160, 90));
-  --mp2: color-mix(in srgb, rgb(var(--dyn-c1, 230, 160, 90)) 62%, #ffffff);
-  --mp3: var(--mp1);
+.ml-studio[data-color="cover"] { --c1: rgb(var(--dyn-c1, 230, 160, 90)); }
+.ml-studio[data-color="rainbow"] { --c1: #ff5277; }
+.ml-stage { border-radius: 18px; padding: 1px; background: linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.05)); }
+.ml-scene {
+  position: relative; display: block; overflow: hidden; isolation: isolate; container-type: size;
+  height: 66px; border-radius: 9px; background: #08080a;
 }
-.ml-places[data-color="rainbow"] { --mp1: #ff5277; --mp2: #ffb3c2; --mp3: #ff5277; }
-@media (hover: none), (pointer: coarse) {
-  .ml-places { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .ml-place[data-ml-place="mouse"] { display: none; }
+.ml-scene-big { height: clamp(170px, 30vw, 230px); border-radius: 17px; }
+.ml-studio[data-color="rainbow"] .ml-scene { filter: hue-rotate(calc(var(--ml-h) * 1deg)); }
+.mls-ui { position: absolute; inset: 5cqh; display: grid; grid-template: 1fr 17cqh / 19cqw 1fr; gap: 3cqh; }
+.mls-ui > i { position: relative; border-radius: 4cqh; background: #17171a; }
+.mls-side { background: linear-gradient(#ffffff2e, #ffffff2e) 22% 14% / 45% 4cqh, linear-gradient(#ffffff14, #ffffff14) 30% 34% / 62% 3cqh, linear-gradient(#ffffff14, #ffffff14) 30% 48% / 62% 3cqh, linear-gradient(#ffffff14, #ffffff14) 30% 62% / 62% 3cqh, #17171a !important; background-repeat: no-repeat !important; }
+.mls-main { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4cqh; padding: 20cqh 5cqh 14cqh; }
+.mls-main::before { content: ""; position: absolute; left: 5cqh; top: 7cqh; width: 24%; height: 5cqh; border-radius: 9px; background: #ffffff30; }
+.mls-main b { border-radius: 3cqh; background: #ffffff12; }
+.mls-main b:nth-child(1) { background: linear-gradient(135deg, #3b5f86, #24344f); }
+.mls-main b:nth-child(2) { background: linear-gradient(135deg, #6a4a86, #35264f); }
+.mls-main b:nth-child(3) { background: linear-gradient(135deg, #86604a, #4f3526); }
+.mls-main b:nth-child(4) { background: linear-gradient(135deg, #4a8672, #264f43); }
+.mls-bar { grid-column: 1 / -1; display: flex; align-items: center; gap: 4cqh; padding: 0 4cqh; }
+.mls-cover { width: 11cqh; height: 11cqh; border-radius: 2.4cqh; background: linear-gradient(135deg, var(--c2), var(--c1)); flex: none; }
+.mls-play { width: 9cqh; height: 9cqh; margin-left: 15cqw; border-radius: 50%; background: #fff; flex: none; }
+.mls-line { flex: 1; height: 2.4cqh; margin-right: 12cqw; border-radius: 9px; background: linear-gradient(90deg, var(--c1) 46%, #ffffff26 0); }
+/* Die Lichter: nur sichtbar, wenn sie in data-on stehen */
+.mls-l { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: 0; transition: opacity 380ms var(--ease-out, ease); }
+.ml-scene[data-on~="field"] .mls-field, .ml-scene[data-on~="sky"] .mls-sky, .ml-scene[data-on~="edges"] .mls-edges, .ml-scene[data-on~="frame"] .mls-frame,
+.ml-scene[data-on~="mouse"] .mls-mouse, .ml-scene[data-on~="spectrum"] .mls-spectrum, .ml-scene[data-on~="sparks"] .mls-sparks { opacity: calc((0.45 + var(--ml) * 0.55) * (0.35 + var(--ml-s) * 0.65)); }
+.mls-field { background: radial-gradient(ellipse 75% 85% at 50% 108%, var(--c1), color-mix(in srgb, var(--c1) 38%, transparent) 48%, transparent 78%); transform-origin: 50% 100%; transform: scaleY(calc(0.72 + var(--ml-b) * 0.4)); }
+.mls-sky { background: radial-gradient(ellipse 45% 62% at calc(28% + var(--ml-d) * 7%) -6%, var(--c1), transparent 72%), radial-gradient(ellipse 48% 55% at calc(74% - var(--ml-d) * 7%) -6%, color-mix(in srgb, var(--c2) 75%, transparent), transparent 72%); }
+.mls-edges { background: radial-gradient(ellipse 20% 75% at 0 55%, var(--c1), transparent 78%), radial-gradient(ellipse 20% 75% at 100% 55%, var(--c1), transparent 78%); }
+.mls-frame { border-radius: inherit; box-shadow: inset 0 0 0 1.5px var(--c2), inset 0 0 14cqh -3cqh var(--c1); -webkit-mask: linear-gradient(transparent -30%, #000 90%); mask: linear-gradient(transparent -30%, #000 90%); }
+.mls-pulse { background: var(--c1); transition: none; }
+.ml-scene[data-on~="pulse"] .mls-pulse { opacity: calc((0.05 + var(--ml) * 0.08 + var(--ml-hit) * 0.3) * (0.35 + var(--ml-s) * 0.65)); }
+.mls-mouse { background: radial-gradient(circle 34cqh at calc(64% + var(--ml-d) * 5%) 42%, color-mix(in srgb, var(--c1) 90%, transparent), color-mix(in srgb, var(--c1) 34%, transparent) 40%, transparent); }
+.mls-mouse::after {
+  content: ""; position: absolute; left: calc(64% + var(--ml-d) * 5%); top: 42%; width: 9cqh; height: 12cqh; min-width: 8px; min-height: 11px;
+  background: #fff; clip-path: polygon(0 0, 100% 62%, 56% 66%, 34% 100%);
 }
-@media (max-width: 460px) {
-  .ml-places { gap: 8px; }
+.mls-spectrum { inset: auto 12% 21cqh !important; width: 76%; height: 46cqh; transform-origin: 50% 100%; transform: scaleY(calc(0.35 + var(--ml) * 0.5 + var(--ml-hit) * 0.25)); overflow: visible; }
+.mls-spectrum path { fill: color-mix(in srgb, var(--c1) 55%, transparent); stroke: var(--c2); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.mls-sparks b { position: absolute; bottom: 24cqh; left: calc(14% + var(--n) * 9%); width: 2.6cqh; height: 2.6cqh; min-width: 2px; min-height: 2px; border-radius: 50%; background: var(--c2); box-shadow: 0 0 4cqh var(--c1); animation: mls-rise calc(2.1s + var(--n) * 0.13s) calc(var(--n) * -0.61s) linear infinite paused; opacity: 0; }
+.ml-scene[data-on~="sparks"]:is(.ml-scene-big, .ml-place:hover *, .ml-place[aria-pressed="true"] *) .mls-sparks b { animation-play-state: running; }
+.mls-sparks b:nth-child(1) { --n: 0; } .mls-sparks b:nth-child(2) { --n: 1; } .mls-sparks b:nth-child(3) { --n: 2; } .mls-sparks b:nth-child(4) { --n: 3; } .mls-sparks b:nth-child(5) { --n: 4; } .mls-sparks b:nth-child(6) { --n: 5; } .mls-sparks b:nth-child(7) { --n: 6; } .mls-sparks b:nth-child(8) { --n: 7; } .mls-sparks b:nth-child(9) { --n: 8; } 
+@keyframes mls-rise { from { transform: none; opacity: 0; } 18% { opacity: 1; } to { transform: translate(3cqw, -62cqh); opacity: 0; } }
+/* App leuchtet selbst: Flaechen, Cover, Akzent */
+.ml-scene[data-on~="glow"] .mls-ui > i {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c2) calc(35% + var(--ml) * 60%), transparent), inset 0 0 12cqh -2cqh color-mix(in srgb, var(--c1) calc(30% + var(--ml) * 65%), transparent), 0 0 8cqh -2cqh color-mix(in srgb, var(--c1) calc(20% + var(--ml) * 60%), transparent);
 }
+.ml-scene[data-on~="cover"] .mls-cover { box-shadow: 0 0 calc(5cqh + var(--ml-hit) * 9cqh) 1cqh var(--c1); transform: scale(calc(1.05 + var(--ml-hit) * 0.22)); }
+.ml-scene[data-on~="accent"] .mls-play { box-shadow: 0 0 calc(3cqh + var(--ml) * 9cqh) 0.6cqh var(--c1); }
+.ml-scene[data-on~="accent"] .mls-line { box-shadow: 0 0 calc(2cqh + var(--ml) * 6cqh) var(--c1); }
+/* In den Kacheln den betroffenen Teil hervorheben: sonst ist er zu klein */
+.ml-place .ml-scene[data-on="cover"] .mls-cover { width: 34cqh; height: 34cqh; position: absolute; left: 3cqw; bottom: 0; border-radius: 6cqh; }
+.ml-place .ml-scene[data-on="accent"] .mls-play { width: 20cqh; height: 20cqh; margin-left: 24cqw; }
+.ml-place .ml-scene[data-on="accent"] .mls-line { height: 6cqh; }
+.ml-place .ml-scene[data-on="accent"] .mls-cover { display: none; }
 
+.ml-caption { margin: 12px 2px 14px; min-height: 2.7em; color: var(--sp-muted); font-size: 0.84rem; line-height: 1.35; }
+.ml-moods { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.ml-mood {
+  min-height: 36px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 0.82rem; font-weight: 650; cursor: pointer; color: var(--sp-text);
+  background: color-mix(in srgb, var(--sp-text) 5%, transparent); border: 1px solid color-mix(in srgb, var(--sp-text) 11%, transparent);
+  transition: background-color 180ms ease, border-color 180ms ease, scale 160ms var(--ease-out, ease);
+}
+.ml-mood:hover { background: color-mix(in srgb, var(--sp-text) 10%, transparent); }
+.ml-mood:active { scale: 0.96; }
+.ml-mood[aria-pressed="true"] { background: var(--sp-text); color: var(--sp-bg); border-color: transparent; }
+.ml-mood:focus-visible, .ml-place:focus-visible { outline: 2px solid var(--sp-green); outline-offset: 2px; }
+
+.ml-places { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding-bottom: 14px; }
+.ml-place[data-ml-place="spectrum"] { grid-column: span 2; }
 .ml-place {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 7px 7px 9px;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--sp-text) 4%, transparent);
-  border: 1px solid color-mix(in srgb, var(--sp-text) 9%, transparent);
-  color: var(--sp-muted);
-  font: inherit;
-  font-size: 0.8rem;
-  font-weight: 700;
-  text-align: center;
-  cursor: pointer;
-  min-width: 0;
-  transition: transform var(--dur-fast, 120ms) var(--ease-out, ease), border-color var(--dur-base, 220ms) var(--ease-out, ease),
-    background-color var(--dur-base, 220ms) var(--ease-out, ease), color var(--dur-base, 220ms) var(--ease-out, ease),
-    box-shadow var(--dur-base, 220ms) var(--ease-out, ease);
+  display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: 6px 6px 10px; border-radius: 15px; cursor: pointer;
+  font: inherit; font-size: 0.82rem; font-weight: 650; color: var(--sp-muted);
+  background: color-mix(in srgb, var(--sp-text) 4%, transparent); border: 1px solid color-mix(in srgb, var(--sp-text) 8%, transparent);
+  transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease, translate 220ms var(--ease-out, ease), scale 160ms var(--ease-out, ease);
 }
-.ml-place:hover { background: color-mix(in srgb, var(--sp-text) 7%, transparent); color: var(--sp-text); transform: translateY(-1px); }
-.ml-place:active { transform: scale(0.97); }
-.ml-place:focus-visible { outline: 2px solid var(--sp-green); outline-offset: 2px; }
-.ml-place[aria-pressed="true"] {
-  color: var(--sp-text);
-  border-color: color-mix(in srgb, var(--sp-green) 60%, transparent);
-  background: color-mix(in srgb, var(--sp-green) 10%, transparent);
-  box-shadow: 0 6px 18px -10px color-mix(in srgb, var(--sp-green) 70%, transparent);
-}
-.ml-place-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Haken oben rechts */
-.ml-place-check {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  z-index: 1;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--sp-green);
-  color: var(--sp-on-accent);
-  transform: scale(0);
-  opacity: 0;
-  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 160ms var(--ease-out, ease);
-}
-.ml-place-check svg { width: 11px; height: 11px; }
-.ml-place[aria-pressed="true"] .ml-place-check { transform: scale(1); opacity: 1; }
-
-/* Mini-App: dunkler Bildschirm mit angedeuteter Seitenleiste und Zeilen */
-.ml-mini {
-  position: relative;
-  height: 54px;
-  border-radius: 9px;
-  overflow: hidden;
-  isolation: isolate;
-  background:
-    linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 24%, transparent 24%),
-    repeating-linear-gradient(180deg, transparent 0 9px, rgb(255 255 255 / 0.06) 9px 12px) 30% 10px / 60% 34px no-repeat,
-    #0d0d10;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
-}
-.ml-mini::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  mix-blend-mode: screen;
-  opacity: 0.4;
-  transition: opacity var(--dur-slow, 380ms) var(--ease-out, ease);
-}
-.ml-place[aria-pressed="true"] .ml-mini::after { opacity: 1; }
-@media (prefers-reduced-motion: no-preference) {
-  .ml-place[aria-pressed="true"] .ml-mini::after { animation: ml-mini-pulse 1.6s ease-in-out infinite alternate; }
-}
-@keyframes ml-mini-pulse { from { opacity: 0.7; } to { opacity: 1; } }
-
-.ml-place[data-ml-place="field"] .ml-mini::after {
-  background:
-    radial-gradient(ellipse 80% 70% at 50% 120%, var(--mp1), color-mix(in srgb, var(--mp1) 30%, transparent) 55%, transparent 80%),
-    radial-gradient(ellipse 60% 40% at 50% -10%, color-mix(in srgb, var(--mp2) 35%, transparent), transparent 80%);
-}
-.ml-place[data-ml-place="sky"] .ml-mini::after {
-  background:
-    radial-gradient(ellipse 55% 70% at 25% -15%, color-mix(in srgb, var(--mp1) 85%, transparent), transparent 70%),
-    radial-gradient(ellipse 55% 70% at 75% -15%, color-mix(in srgb, var(--mp1) 70%, transparent), transparent 70%),
-    radial-gradient(ellipse 35% 45% at 50% -10%, color-mix(in srgb, var(--mp2) 55%, transparent), transparent 70%);
-}
-.ml-place[data-ml-place="edges"] .ml-mini::after {
-  background:
-    radial-gradient(ellipse 22% 70% at 0% 60%, var(--mp1), transparent 80%),
-    radial-gradient(ellipse 22% 70% at 100% 60%, var(--mp1), transparent 80%),
-    radial-gradient(ellipse 45% 40% at 50% 100%, color-mix(in srgb, var(--mp2) 70%, transparent), transparent 80%);
-}
-.ml-place[data-ml-place="mouse"] .ml-mini::after {
-  background:
-    radial-gradient(circle at 58% 52%, color-mix(in srgb, var(--mp2) 70%, transparent), color-mix(in srgb, var(--mp1) 30%, transparent) 16%, transparent 34%);
-}
-/* Zeiger in der Mouse-Kachel */
-.ml-mini-cursor {
-  position: absolute;
-  left: 57%;
-  top: 48%;
-  z-index: 1;
-  width: 13px;
-  height: 13px;
-  color: #fff;
-  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.6));
-}
+.ml-place .ml-scene { opacity: 0.62; transition: opacity 260ms ease; }
+:root[data-scheme="light"] .ml-place .ml-scene { opacity: 0.85; }
+.ml-place:hover { color: var(--sp-text); translate: 0 -2px; }
+.ml-place:hover .ml-scene, .ml-place[aria-pressed="true"] .ml-scene { opacity: 1; }
+.ml-place:active { scale: 0.97; }
+.ml-place[aria-pressed="true"] { color: var(--sp-text); border-color: color-mix(in srgb, var(--sp-green) 65%, transparent); background: color-mix(in srgb, var(--sp-green) 9%, transparent); }
+.ml-place-name { display: flex; align-items: center; gap: 7px; padding-inline: 5px; }
+.ml-place-name > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Echter Schalterzustand neben dem Namen statt Haken ueber dem Bild */
+.ml-place-check { position: relative; width: 16px; height: 16px; flex: none; box-sizing: border-box; border-radius: 5px; border: 1.5px solid color-mix(in srgb, var(--sp-text) 32%, transparent); transition: background-color 180ms ease, border-color 180ms ease; }
+.ml-place-check::after { content: ""; position: absolute; left: 3.5px; top: 0.5px; width: 4px; height: 7.5px; border: solid var(--sp-on-accent, #111); border-width: 0 2px 2px 0; rotate: 42deg; scale: 0; transition: scale 260ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.ml-place[aria-pressed="true"] .ml-place-check { background: var(--sp-green); border-color: var(--sp-green); }
+.ml-place[aria-pressed="true"] .ml-place-check::after { scale: 1; }
+@media (hover: none), (pointer: coarse) { .ml-place[data-ml-place="mouse"] { display: none; } .ml-places { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ml-place[data-ml-place="spectrum"] { grid-column: auto; } }
+@media (max-width: 620px) { .ml-places { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ml-scene-big { height: 150px; } }
+@media (prefers-reduced-motion: reduce) { .mls-sparks b { animation: none; opacity: 0.7; } }
 
 /* ===== Rahmen, Spektrum, Glimmer ===== */
 .music-light.show-frame > .ml-frame,
@@ -404,7 +383,6 @@
 .lyrics-line.active.ml-lyric {
   /* ohne "paint": sonst schnitte die Zeile ihren eigenen Schein oben/unten ab */
   contain: layout style;
-  transition: transform 0.4s ease, opacity 0.4s ease;
 }
 .lyrics-line.active.ml-lyric .lyrics-word-base,
 .lyrics-line.active.ml-lyric:not(:has(.lyrics-word)) {
@@ -418,42 +396,6 @@
 }
 @media (prefers-reduced-motion: reduce) {
 }
-
-/* ===== Mini-Vorschauen der neuen Kacheln ===== */
-.ml-mini-frame {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  border-radius: 9px;
-  padding: 1px;
-  background: linear-gradient(to top, var(--mp2), color-mix(in srgb, var(--mp1) 70%, transparent) 35%, color-mix(in srgb, var(--mp1) 15%, transparent));
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  opacity: 0.45;
-  transition: opacity var(--dur-slow, 380ms) var(--ease-out, ease);
-}
-.ml-place[data-ml-place="frame"] .ml-mini::after {
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--mp1) 30%, transparent), transparent 14%, transparent 86%, color-mix(in srgb, var(--mp1) 30%, transparent)),
-    linear-gradient(0deg, color-mix(in srgb, var(--mp1) 45%, transparent), transparent 30%);
-}
-.ml-place[aria-pressed="true"] .ml-mini-frame { opacity: 1; }
-.ml-mini-art { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0.5; transition: opacity var(--dur-slow, 380ms) var(--ease-out, ease); }
-.ml-place[aria-pressed="true"] .ml-mini-art { opacity: 1; }
-.ml-art-wave { fill: color-mix(in srgb, var(--mp1) 45%, transparent); stroke: var(--mp2); stroke-width: 1.2; stroke-linejoin: round; }
-.ml-art-bar { fill: rgb(255 255 255 / 0.08); }
-.ml-art-dot1 { fill: var(--mp1); }
-.ml-art-dot2 { fill: var(--mp2); }
-.ml-art-dot3 { fill: var(--mp3); }
-@media (prefers-reduced-motion: no-preference) {
-  .ml-place[aria-pressed="true"][data-ml-place="spectrum"] .ml-art-wave { animation: ml-mini-spec 0.9s ease-in-out infinite alternate; transform-origin: 50% 46px; transform-box: view-box; }
-  .ml-place[aria-pressed="true"][data-ml-place="sparks"] .ml-mini-art circle { animation: ml-mini-rise 3.2s linear infinite; }
-  .ml-place[aria-pressed="true"][data-ml-place="sparks"] .ml-mini-art circle:nth-child(2n) { animation-delay: -1.1s; }
-  .ml-place[aria-pressed="true"][data-ml-place="sparks"] .ml-mini-art circle:nth-child(3n) { animation-delay: -2.2s; }
-}
-@keyframes ml-mini-spec { from { transform: scaleY(0.6); } to { transform: scaleY(1); } }
-@keyframes ml-mini-rise { from { transform: translateY(6px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(-10px); opacity: 0; } }
 
 /* ===== Die App leuchtet selbst: Flaechen, Puls, Cover, Akzent ===== */
 .music-light.show-pulse > .ml-pulse,
@@ -513,62 +455,3 @@
   color: var(--sp-muted);
   padding: 6px 2px 0;
 }
-.ml-places-empty {
-  margin: -6px 0 12px;
-  font-size: 12.5px;
-  color: var(--sp-muted);
-}
-.ml-places-empty[hidden] { display: none; }
-/* Mini-Vorschauen der neuen Kacheln */
-.ml-place[data-ml-place="glow"] .ml-mini::after {
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--mp2), inset 0 0 16px -2px var(--mp1);
-}
-.ml-place[data-ml-place="pulse"] .ml-mini::after { background: color-mix(in srgb, var(--mp1) 45%, transparent); }
-.ml-place[data-ml-place="cover"] .ml-mini::after {
-  background: radial-gradient(circle at 22% 74%, var(--mp1), color-mix(in srgb, var(--mp1) 30%, transparent) 18%, transparent 34%);
-}
-.ml-mini-cover {
-  position: absolute;
-  left: calc(22% - 7px);
-  top: calc(74% - 7px);
-  z-index: 1;
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  background: linear-gradient(135deg, var(--mp2), var(--mp1));
-}
-.ml-place[data-ml-place="accent"] .ml-mini::after { background: none; }
-.ml-mini-accent {
-  position: absolute;
-  inset: auto 14% 9px 14%;
-  z-index: 1;
-  height: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ml-mini-accent::before {
-  content: "";
-  flex: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 10px var(--mp1);
-}
-.ml-mini-accent::after {
-  content: "";
-  flex: 1;
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--mp1) 55%, rgb(255 255 255 / 0.15) 55%);
-  box-shadow: 0 0 8px var(--mp1);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .ml-place[aria-pressed="true"][data-ml-place="pulse"] .ml-mini::after { animation: ml-mini-beat 0.5s ease-out infinite; }
-  .ml-place[aria-pressed="true"][data-ml-place="cover"] .ml-mini-cover { animation: ml-mini-cover 0.5s ease-out infinite; }
-  .ml-place[aria-pressed="true"][data-ml-place="accent"] .ml-mini-accent { animation: ml-mini-pulse 0.5s ease-in-out infinite alternate; }
-}
-@keyframes ml-mini-beat { from { opacity: 1; } to { opacity: 0.25; } }
-@keyframes ml-mini-cover { from { transform: scale(1.18); } to { transform: scale(1); } }
