@@ -518,7 +518,7 @@ function renderRecommendations(recs) {
     // scrollt, und das Dekodieren neben dem Hauptthread laufen lassen.
     img.loading = "lazy";
     img.decoding = "async";
-    img.src = rec.cover || PLACEHOLDER_COVER;
+    img.src = kartenBild(rec.cover) || PLACEHOLDER_COVER;
     img.alt = "";
     coverWrap.appendChild(img);
 

@@ -82,6 +82,27 @@ pub fn trim_memory(app: &AppHandle) {
     });
 }
 
+/// Auch bei sichtbarem Fenster gelegentlich aufraeumen: allein vom Start bleiben
+/// rund 50 MB liegen, die Edge sonst erst bei Speichermangel freigibt. Die
+/// Oberflaeche bleibt dabei sichtbar und laeuft weiter (anders als trim_memory).
+#[cfg(target_os = "windows")]
+fn trim_regularly(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let secs = std::time::Duration::from_secs;
+        tokio::time::sleep(secs(15)).await;
+        loop {
+            if !HIDDEN.load(Ordering::Relaxed) {
+                webview_state(&app, true, true);
+                tokio::time::sleep(secs(3)).await;
+                let hidden = HIDDEN.load(Ordering::Relaxed);
+                webview_state(&app, !hidden, hidden);
+            }
+            tokio::time::sleep(secs(300)).await;
+        }
+    });
+}
+
 static HIDDEN: AtomicBool = AtomicBool::new(false);
 
 fn webview_state(app: &AppHandle, visible: bool, low: bool) {
@@ -131,6 +152,8 @@ fn toggle_main(app: &AppHandle) {
 
 /// Wird in lib.rs im setup() aufgerufen.
 pub fn setup(app: &tauri::App) -> tauri::Result<()> {
+    #[cfg(target_os = "windows")]
+    trim_regularly(app.handle());
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 

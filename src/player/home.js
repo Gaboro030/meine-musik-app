@@ -448,8 +448,8 @@ function renderDailyMix() {
 function fmtListenTime(totalSeconds) {
   const h = Math.floor(totalSeconds / 3600);
   const m = Math.floor((totalSeconds % 3600) / 60);
-  if (h > 0) return `${h}h ${m}min`;
-  return `${m}min`;
+  if (h > 0) return `${h} h ${m} min`;
+  return `${m} min`;
 }
 
 function findTrackByPlayCountKey(key) {
@@ -738,7 +738,7 @@ function buildDiscoverCard(rec) {
   img.className = "card-cover";
   img.loading = "lazy";
   img.decoding = "async";
-  img.src = rec.cover || PLACEHOLDER_COVER;
+  img.src = kartenBild(rec.cover) || PLACEHOLDER_COVER;
   img.alt = "";
   const dlBtn = document.createElement("button");
   dlBtn.className = "card-download-btn";

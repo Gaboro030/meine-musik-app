@@ -272,32 +272,28 @@
 
         <div id="healthView" class="view-section hidden">
           <h1 class="library-heading" data-i18n="Health-Check">Health-Check</h1>
-          <div class="card-sub" style="padding: 0 0 16px;" data-i18n="Prüft die Bibliothek auf verwaiste Sidecar-Dateien (Cover/Album/ Interpret-Sidecars ohne zugehörigen Track) und kaputte Papierkorb-Einträge (Datei fehlt, Wiederherstellen würde scheitern).">
-            Prüft die Bibliothek auf verwaiste Sidecar-Dateien (Cover/Album/
-            Interpret-Sidecars ohne zugehörigen Track) und kaputte
-            Papierkorb-Einträge (Datei fehlt, Wiederherstellen würde
-            scheitern).
+          <div class="health-first-section">
+            <h2 class="stats-section-heading" data-i18n="Bibliothek aufräumen">Bibliothek aufräumen</h2>
+            <div class="card-sub" style="padding: 0 0 16px;" data-i18n="Findet Titel mit Zusätzen wie „(Official Video)“, fehlende Interpreten und fehlende Cover. Du bestätigst jede Änderung.">Findet Titel mit Zusätzen wie „(Official Video)“, fehlende Interpreten und fehlende Cover. Du bestätigst jede Änderung.</div>
+            <div class="health-actions">
+              <button type="button" class="btn-secondary" data-aufraeumen data-icon="brush"><span data-i18n="Vorschläge ansehen">Vorschläge ansehen</span></button>
+            </div>
           </div>
+
+          <h2 class="stats-section-heading" data-i18n="Übrig gebliebene Dateien">Übrig gebliebene Dateien</h2>
+          <div class="card-sub" style="padding: 0 0 16px;" data-i18n="Sucht übrig gebliebene Dateien ohne Song (Cover, Songtexte) und Papierkorb-Einträge, deren Datei fehlt.">Sucht übrig gebliebene Dateien ohne Song (Cover, Songtexte) und Papierkorb-Einträge, deren Datei fehlt.</div>
           <div class="health-actions">
             <button type="button" id="healthScanBtn" class="btn-secondary" data-icon="search"><span data-i18n="Erneut scannen">Erneut scannen</span></button>
             <button type="button" id="healthCleanupBtn" class="btn-secondary" disabled data-icon="brush"><span data-i18n="Alles bereinigen">Alles bereinigen</span></button>
           </div>
           <div id="healthOk" class="card-sub hidden" style="padding: 20px 0;" data-i18n="Alles sauber - nichts gefunden.">Alles sauber - nichts gefunden.</div>
           <div id="healthOrphansSection" class="hidden">
-            <h2 class="stats-section-heading" data-i18n="Verwaiste Sidecar-Dateien">Verwaiste Sidecar-Dateien</h2>
+            <h2 class="stats-section-heading" data-i18n="Dateien ohne Song">Dateien ohne Song</h2>
             <div id="healthOrphansList" class="stats-list"></div>
           </div>
           <div id="healthTrashSection" class="hidden">
             <h2 class="stats-section-heading" data-i18n="Kaputte Papierkorb-Einträge">Kaputte Papierkorb-Einträge</h2>
             <div id="healthTrashList" class="stats-list"></div>
-          </div>
-
-          <div class="health-silence-section">
-            <h2 class="stats-section-heading" data-i18n="Bibliothek aufräumen">Bibliothek aufräumen</h2>
-            <div class="card-sub" style="padding: 0 0 16px;" data-i18n="Findet Titel mit Zusätzen wie „(Official Video)“, fehlende Interpreten und fehlende Cover. Du bestätigst jede Änderung.">Findet Titel mit Zusätzen wie „(Official Video)“, fehlende Interpreten und fehlende Cover. Du bestätigst jede Änderung.</div>
-            <div class="health-actions">
-              <button type="button" class="btn-secondary" data-aufraeumen data-icon="brush"><span data-i18n="Vorschläge ansehen">Vorschläge ansehen</span></button>
-            </div>
           </div>
 
           <div class="health-silence-section">

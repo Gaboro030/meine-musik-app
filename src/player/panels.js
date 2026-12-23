@@ -21,7 +21,7 @@ function openDownloaderOverlay() {
   // Am PC ersetzt es den Inhalt (Home/Bibliothek ...), die Seitenleiste
   // bleibt bedienbar. Am Handy fuellt es den Schirm.
   document.body.classList.add("downloader-open");
-  document.querySelectorAll(".nav-item[data-view]").forEach((el) => el.classList.remove("active"));
+  document.querySelectorAll(".nav-item[data-view], #qrToggleBtn, #syncToggleBtn").forEach((el) => el.classList.remove("active"));
   recordNav("downloader");
   if (isMobileLayout()) document.body.classList.add("modal-scroll-lock");
   setDownloaderTriggersActive(true);
@@ -48,6 +48,8 @@ function closeDownloaderOverlay(opts) {
   downloaderOverlay.classList.add("hidden");
   document.body.classList.remove("modal-scroll-lock", "downloader-open");
   document.querySelectorAll(".nav-item[data-view]").forEach((el) => el.classList.toggle("active", el.dataset.view === currentView));
+  qrToggleBtn.classList.toggle("active", currentView === "friends");
+  document.getElementById("syncToggleBtn")?.classList.toggle("active", currentView === "devices");
   setDownloaderTriggersActive(false);
   placeNavIndicator();
   // Der Rahmen bleibt geladen (Suchergebnisse und laufende Downloads

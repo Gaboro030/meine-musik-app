@@ -608,6 +608,15 @@ function clearResumePosition(playlistName, file) {
   localStorage.setItem(RESUME_KEY, JSON.stringify(map));
 }
 
+/* ===== Vorschaubilder =====
+   YouTube liefert 1280x720/720x404, die Karten zeigen rund 150 Pixel:
+   entpackt sind das 1,1 MB je Bild statt 0,2. Bei hoher Pixeldichte (Handy,
+   Windows-Skalierung) bleibt das grosse Bild, sonst waere es unscharf. */
+function kartenBild(url) {
+  if (!url || devicePixelRatio > 1.25) return url;
+  return url.replace(/^(https:\/\/i\d*\.ytimg\.com\/vi\/[\w-]+)\/(?:hq720|maxresdefault|sddefault|hqdefault)\.jpg.*$/, "$1/mqdefault.jpg");
+}
+
 /* ===== Helpers ===== */
 function fmtTime(sec) {
   if (!isFinite(sec) || sec < 0) sec = 0;

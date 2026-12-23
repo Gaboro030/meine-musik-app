@@ -30,6 +30,11 @@
     "Verlauf": "History",
     "Verlauf löschen": "Clear history",
 
+    // ----- v0.6.1.3 -----
+    "Übrig gebliebene Dateien": "Leftover files",
+    "Sucht übrig gebliebene Dateien ohne Song (Cover, Songtexte) und Papierkorb-Einträge, deren Datei fehlt.": "Finds leftover files without a song (covers, lyrics) and trash entries whose file is missing.",
+    "Dateien ohne Song": "Files without a song",
+
     // ----- v0.6.1.2 -----
     "Playlist per Satz": "Playlist from a sentence",
     "Beschreib deine Playlist": "Describe your playlist",

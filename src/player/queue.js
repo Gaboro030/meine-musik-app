@@ -235,12 +235,16 @@ function similarTracks(maxCount) {
   const artist = nowPlayingMeta.artist.trim().toLowerCase();
   if (!artist) return [];
   const out = [];
+  // Nach Titel statt Datei: derselbe Song liegt oft in zwei Playlists. Was
+  // laeuft oder gleich ohnehin drankommt, ist kein Vorschlag.
+  const key = (x) => `${x.title}|${x.artist}`.toLowerCase();
+  const seen = new Set([nowPlayingMeta, ...userQueue, ...upcomingPlaylistTracks(50)].map(key));
   for (const pl of library) {
     for (let trackIdx = 0; trackIdx < pl.tracks.length; trackIdx++) {
       if (out.length >= maxCount) return out;
       const t = pl.tracks[trackIdx];
-      if ((t.artist || "").trim().toLowerCase() !== artist) continue;
-      if (pl.name === nowPlayingMeta.playlist && t.file === nowPlayingMeta.file) continue;
+      if ((t.artist || "").trim().toLowerCase() !== artist || seen.has(key(t))) continue;
+      seen.add(key(t));
       const plIdx = library.indexOf(pl);
       out.push({ track: t, plIdx, trackIdx });
     }
