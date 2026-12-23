@@ -308,7 +308,8 @@
   background:
     radial-gradient(90% 130% at 50% 120%, color-mix(in srgb, var(--pb-accent) 22%, transparent), transparent 70%),
     linear-gradient(color-mix(in srgb, var(--sp-text) 7%, transparent) 0 0),
-    var(--sp-bg);
+    linear-gradient(var(--sp-bg) 0 0),
+    Canvas; /* Glas-Themes: --sp-bg ist durchsichtig, Kacheln schienen durch */
   border: 1px solid color-mix(in srgb, var(--sp-text) 9%, transparent);
   box-shadow: 0 18px 30px -22px rgb(0 0 0 / 0.8);
 }
