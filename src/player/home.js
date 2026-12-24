@@ -94,6 +94,7 @@ function resyncAfterLibraryRefresh() {
 async function loadLibrary() {
   await refreshLibrary();
   showView("home");
+  restoreSession();
   // Songtexte der GESAMTEN Bibliothek im Hintergrund vorladen (Rust-Datei-
   // Cache macht das ab dem zweiten App-Start netzwerkfrei und praktisch
   // kostenlos) - Lyrics sind dann überall sofort da, nicht erst nach dem

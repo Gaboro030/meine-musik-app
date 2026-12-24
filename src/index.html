@@ -711,6 +711,31 @@
               </div>
             </div>
           </div>
+          <div class="settings-group fps-settings" id="fpsSettings">
+            <div id="fpsMain">
+            <div class="fps-head">
+              <div>
+                <div class="settings-row-label" data-i18n="Bildrate (FPS)">Bildrate (FPS)</div>
+                <div class="settings-row-desc" data-i18n="Wie flüssig sich Musiklicht, Songtext und Fortschritt bewegen. Mehr FPS brauchen mehr Leistung.">Wie flüssig sich Musiklicht, Songtext und Fortschritt bewegen. Mehr FPS brauchen mehr Leistung.</div>
+              </div>
+              <label class="fps-value"><input type="number" id="fpsNumber" inputmode="numeric" min="5" max="999" step="1" data-i18n-aria-label="Bildrate (FPS)" aria-label="Bildrate (FPS)" /><span>FPS</span></label>
+            </div>
+            <input type="range" id="fpsSlider" class="fps-slider" min="5" max="61" step="1" value="30" data-i18n-aria-label="Bildrate (FPS)" aria-label="Bildrate (FPS)" />
+            <div class="fps-marks"></div>
+            </div>
+            <div class="fps-demo" aria-hidden="true"><span class="fps-lane"><i class="fps-ball"></i></span><span class="fps-live"></span></div>
+            <div id="fpsBack" class="fps-back" data-desktop-only>
+            <div class="fps-head">
+              <div>
+                <div class="settings-row-label" data-i18n="Wenn ein anderes Programm vorn ist">Wenn ein anderes Programm vorn ist</div>
+                <div class="settings-row-desc" data-i18n="Zum Beispiel für den Songtext auf dem zweiten Monitor. Niedrig lassen, wenn du nebenbei spielst.">Zum Beispiel für den Songtext auf dem zweiten Monitor. Niedrig lassen, wenn du nebenbei spielst.</div>
+              </div>
+              <label class="fps-value"><input type="number" inputmode="numeric" min="5" max="999" step="1" data-i18n-aria-label="Bildrate im Hintergrund" aria-label="Bildrate im Hintergrund" /><span>FPS</span></label>
+            </div>
+            <input type="range" class="fps-slider" min="5" max="61" step="1" value="15" data-i18n-aria-label="Bildrate im Hintergrund" aria-label="Bildrate im Hintergrund" />
+            <div class="fps-marks"></div>
+            </div>
+          </div>
           <div class="settings-group">
             <div class="settings-row">
               <div>
@@ -1993,6 +2018,7 @@
   <script src="player/library.js"></script>
   <script src="player/playback.js"></script>
   <script src="player/queue.js"></script>
+  <script src="player/fps.js"></script>
   <script src="player/progress.js"></script>
   <script src="player/import.js"></script>
   <script src="player/audio.js"></script>
@@ -2032,6 +2058,11 @@
   <script src="satz-playlist.js"></script>
   <script src="aufraeumen.js"></script>
   <script src="wrapped.js"></script>
+  <script src="songless-artists.js"></script>
+  <script src="quiz-rules.js"></script>
+  <script src="quiz-songs.js"></script>
+  <script src="quiz.js"></script>
+  <script src="remote.js"></script>
   <script src="shared.js"></script>
   <script src="party-rtc.js"></script>
   <script src="party-guest.js"></script>

@@ -57,6 +57,9 @@ mod lyrics;
 mod nowplaying;
 mod party;
 mod playlist;
+mod quiz;
+mod remote;
+mod songless;
 mod spotifysync;
 mod sync;
 mod syncplan;
@@ -180,7 +183,20 @@ pub fn run() {
             let hub = party::Hub::new(root);
             hub.set_app(handle.clone());
             app.manage(hub.clone());
-            tauri::async_runtime::spawn(party::run_server(hub));
+            // Fernbedienung und Musik-Quiz laufen auf demselben Server.
+            let remote = remote::Remote::new(app.state::<commands::AppState>().data_dir.join("remote.json"));
+            let quiz = quiz::Quiz::new();
+            let emitter = |h: tauri::AppHandle| -> remote::Notify {
+                Box::new(move |event, payload| {
+                    use tauri::Emitter;
+                    let _ = h.emit(event, payload);
+                })
+            };
+            remote.set_notify(emitter(handle.clone()));
+            quiz.set_notify(emitter(handle.clone()));
+            app.manage(remote.clone());
+            app.manage(quiz.clone());
+            tauri::async_runtime::spawn(party::run_server(hub, remote, quiz));
 
             // Handy-Sync: discovery/transfer state, off until the user opens
             // the Sync panel and starts it.
@@ -316,6 +332,16 @@ pub fn run() {
             party::party_wishes,
             party::party_wish_answer,
             party::party_react,
+            remote::remote_info,
+            remote::remote_set,
+            remote::remote_push,
+            remote::streamdeck_install,
+            quiz::quiz_open,
+            quiz::quiz_state,
+            quiz::quiz_close,
+            quiz::quiz_titles,
+            songless::quiz_catalog,
+            songless::quiz_preview,
             innertube::set_po_token,
             innertube::set_po_token_error,
             innertube::bg_fetch,

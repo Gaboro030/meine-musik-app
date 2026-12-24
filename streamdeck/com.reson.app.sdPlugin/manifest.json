@@ -1,0 +1,250 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.reson.app",
+  "Name": "Reson",
+  "Version": "1.0.0.0",
+  "Author": "Reson",
+  "Description": "Steuert Reson: Wiedergabe, Lautstärke, Playlists, Bühne und Cover direkt auf dem Stream Deck.",
+  "Category": "Reson",
+  "CategoryIcon": "img/category",
+  "Icon": "img/plugin",
+  "CodePath": "plugin.mjs",
+  "URL": "https://github.com/Gaboro030/meine-musik-app",
+  "SDKVersion": 3,
+  "Nodejs": {
+    "Version": "24"
+  },
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    },
+    {
+      "Platform": "mac",
+      "MinimumVersion": "13"
+    }
+  ],
+  "Actions": [
+    {
+      "UUID": "com.reson.app.cover",
+      "Name": "Aktueller Song",
+      "Tooltip": "Zeigt das Cover. Drücken: Pause/Weiter",
+      "Icon": "img/cover",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/cover",
+          "TitleAlignment": "bottom",
+          "FontSize": 9
+        }
+      ]
+    },
+    {
+      "UUID": "com.reson.app.playpause",
+      "Name": "Wiedergabe / Pause",
+      "Tooltip": "Musik anhalten oder weiterspielen",
+      "Icon": "img/playpause",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/playpause",
+          "TitleAlignment": "bottom",
+          "FontSize": 9
+        }
+      ]
+    },
+    {
+      "UUID": "com.reson.app.next",
+      "Name": "Nächster Song",
+      "Tooltip": "Zum nächsten Song",
+      "Icon": "img/next",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/next",
+          "TitleAlignment": "bottom",
+          "FontSize": 9
+        }
+      ]
+    },
+    {
+      "UUID": "com.reson.app.prev",
+      "Name": "Vorheriger Song",
+      "Tooltip": "Zum vorherigen Song",
+      "Icon": "img/prev",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/prev",
+          "TitleAlignment": "bottom",
+          "FontSize": 9
+        }
+      ]
+    },
+    {
+      "UUID": "com.reson.app.like",
+      "Name": "Song merken",
+      "Tooltip": "Aktuellen Song merken",
+      "Icon": "img/like",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/like",
+          "TitleAlignment": "bottom",
+          "FontSize": 9
+        }
+      ]
+    },
+    {
+      "UUID": "com.reson.app.mute",
+      "Name": "Stumm",
+      "Tooltip": "Ton aus oder an",
+      "Icon": "img/mute",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/mute",
+          "TitleAlignment": "bottom",
+          "FontSize": 9
+        }
+      ]
+    },
+    {
+      "UUID": "com.reson.app.volup",
+      "Name": "Lauter",
+      "Tooltip": "Lautstärke +5 %",
+      "Icon": "img/volup",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/volup",
+          "TitleAlignment": "bottom",
+          "FontSize": 9
+        }
+      ]
+    },
+    {
+      "UUID": "com.reson.app.voldown",
+      "Name": "Leiser",
+      "Tooltip": "Lautstärke -5 %",
+      "Icon": "img/voldown",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/voldown",
+          "TitleAlignment": "bottom",
+          "FontSize": 9
+        }
+      ]
+    },
+    {
+      "UUID": "com.reson.app.volume",
+      "Name": "Lautstärke",
+      "Tooltip": "Drehen: Lautstärke. Drücken: stumm",
+      "Icon": "img/volume",
+      "Controllers": [
+        "Encoder"
+      ],
+      "States": [
+        {
+          "Image": "img/volume",
+          "TitleAlignment": "bottom",
+          "FontSize": 9
+        }
+      ],
+      "Encoder": {
+        "layout": "$B1",
+        "Icon": "img/volume",
+        "TriggerDescription": {
+          "Rotate": "Lautstärke",
+          "Push": "Stumm",
+          "Touch": "Pause/Weiter"
+        }
+      }
+    },
+    {
+      "UUID": "com.reson.app.shuffle",
+      "Name": "Zufallswiedergabe",
+      "Tooltip": "Zufallswiedergabe an oder aus",
+      "Icon": "img/shuffle",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/shuffle",
+          "TitleAlignment": "bottom",
+          "FontSize": 9
+        }
+      ]
+    },
+    {
+      "UUID": "com.reson.app.radio",
+      "Name": "Endlos-Radio",
+      "Tooltip": "Ähnliche Songs ohne Ende",
+      "Icon": "img/radio",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/radio",
+          "TitleAlignment": "bottom",
+          "FontSize": 9
+        }
+      ]
+    },
+    {
+      "UUID": "com.reson.app.stage",
+      "Name": "Bühne",
+      "Tooltip": "Bühnen-Modus öffnen oder schließen",
+      "Icon": "img/stage",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/stage",
+          "TitleAlignment": "bottom",
+          "FontSize": 9
+        }
+      ]
+    },
+    {
+      "UUID": "com.reson.app.playlist",
+      "Name": "Playlist abspielen",
+      "Tooltip": "Startet eine Playlist",
+      "Icon": "img/playlist",
+      "Controllers": [
+        "Keypad"
+      ],
+      "States": [
+        {
+          "Image": "img/playlist",
+          "TitleAlignment": "bottom",
+          "FontSize": 9
+        }
+      ],
+      "PropertyInspectorPath": "playlist.html"
+    }
+  ]
+}

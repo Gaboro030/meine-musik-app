@@ -204,10 +204,11 @@
       fsPath.setAttribute("d", "");
     }
     // Weiterlaufen, solange Musik spielt, gezogen wird oder Striche noch zuruecksinken
-    if (!a.paused || dragging || spikesMoving) raf = requestAnimationFrame(frame);
+    if (!a.paused || dragging || spikesMoving) { raf = 1; pacer.next(frame); }
   }
+  const pacer = fpsPacer();
   function startLoop() {
-    if (!raf && isOpen()) raf = requestAnimationFrame(frame);
+    if (!raf && isOpen()) { raf = 1; pacer.next(frame); }
   }
   if (typeof attachDragSlider === "function") {
     attachDragSlider({

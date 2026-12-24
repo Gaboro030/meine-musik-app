@@ -222,7 +222,7 @@
     syncLines(time);
     if (lines[activeLine]) wipeLyricsWords(lines[activeLine].words, time + offset);
   }
-  let nextShown = false;
+  let nextShown = false, lastFrame = 0;
   function showNext(on) {
     if (on === nextShown) return;
     const next = on ? peekNextEntry() : null;
@@ -241,7 +241,9 @@
     if (!beat || now - lastTick >= 65) { lastTick = now; updateTime(); }
     if (lines[activeLine]) wipeLyricsWords(lines[activeLine].words, position() + offset);
     const movement = beat && !reduced.matches && prefs.pulse;
-    impulse = movement ? Math.max(beat.hit ? beat.hitLevel : 0, impulse * 0.88) : 0;
+    // Nach Zeit statt pro Bild: sonst klingt der Schlag bei 165 FPS sofort ab.
+    impulse = movement ? Math.max(beat.hit ? beat.hitLevel : 0, impulse * Math.pow(0.88, Math.min(120, now - lastFrame) / 33)) : 0;
+    lastFrame = now;
     const scale = movement ? (1 + prefs.pulse * (beat.level * 0.00032 + impulse * 0.00042)).toFixed(3) : "1";
     if (scale === lastScale) return;
     lastScale = scale;

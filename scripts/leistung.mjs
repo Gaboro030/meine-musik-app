@@ -90,7 +90,7 @@ await send("Page.navigate", { url: URL_APP });
 await sleep(2000);
 // Die teuersten ueblichen Einstellungen
 await js(`const s=(k,v)=>localStorage.setItem(k,typeof v==="string"?v:JSON.stringify(v));
-  s("progressBeatGlow","1"); s("glowEnabled","1");
+  s("fpsLimit","30"); s("progressBeatGlow","1"); s("glowEnabled","1");
   s("resonStage",{delay:0,pulse:55,lyrics:true,light:true,spectrum:true});
   s("musicLight",{on:true,places:["mouse","glow"],color:"rainbow",source:"beat",strength:100,lyrics:true});
   s("playerStyle",{line:"squiggle",color:"rainbow",thick:"thick",knob:"glow",bg:"beat",anim:{coverBeat:true,edgeGlow:true,playPulse:true}});`);

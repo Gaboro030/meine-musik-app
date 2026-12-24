@@ -26,6 +26,8 @@
       ["Bibliothek aufräumen", "brush", "titel cover interpret sauber tags aufraeumen", () => window.ResonAufraeumen.open(), typeof window.ResonAufraeumen?.open],
       ["Einschlaf-Timer", "moon", "sleep timer wecker", () => window.ResonSleep?.open(), typeof window.ResonSleep?.open],
       ["Dein Rückblick", "sparkles", "wrapped statistik jahr", () => window.ResonWrapped?.open(), typeof window.ResonWrapped?.open],
+      ["Musik-Quiz", "star", "raten spiel freunde quiz songless heardle", () => window.ResonQuiz?.open(), typeof window.ResonQuiz?.open],
+      ["Fernbedienung", "phone", "handy stream deck streamdeck remote steuern", () => window.ResonRemote?.open(), /Android/i.test(navigator.userAgent) ? "" : typeof window.ResonRemote?.open],
       ["Mini-Player", "monitor", "mini klein fenster", () => openMiniPlayer(), typeof openMiniPlayer],
       ["Musik hinzufügen", "download", "download youtube spotify link", () => showView("downloader"), typeof showView],
       ["Freunde & Party", "users", "freunde party gaeste", () => showView("friends"), typeof showView],

@@ -711,7 +711,7 @@
       for (const k in v) studio.style.setProperty(k, v[k].toFixed(2));
     } else for (const k in written) if (k !== "--ml-s" && k !== "--ml-mouse") studio.style.setProperty(k, written[k]);
     studio.style.setProperty("--ml-s", (cfg.strength / 100).toFixed(2));
-    studioTimer = setTimeout(studioTick, live ? 500 : 40);
+    studioTimer = setTimeout(studioTick, live ? 500 : 1000 / fpsTarget());
   }
   if (studio) {
     new IntersectionObserver(() => { clearTimeout(studioTimer); studioTick(); }).observe(studio);

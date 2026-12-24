@@ -498,7 +498,7 @@ fn add_chat_message(hub: &Hub, sender_name: &str, text: &str) -> serde_json::Val
 /// Best-effort LAN IP for the guest QR code. Doesn't send any traffic -
 /// just asks the OS which local interface it would route an external
 /// address through (same trick as the Flask get_lan_ip()).
-fn lan_ip() -> String {
+pub(crate) fn lan_ip() -> String {
     std::net::UdpSocket::bind("0.0.0.0:0")
         .and_then(|s| {
             s.connect("8.8.8.8:80")?;
@@ -848,7 +848,7 @@ async fn app_guest_cors(req: axum::extract::Request, next: axum::middleware::Nex
     res
 }
 
-pub async fn run_server(hub: Hub) {
+pub async fn run_server(hub: Hub, remote: crate::remote::Remote, quiz: crate::quiz::Quiz) {
     let router = Router::new()
         .route("/", get(guest_page))
         .route("/guest", get(guest_page))
@@ -888,7 +888,9 @@ pub async fn run_server(hub: Hub) {
         .route("/sync/manifest", get(crate::sync::api_sync_manifest))
         .route("/sync/done", post(crate::sync::api_sync_done))
         .layer(axum::middleware::from_fn(app_guest_cors))
-        .with_state(hub.clone());
+        .with_state(hub.clone())
+        .merge(crate::remote::router(remote.clone()))
+        .merge(crate::quiz::router(quiz));
 
     let listener = match tokio::net::TcpListener::bind(("0.0.0.0", DEFAULT_PORT)).await {
         Ok(l) => l,
@@ -904,6 +906,7 @@ pub async fn run_server(hub: Hub) {
     };
     if let Ok(addr) = listener.local_addr() {
         hub.0.port.store(addr.port(), Ordering::Relaxed);
+        remote.set_port(addr.port());
     }
 
     // Ohne diesen Ticker würde ein verschwundener Gast (Handy aus, Browser

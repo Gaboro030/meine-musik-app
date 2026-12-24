@@ -145,7 +145,7 @@ mod imp {
         duration: f64,
     ) -> Result<(), String> {
         if app_id.trim().is_empty() {
-            return clear();
+            return clear().await;
         }
         let cover = lookup_cover_url(&title, &artist).await;
 
@@ -181,13 +181,20 @@ mod imp {
         .map_err(|e| e.to_string())?
     }
 
-    pub fn clear() -> Result<(), String> {
-        let mut guard = CONNECTION.lock().map_err(|_| "Discord-Verbindung blockiert.".to_string())?;
-        if let Some(mut conn) = guard.take() {
-            let _ = conn.client.clear_activity();
-            let _ = conn.client.close();
-        }
-        Ok(())
+    /// Wartet ein Verbindungsaufbau gerade auf Discord (gemessen: bis zu 30 s),
+    /// haelt er CONNECTION. Darum auch hier nie direkt sperren: als synchroner
+    /// Befehl lief das im Hauptthread und fror die ganze App so lange ein.
+    pub async fn clear() -> Result<(), String> {
+        tauri::async_runtime::spawn_blocking(|| {
+            let mut guard = CONNECTION.lock().map_err(|_| "Discord-Verbindung blockiert.".to_string())?;
+            if let Some(mut conn) = guard.take() {
+                let _ = conn.client.clear_activity();
+                let _ = conn.client.close();
+            }
+            Ok(())
+        })
+        .await
+        .map_err(|e| e.to_string())?
     }
 }
 
@@ -203,7 +210,7 @@ mod imp {
     ) -> Result<(), String> {
         Err("Discord-Status gibt es nur auf dem Desktop.".into())
     }
-    pub fn clear() -> Result<(), String> {
+    pub async fn clear() -> Result<(), String> {
         Ok(())
     }
 }
@@ -221,6 +228,6 @@ pub async fn discord_update(
 }
 
 #[tauri::command]
-pub fn discord_clear() -> Result<(), String> {
-    imp::clear()
+pub async fn discord_clear() -> Result<(), String> {
+    imp::clear().await
 }

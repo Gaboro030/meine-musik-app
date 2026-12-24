@@ -6556,7 +6556,10 @@ body.party-guest .player-bar-anchor > .player-bar:not(.party-guest-bar) { displa
 }
 @media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
   /* Songtext-Karte deckend: vorher schien die Startseite durch */
-  .lyrics-overlay { --lyrics-veil: var(--sp-bg); background: var(--sp-bg); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); }
+  .lyrics-overlay { background: var(--lyrics-veil); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45); }
+  /* X immer oben rechts neben dem Titel, die Feinjustierung darunter */
+  .lyrics-overlay .lyrics-title-block { flex: 1 1 calc(100% - 60px); }
+  .lyrics-overlay .lyrics-sync-adjust { order: 1; }
 }
 .settings-row > .btn-secondary, .settings-row > .btn-primary { white-space: nowrap; flex-shrink: 0; }
 .pg-sync.needs-tap { cursor: pointer; color: var(--sp-on-accent); background: var(--sp-green); animation: friend-pulse 1.4s ease-in-out infinite; }

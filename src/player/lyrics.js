@@ -621,14 +621,6 @@ window.addEventListener("blur", () => {
   fensterHatFokus = false;
 });
 
-/* Wie oft die Hervorhebung im Hintergrund höchstens nachgezogen wird.
-   15-mal pro Sekunde ist für wanderndes Text-Leuchten praktisch nicht von
-   flüssig zu unterscheiden - anders als bei einer Bewegung quer über den
-   Bildschirm fällt bei einem Wort, das über ~0,3 s heller wird, keine
-   Zwischenstufe auf. Gegenüber den 60 bis 165 Bildern, die ein moderner
-   Monitor sonst anfordert, spart das den Löwenanteil der Neuzeichnungen. */
-const LYRICS_HINTERGRUND_MS = 66;
-const LYRICS_VORDERGRUND_MS = 33;
 let lyricsTimer = 0;
 
 /* Die Schleife läuft NUR, solange auch wirklich etwas läuft. Vorher lief
@@ -637,7 +629,7 @@ let lyricsTimer = 0;
    gerechnet und gezeichnet. Wieder angeworfen wird sie unten bei play,
    nach einem Sprung und bei Tempowechsel.
 
-   Gedrosselt wird immer (30 Bilder/s, ohne Fokus 15), und zwar mit einer
+   Gedrosselt wird auf die eingestellte Bildrate (fps.js), und zwar mit einer
    Pause per setTimeout: schon ein leeres requestAnimationFrame lässt den
    Browser mit voller Monitorrate (144-240 Hz) weiterarbeiten. */
 function lyricsFrameLoop() {
@@ -651,7 +643,7 @@ function lyricsFrameLoop() {
     lyricsRafId = requestAnimationFrame(lyricsFrameLoop);
     // Laeuft die Fortschritts-Schleife, ruft sie den Songtext selbst auf
     // (smoothProgressFrame); der Timer ist dann nur das Sicherheitsnetz.
-  }, smoothRafId ? 200 : fensterHatFokus ? LYRICS_VORDERGRUND_MS - 6 : LYRICS_HINTERGRUND_MS - 6);
+  }, smoothRafId ? 200 : 1000 / fpsTarget() - 6);
 }
 
 function startLyricsLoop() {

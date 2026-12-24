@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; padding: 12px; background: #2d2d2d; color: #d8d8d8; font: 13px "Segoe UI", system-ui, sans-serif; }
+  label { display: block; margin-bottom: 6px; }
+  select { width: 100%; padding: 6px; background: #3d3d3d; color: #fff; border: 0; border-radius: 3px; }
+  p { color: #9a9a9a; }
+</style>
+</head>
+<body>
+<label for="pl">Playlist</label>
+<select id="pl"></select>
+<p id="hint" hidden>Reson läuft nicht oder die Fernbedienung ist dort noch aus.</p>
+<script>
+// Ruft die Stream-Deck-Software auf, sobald die Einstellungen offen sind.
+window.connectElgatoStreamDeckSocket = (port, uuid, event, _info, actionInfo) => {
+  const { action, payload } = JSON.parse(actionInfo);
+  const select = document.getElementById("pl");
+  let settings = payload.settings || {};
+  const ws = new WebSocket("ws://127.0.0.1:" + port);
+  const send = (m) => ws.send(JSON.stringify(m));
+  const render = (names) => {
+    const all = settings.playlist && !names.includes(settings.playlist) ? [settings.playlist, ...names] : names;
+    select.replaceChildren(new Option("Bitte wählen", ""), ...all.map((n) => new Option(n, n)));
+    select.value = settings.playlist || "";
+    document.getElementById("hint").hidden = names.length > 0;
+  };
+  ws.onopen = () => { send({ event, uuid }); send({ event: "sendToPlugin", action, context: uuid, payload: { playlists: true } }); };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.event === "sendToPropertyInspector") render(m.payload.playlists || []);
+    if (m.event === "didReceiveSettings") settings = m.payload.settings;
+  };
+  select.onchange = () => { settings = { ...settings, playlist: select.value }; send({ event: "setSettings", context: uuid, payload: settings }); };
+  render([]);
+};
+</script>
+</body>
+</html>

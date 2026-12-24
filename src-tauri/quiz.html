@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0e">
+<title>Reson Quiz</title>
+<style>
+  :root { --bg: #0c0c0e; --surface: #18181c; --line: rgb(255 255 255 / .08); --text: #f1f1f3; --muted: #a0a0a9; --accent: #f2a93b; --ease: cubic-bezier(.22, 1, .36, 1); color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; touch-action: manipulation;
+    padding: calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 18px); max-width: 560px; margin: 0 auto; }
+  main { min-height: 100%; display: flex; flex-direction: column; gap: 16px; animation: in 320ms var(--ease); }
+  .mid { justify-content: center; text-align: center; }
+  @keyframes in { from { opacity: 0; transform: translateY(14px); } }
+  h1 { font-size: 26px; line-height: 1.2; letter-spacing: -.02em; }
+  p { color: var(--muted); }
+  input, button { font: inherit; color: inherit; border: 0; border-radius: 14px; width: 100%; min-height: 56px; padding: 12px 18px; }
+  input { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); text-align: center; font-size: 18px; }
+  button { background: var(--accent); color: #111; font-weight: 700; cursor: pointer; transition: transform 140ms var(--ease), background-color 200ms, opacity 200ms; }
+  button:active { transform: scale(.98); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .answers { flex: 1; display: grid; grid-template-rows: repeat(4, 1fr); gap: 10px; }
+  .answers button { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-size: 17px; text-align: start; min-height: 72px; overflow-wrap: anywhere; }
+  .answers button:disabled { cursor: default; opacity: .45; }
+  .answers .mine { opacity: 1 !important; box-shadow: inset 0 0 0 2px var(--accent); }
+  .answers .right { opacity: 1 !important; background: #1f7a4a; }
+  .bar { height: 5px; border-radius: 3px; background: rgb(255 255 255 / .14); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; animation: run linear forwards; }
+  @keyframes run { to { transform: scaleX(0); } }
+  .top { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .song { display: flex; align-items: center; gap: 14px; text-align: start; }
+  .song img { width: 72px; height: 72px; border-radius: 12px; object-fit: cover; background: var(--surface); }
+  .guess { display: grid; gap: 10px; position: relative; }
+  .guess input { text-align: start; }
+  .guess .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .guess .second { background: var(--surface); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+  .list { display: grid; gap: 4px; }
+  .list button { background: var(--surface); color: var(--text); text-align: start; font-weight: 600; min-height: 52px; padding: 8px 16px; }
+  .list small { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
+  .steps { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; }
+  .steps i { height: 5px; border-radius: 3px; background: rgb(255 255 255 / .14); }
+  .steps .open { background: var(--accent); }
+  .center { flex: 1; display: grid; place-content: center; gap: 14px; text-align: center; }
+  .err { color: #ff8a80; min-height: 1.45em; }
+  @media (prefers-reduced-motion: reduce) { main { animation: none; } }
+</style>
+</head>
+<body>
+<main class="mid"></main>
+<script>
+"use strict";
+const EN = { "Musik-Quiz": "Music quiz", "Wie heißt du?": "What's your name?", "Dein Name": "Your name", "Mitspielen": "Join", "Du bist dabei!": "You're in!", "Gleich geht es los. Hör auf die Musik am PC.": "Starting soon. Listen to the music on the PC.",
+  "Frage {a} von {b}": "Question {a} of {b}", "{n} Punkte": "{n} points", "Richtig! +{n}": "Correct! +{n}", "Leider falsch": "Not quite", "Zeit um!": "Time's up!", "Wie heißt der Song?": "What's the song called?", "Von wem ist das?": "Who is this by?", "Raten": "Guess", "Überspringen": "Skip", "Falsch": "Wrong", "Interpret stimmt": "Right artist", "Übersprungen": "Skipped", "Gleich hörst du mehr. Warte auf die anderen …": "You'll hear more soon. Waiting for the others …", "Das war:": "It was:", "Danke fürs Mitspielen!": "Thanks for playing!",
+  "Gerade läuft kein Quiz.": "No quiz running right now.", "Öffne in Reson das Musik-Quiz, dann geht es hier weiter.": "Open the music quiz in Reson to continue here.", "Du bist ab der nächsten Frage dabei.": "You're in from the next question.",
+  "Verbindung weg – neuer Versuch …": "Connection lost – retrying …", "Bitte gib einen Namen ein.": "Please enter a name.", "Das Quiz ist voll.": "The quiz is full.", "Zu spät.": "Too late." };
+let S = { phase: "closed" }, me = null, choice = null, round = 0;
+const t = (s, v) => ((S.lang || (navigator.language.startsWith("de") ? "de" : "en")) === "en" ? EN[s] || s : s).replace(/\{(\w+)\}/g, (_, k) => v[k]);
+const main = document.querySelector("main");
+try { me = JSON.parse(sessionStorage.quizMe); } catch (_) {}
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+function page(cls, ...nodes) { const m = main.cloneNode(false); m.className = cls; m.append(...nodes); document.querySelector("main").replaceWith(m); }
+const post = async (url, body) => {
+  const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error);
+  return d;
+};
+const mine = () => (S.players || []).find((p) => me && p.n === me.n);
+
+function render() {
+  if (S.phase === "closed") {
+    me = null; try { sessionStorage.removeItem("quizMe"); } catch (_) {}
+    return page("mid", el("h1", "", t("Gerade läuft kein Quiz.")), el("p", "", t("Öffne in Reson das Musik-Quiz, dann geht es hier weiter.")));
+  }
+  if (!me) return joinPage();
+  const p = mine() || { score: 0, last: 0 };
+  if (S.phase === "lobby") return page("mid", el("h1", "", t("Du bist dabei!")), el("p", "", t("Gleich geht es los. Hör auf die Musik am PC.")));
+  if (S.phase === "end") return page("mid", el("h1", "", t("{n} Punkte", { n: p.score })), el("p", "", t("Danke fürs Mitspielen!")));
+  if (S.phase === "guess") return guessPage(p);
+  const top = el("div", "top");
+  top.append(el("span", "", t("Frage {a} von {b}", { a: S.round, b: S.total })), el("span", "", t("{n} Punkte", { n: p.score })));
+  const box = el("div", "answers");
+  (S.options || []).forEach((o, i) => {
+    const b = el("button", "", o);
+    b.type = "button";
+    b.disabled = S.phase === "reveal" || choice !== null;
+    b.classList.toggle("mine", choice === i);
+    b.classList.toggle("right", S.phase === "reveal" && S.answer === i);
+    b.onclick = () => {
+      choice = i;
+      navigator.vibrate?.(10);
+      [...box.children].forEach((x, j) => { x.disabled = true; x.classList.toggle("mine", j === i); });
+      post("/api/quiz/answer", { id: me.id, round: S.round, choice: i }).catch(() => {});
+    };
+    box.append(b);
+  });
+  if (S.phase === "question") {
+    const bar = el("div", "bar"), i = el("i");
+    i.style.animationDuration = S.secs + "s";
+    bar.append(i);
+    return page("", top, bar, box);
+  }
+  const song = el("div", "song"), img = el("img"), text = el("div");
+  img.alt = "";
+  if (/^(data:image\/|https:\/\/[\w-]+\.dzcdn\.net\/)/.test(S.cover)) img.src = S.cover;
+  text.append(el("h1", "", p.last ? t("Richtig! +{n}", { n: p.last }) : !S.options ? t("Das war:") : choice === null ? t("Zeit um!") : t("Leider falsch")), el("p", "", `${S.title} – ${S.artist}`));
+  song.append(img, text);
+  const mid = el("div", "center");
+  if (!S.options) mid.append(song);
+  page("", top, ...(S.options ? [song, box] : [mid]));
+}
+/* Songless: Titel eintippen. Neu gezeichnet wird nur, wenn sich fuer dieses
+   Handy etwas aendert - sonst verschwaende beim Tippen der Text, sobald ein
+   anderer geraten hat. */
+let shown = "", titles = [], titlesRound = 0;
+const norm = (s) => String(s || "").toLowerCase().normalize("NFKD").replace(/\p{M}+/gu, "").replace(/ß/g, "ss").replace(/['’‘`´]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+function guessPage(p) {
+  const key = [S.round, S.stage, p.st, p.out].join("|");
+  if (key === shown && document.querySelector(".steps")) return;
+  shown = key;
+  if (S.suggest && titlesRound !== S.round) { titlesRound = S.round; fetch("/api/quiz/titles").then((r) => r.json()).then((x) => { titles = x || []; }).catch(() => {}); }
+  const top = el("div", "top"), steps = el("div", "steps");
+  top.append(el("span", "", t("Frage {a} von {b}", { a: S.round, b: S.total })), el("span", "", t("{n} Punkte", { n: p.score })));
+  for (let i = 0; i < S.stages; i++) steps.append(el("i", i <= S.stage ? "open" : ""));
+  if (p.out || p.st) {
+    const head = p.last ? t("Richtig! +{n}", { n: p.last }) : p.out ? t("Du bist dabei!") : p.st === "near" ? t("Interpret stimmt") : p.st === "skip" ? t("Übersprungen") : t("Falsch");
+    const mid = el("div", "center");
+    mid.append(el("h1", "", head), el("p", "", p.last ? "" : p.out ? t("Du bist ab der nächsten Frage dabei.") : t("Gleich hörst du mehr. Warte auf die anderen …")));
+    return page("", top, steps, mid);
+  }
+  const form = el("div", "guess"), field = el("input"), list = el("div", "list"), row = el("div", "row"), skip = el("button", "second", t("Überspringen")), go = el("button", "", t("Raten"));
+  const ask = S.ask === "artist" ? t("Von wem ist das?") : t("Wie heißt der Song?");
+  field.placeholder = ask; field.setAttribute("aria-label", ask); field.autocomplete = "off"; field.spellcheck = false; field.enterKeyHint = "send";
+  let by = "";
+  const send = (guess) => post("/api/quiz/answer", { id: me.id, round: S.round, stage: S.stage, guess, by }).catch(() => {});
+  const submit = () => (field.value.trim() ? send(field.value.trim()) : field.focus());
+  field.oninput = () => {
+    by = "";
+    const q = norm(field.value);
+    const rank = ([a, b]) => { const x = norm(a); return !q ? 9 : x.startsWith(q) ? 0 : x.includes(" " + q) ? 1 : x.includes(q) ? 2 : norm(b).includes(q) ? 3 : 9; };
+    const hits = S.suggest ? titles.map((x) => [rank(x), x]).filter((x) => x[0] < 9).sort((m, n) => m[0] - n[0] || m[1][0].length - n[1][0].length).slice(0, 5) : [];
+    list.replaceChildren(...hits.map(([, [a, b]]) => {
+      const x = el("button", "", a);
+      x.type = "button";
+      if (b) x.append(el("small", "", b));
+      x.onclick = () => { field.value = a; by = b; list.replaceChildren(); };
+      return x;
+    }));
+  };
+  field.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } };
+  skip.type = go.type = "button";
+  skip.onclick = () => send("");
+  go.onclick = submit;
+  row.append(skip, go);
+  form.append(field, row, list);
+  page("", top, steps, el("h1", "", ask), form);
+}
+function joinPage() {
+  if (document.querySelector("form")) return; // nicht beim Tippen neu zeichnen
+  const form = el("form"), name = el("input"), go = el("button", "", t("Mitspielen")), err = el("p", "err");
+  form.style.cssText = "display:grid;gap:12px";
+  name.maxLength = 16; name.placeholder = t("Dein Name"); name.setAttribute("aria-label", t("Dein Name")); name.autocomplete = "off";
+  try { name.value = localStorage.quizName || ""; } catch (_) {}
+  form.append(name, go, err);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      me = await post("/api/quiz/join", { name: name.value });
+      try { localStorage.quizName = name.value; sessionStorage.quizMe = JSON.stringify(me); } catch (_) {}
+      if (S.phase === "lobby" || S.phase === "end") render();
+      else page("mid", el("h1", "", t("Du bist dabei!")), el("p", "", t("Du bist ab der nächsten Frage dabei.")));
+    } catch (x) { err.textContent = t(x.message); }
+  };
+  page("mid", el("h1", "", t("Musik-Quiz")), el("p", "", t("Wie heißt du?")), form);
+}
+
+const es = new EventSource("/api/quiz/events");
+es.onmessage = (e) => {
+  S = JSON.parse(e.data);
+  document.documentElement.lang = S.lang || "de";
+  if (S.phase === "question" && S.round !== round) { round = S.round; choice = null; }
+  if (S.phase === "lobby") { round = 0; titlesRound = 0; }
+  if (S.phase !== "guess") shown = "";
+  render();
+};
+es.onerror = () => { page("mid", el("p", "", t("Verbindung weg – neuer Versuch …"))); };
+</script>
+</body>
+</html>

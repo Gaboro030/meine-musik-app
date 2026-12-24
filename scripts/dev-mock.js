@@ -58,7 +58,7 @@
   }));
   const handlers = {
     list_playlists: () => playlists,
-    get_app_version: () => "0.6.2",
+    get_app_version: () => "0.6.3",
     desktop_settings: () => ({ close_to_tray: true, start_hidden: false, autostart: false }),
     list_trash: () => [],
     find_duplicates: () => [],
@@ -69,6 +69,18 @@
     cloud_status: () => ({ spotify: false, youtube: false }),
     party_info: () => ({ url: "http://192.168.0.10:8899/guest", qr: svg(200, "QR") }),
     party_get_state: () => ({}),
+    // Deezer-Ersatz: drei Kuenstler mit je zwoelf Songs, Ton vom Party-Testserver
+    quiz_catalog: ({ path, q }) => {
+      const names = ["Linkin Park", "Daft Punk", "봄 Band"];
+      if (path === "search/artist") return { data: names.map((name, i) => ({ id: i + 1, name, nb_fan: 1000 * (3 - i), picture_small: svg(i * 90, name[0]) })).filter((a) => !q || a.name.toLowerCase().includes(q.toLowerCase())) };
+      const top = path.match(/^artist\/(\d+)\/top/);
+      if (top) return { data: Array.from({ length: 12 }, (_, i) => ({ id: top[1] * 100 + i, title: `Titel ${top[1]}-${i}`, title_short: `Titel ${top[1]}-${i}`, duration: 200, preview: "x", artist: { name: names[top[1] - 1] }, album: { title: "Album", cover_medium: svg(i * 30, "D") } })) };
+      return { title: "x", release_date: "2003-01-01", preview: host + "/stream/Reson/0.wav" };
+    },
+    quiz_preview: async ({ url }) => (await fetch(url)).arrayBuffer(),
+    quiz_open: () => ({ url: "http://192.168.0.10:8765/quiz", qr: svg(200, "QR") }),
+    remote_info: () => ({ enabled: mockRemote, url: "http://192.168.0.10:8765/deck#test", qr: svg(200, "QR"), do: "http://192.168.0.10:8765/api/remote/do/{action}?key=test", clients: 0, streamdeck: true }),
+    remote_set: ({ enabled }) => { if (enabled !== undefined) mockRemote = enabled; return handlers.remote_info(); },
     party_participants: () => [],
     queue_list: () => [],
     party_chat_list: () => [],
@@ -92,6 +104,7 @@
     },
   };
   let mockWishes = [];
+  let mockRemote = false;
   const mockEmit = (name, payload) => (listeners[name] || []).forEach((fn) => fn({ payload }));
   window.__mockWish = (w) => {
     mockWishes = [...mockWishes, { id: String(Math.random()), guest_id: "g1", name: "Emre", artist: "", cover: null, text: false, at: Date.now() / 1000, ...w }];

@@ -14,6 +14,23 @@ function queueEntryFor(track) {
   return queueEntryForTrack(track, currentPlaylist ? currentPlaylist.name : "");
 }
 
+/* Was als Naechstes kommt, in Abspielreihenfolge: eigene Warteschlange, dann
+   die spielende Playlist. queued = Platz in userQueue, index = Platz in der
+   Playlist. Fuer Android Auto und die Fernbedienung. */
+function upcomingEntries(limit) {
+  const out = userQueue.slice(0, limit).map((q, i) => ({ playlist: q.playlist, file: q.file, title: q.title, artist: q.artist || "", queued: i }));
+  if (!playingPlaylist) return out;
+  const order = isShuffle && shuffleOrder.length ? shuffleOrder : playbackOrderIndices();
+  const pos = order.indexOf(currentTrackIndex === -1 ? queueResumeIndex : currentTrackIndex);
+  for (let i = 1; pos >= 0 && i < order.length && out.length < limit; i++) {
+    if (pos + i >= order.length && !playlistLoops()) break;
+    const index = order[(pos + i) % order.length];
+    const x = playingPlaylist.tracks[index];
+    if (x) out.push({ playlist: playingPlaylist.name, file: x.file, title: x.title, artist: x.artist || "", index });
+  }
+  return out;
+}
+
 function enqueueNext(track) {
   userQueue.unshift(queueEntryFor(track));
   showToast(t('Als Nächstes: „{title}"', { title: track.title }));

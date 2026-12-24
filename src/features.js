@@ -245,6 +245,7 @@
   }
 
   const ResonSleep = {
+    set: (minutes) => setSleep(minutes ? "time" : null, minutes),
     open(tab) {
       let cur = tab || "timer";
       const s = sheet({ title: tr("Einschlaf-Timer & Wecker"), html: "" });
@@ -489,6 +490,9 @@
       ["sleep", "moon", tr("Einschlaf-Timer"), sleep ? tr("Noch {t}", { t: sleepLabel() }) : tr("Timer & Wecker")],
       ["wrapped", "sparkles", tr("Dein Rückblick"), tr("Reson Wrapped")],
       ["shared", "users", tr("Gemeinsame Playlists"), tr("Mit Freunden füllen")],
+      ["quiz", "star", tr("Musik-Quiz"), tr("Allein oder mit Freunden")],
+      // Fernbedient wird der Computer, das Handy ist das Deck.
+      ...(/Android/i.test(navigator.userAgent) ? [] : [["remote", "phone", tr("Fernbedienung"), tr("Handy & Stream Deck")]]),
     ];
     sec.innerHTML = `<h2 class="home-section-title">${esc(tr("Für dich"))}</h2>
       <div class="fy-grid">${tiles.map(([id, ic, t1, t2]) => `<button type="button" class="fy-tile${id === "radio" && ResonRadio.on ? " active" : ""}" data-fy="${id}"><span class="fy-ic" data-icon="${ic}"></span><span class="fy-txt"><b>${esc(t1)}</b><small>${esc(t2)}</small></span></button>`).join("")}</div>
@@ -506,6 +510,8 @@
       else if (id === "sleep") ResonSleep.open();
       else if (id === "wrapped" && window.ResonWrapped) window.ResonWrapped.open();
       else if (id === "shared" && window.ResonShared) window.ResonShared.open();
+      else if (id === "quiz" && window.ResonQuiz) window.ResonQuiz.open();
+      else if (id === "remote" && window.ResonRemote) window.ResonRemote.open();
       return;
     }
     const sp = e.target.closest("[data-sp]");
@@ -513,6 +519,7 @@
     if (e.target.closest("[data-smart-new]")) smartEditor(null);
   });
   document.addEventListener("reson-library-changed", renderSmartSection);
+  document.addEventListener("i18n-changed", renderSmartSection);
   document.addEventListener("reson-sleep", () => { const t = document.querySelector('[data-fy="sleep"] small'); if (t) t.textContent = sleep ? tr("Noch {t}", { t: sleepLabel() }) : tr("Timer & Wecker"); });
 
   const ResonSmart = {

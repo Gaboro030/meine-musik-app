@@ -116,11 +116,12 @@ function playTrack(index, opts = {}) {
   if (!playingPlaylist) playingPlaylist = currentPlaylist;
   if (!playingPlaylist || !playingPlaylist.tracks[index]) return;
   currentTrackIndex = index;
-  trackRecentlyPlayed(index);
+  if (!opts.restore) trackRecentlyPlayed(index);
   const track = playingPlaylist.tracks[index];
+  restoredSession = !!opts.restore;
 
   showPlayerBar();
-  initAudioGraph();
+  if (!opts.restore) initAudioGraph();
   // Auch im handoff-Fall nötig: der Gain-Node des Ghosts trägt zwar schon
   // den richtigen Wert (beim Vorladen gesetzt), aber der Kompressor-Zustand
   // hängt am jetzt neuen aktiven Track und muss mitziehen.
@@ -131,7 +132,10 @@ function playTrack(index, opts = {}) {
   clearAbLoop();
   // handoff = Crossfade-Rollentausch: das Element spielt den Titel schon
   // mit vollem Pegel - nur UI/Metadaten nachziehen, nicht neu laden.
-  if (!opts.handoff) {
+  if (opts.restore) {
+    audioEl.src = track.stream_url;
+    audioEl.addEventListener("loadedmetadata", () => { if (restoredSession) audioEl.currentTime = opts.at; }, { once: true });
+  } else if (!opts.handoff) {
     resetFadeForNewTrack();
     playCountedForTrack = null; // frischer Start - auch bei sofortigem Replay wieder zählbar
     audioEl.src = track.stream_url;
@@ -159,7 +163,7 @@ function playTrack(index, opts = {}) {
   pbArtist.textContent = track.artist || t("Unbekannter Interpret");
 
   highlightPlayingRow();
-  updatePlayButton(true);
+  updatePlayButton(!opts.restore);
   updateMediaSessionMetadata(track);
   updateAmbientGlow(track.cover);
   nowPlayingMeta = {
@@ -188,8 +192,45 @@ function playTrack(index, opts = {}) {
   closeVideoViewIfOpenForTrackChange();
   refreshLyricsIfOpen();
   refreshVisualizerIfOpen();
-  analyzeCurrentTrackAudio(track.stream_url);
+  if (!opts.restore) analyzeCurrentTrackAudio(track.stream_url);
 }
+
+/* Weiterhören nach dem Start: letzter Titel an der letzten Stelle, pausiert.
+   Erst beim Druck auf Play passiert der Rest (Klang, Verlauf, Analyse) - ein
+   geöffnetes Reson soll weder Speicher noch den Verlauf belegen. */
+const SESSION_KEY = "lastSession";
+let restoredSession = false;
+let lastSessionSaveAt = 0;
+function saveSession(force) {
+  if (restoredSession || !nowPlayingMeta || !nowPlayingMeta.file || !audioEl.duration) return;
+  const now = performance.now();
+  if (!force && now - lastSessionSaveAt < 10000) return;
+  lastSessionSaveAt = now;
+  localStorage.setItem(SESSION_KEY, JSON.stringify({ playlist: nowPlayingMeta.playlist, file: nowPlayingMeta.file, at: Math.floor(audioEl.currentTime) }));
+}
+function restoreSession() {
+  // Schon etwas geladen (Wecker, Android Auto, Klick war schneller): nichts tun.
+  if (nowPlayingMeta || audioEl.getAttribute("src")) return;
+  let last = null;
+  try { last = JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); } catch (_) {}
+  const pl = last && library.find((p) => p.name === last.playlist);
+  const index = pl ? pl.tracks.findIndex((x) => x.file === last.file) : -1;
+  if (index < 0) return;
+  playingPlaylist = pl;
+  const total = pl.tracks[index].duration || Infinity;
+  playTrack(index, { restore: true, at: last.at < total - 10 ? last.at : 0 });
+  if (isShuffle && !shuffleOrder.length) { buildShuffleOrder(); renderQueuePanel(); }
+}
+audioEl.addEventListener("play", () => {
+  if (!restoredSession) return;
+  restoredSession = false;
+  initAudioGraph();
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  applyReplayGainForActiveTrack(nowPlayingMeta.stream_url);
+  playCountedForTrack = null;
+  if (currentTrackIndex >= 0) trackRecentlyPlayed(currentTrackIndex);
+  analyzeCurrentTrackAudio(nowPlayingMeta.stream_url);
+});
 
 /* Plays a track handed over from a queue (own "Als nächstes"-Warteschlange
    oder Gast-Handys der Party). Not tied to currentPlaylist/
@@ -702,10 +743,10 @@ function saveResume(force) {
   if (remaining < 15) clearResumePosition(nowPlayingMeta.playlist, nowPlayingMeta.file);
   else setResumePosition(nowPlayingMeta.playlist, nowPlayingMeta.file, audioEl.currentTime);
 }
-audioEl.addEventListener("timeupdate", () => saveResume(false));
-audioEl.addEventListener("pause", () => saveResume(true));
-window.addEventListener("pagehide", () => saveResume(true));
-document.addEventListener("visibilitychange", () => { if (document.hidden) saveResume(true); });
+audioEl.addEventListener("timeupdate", () => { saveResume(false); saveSession(false); });
+audioEl.addEventListener("pause", () => { saveResume(true); saveSession(true); });
+window.addEventListener("pagehide", () => { saveResume(true); saveSession(true); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) { saveResume(true); saveSession(true); } });
 
 audioEl.addEventListener("ended", () => {
   if (repeatMode === "one") {

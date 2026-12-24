@@ -77,6 +77,9 @@
     if (host) host.insertAdjacentHTML("afterbegin", '<span class="pbs-bg" aria-hidden="true"><i></i><i></i></span><span class="pbs-edge" aria-hidden="true"></span>');
   }
   const wrap = document.getElementById("pbProgressWrap");
+  // Nur die Teile, die wirklich mitgehen. Auf der ganzen Leiste gesetzt, erben
+  // rund 100 Elemente die Werte und werden bei jedem Bild neu berechnet.
+  const beatEls = [...document.querySelectorAll(".player-bar:not(.party-guest-bar) :is(.pbs-bg, .pbs-edge, .pb-cover, .pb-play)"), wrap].filter(Boolean);
   const track = wrap && wrap.querySelector(".pb-progress-track");
 
   /* ---------- Welle (SVG) in der echten Leiste ---------- */
@@ -150,8 +153,7 @@
   function writeBeat() {
     const b = (Math.round(level * 50) / 50).toFixed(2);
     const h = (Math.round(hit * 50) / 50).toFixed(2);
-    for (const el of [anchor, previewEl, previewShown && tilesEl]) {
-      if (!el) continue;
+    for (const el of previewShown ? beatEls.concat(previewEl, tilesEl) : beatEls) {
       setOn(el, "--pb-beat", b);
       setOn(el, "--pb-hit", h);
       // Regenbogen per JS statt Endlos-Animation: die liefe mit Monitorrate.
@@ -338,9 +340,11 @@
         writeBeat();
       }
       drawSquiggles();
-      raf = requestAnimationFrame(tick);
+      raf = 1;
+      pacer.next(tick);
     };
-    const kick = () => { if (!raf && visible()) raf = requestAnimationFrame(tick); };
+    const pacer = fpsPacer();
+    const kick = () => { if (!raf && visible()) { raf = 1; pacer.next(tick); } };
     // Aktuellen Titel in der Vorschau zeigen
     const fillMeta = () => {
       const m = typeof nowPlayingMeta !== "undefined" ? nowPlayingMeta : null;

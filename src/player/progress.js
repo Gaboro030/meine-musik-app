@@ -455,16 +455,12 @@ function setBeatSensitivity(v) {
   localStorage.setItem(BEAT_SENS_KEY, String(beatSensitivity));
 }
 let inSmoothFrame = false; // waehrend eines Animationsbilds: paintProgress zeichnet die Striche nicht selbst
-/* Bildrate begrenzen: rAF laeuft mit der Bildrate des Monitors (144/240 Hz).
-   Fortschritt, Takt und Licht kommen mit 30 Bildern pro Sekunde aus (ohne
-   Fokus 15, auch auf der Buehne). Alles darin ist nach Zeit gerechnet, die Bewegung
-   bleibt gleich schnell. Gewartet wird mit setTimeout statt in leeren
-   rAF-Runden: jedes angeforderte Bild laesst den Browser das ganze Fenster
-   neu zusammensetzen, auch wenn sich nichts aendert. */
+// Takt nach der eingestellten Bildrate (fps.js). Alles darin ist nach Zeit
+// gerechnet, die Bewegung bleibt bei jeder Zahl gleich schnell.
+const smoothPacer = fpsPacer();
 function nextSmoothFrame() {
-  const focused = typeof fensterHatFokus === "undefined" ? true : fensterHatFokus;
-  const wait = focused ? 27 : 60;
-  smoothRafId = setTimeout(() => { smoothRafId = requestAnimationFrame(smoothProgressFrame); }, wait);
+  smoothRafId = 1;
+  smoothPacer.next(smoothProgressFrame);
 }
 function smoothProgressFrame() {
   smoothRafId = 0;

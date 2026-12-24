@@ -59,9 +59,10 @@
     $("fill").style.width = d ? `${Math.min(100, (pos / d) * 100)}%` : "0";
     $("time").textContent = fmt(pos);
     $("dur").textContent = fmt(d);
-    requestAnimationFrame(frame);
+    // Eine Sekundenanzeige und ein schmaler Balken: 10-mal pro Sekunde reicht.
+    setTimeout(frame, 100);
   }
-  requestAnimationFrame(frame);
+  frame();
 
   $("play").addEventListener("click", () => send("playpause"));
   $("prev").addEventListener("click", () => send("prev"));

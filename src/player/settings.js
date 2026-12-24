@@ -75,11 +75,11 @@ function drawVisualizerFrame() {
     }
   }
 
-  visualizerRafId = visualizerOverlay.classList.contains("hidden")
-    ? null
-    : requestAnimationFrame(drawVisualizerFrame);
+  visualizerRafId = visualizerOverlay.classList.contains("hidden") ? null : 1;
+  if (visualizerRafId) visualizerPacer.next(drawVisualizerFrame);
 }
 
+const visualizerPacer = fpsPacer();
 function resizeVisualizerCanvas() {
   visualizerCanvas.width = visualizerCanvas.clientWidth * (window.devicePixelRatio || 1);
   visualizerCanvas.height = visualizerCanvas.clientHeight * (window.devicePixelRatio || 1);
@@ -100,7 +100,7 @@ function openVisualizer() {
   setVisualizerMeta();
   visualizerOverlay.classList.remove("hidden");
   resizeVisualizerCanvas();
-  if (visualizerRafId === null) visualizerRafId = requestAnimationFrame(drawVisualizerFrame);
+  if (visualizerRafId === null) { visualizerRafId = 1; visualizerPacer.next(drawVisualizerFrame); }
 }
 
 // Songwechsel bei offenem Vollbild-Visualizer - die Balken laufen (Analyser
@@ -114,7 +114,7 @@ function refreshVisualizerIfOpen() {
 function closeVisualizer() {
   visualizerOverlay.classList.add("hidden");
   if (visualizerRafId !== null) {
-    cancelAnimationFrame(visualizerRafId);
+    visualizerPacer.cancel();
     visualizerRafId = null;
   }
 }

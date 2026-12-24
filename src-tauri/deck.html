@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0c0c0e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Reson Deck</title>
+<style>
+  :root { --bg: #0c0c0e; --key: #18181c; --key-top: #202025; --line: rgb(255 255 255 / .08); --text: #f1f1f3; --muted: #a0a0a9; --accent: #f2a93b;
+    --ease: cubic-bezier(.22, 1, .36, 1); color-scheme: dark; }
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; }
+  body { background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    display: grid; grid-template: "now" auto "main" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); gap: 14px;
+    padding: calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 14px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 14px); }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  svg.ic { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+  .now { grid-area: now; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 4px 14px; align-items: center; }
+  .now img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: var(--key); }
+  .now h1 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .now p { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seek { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+  input[type=range] { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 32px; background: none; --p: 0%; }
+  input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--p), rgb(255 255 255 / .16) var(--p)); }
+  input[type=range]::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--accent) var(--p), rgb(255 255 255 / .16) var(--p)); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6.5px; border-radius: 50%; background: #fff; }
+  input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; }
+
+  main { grid-area: main; position: relative; min-height: 0; }
+  .view { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; transition: opacity 220ms var(--ease), transform 220ms var(--ease), visibility 220ms; }
+  .view[hidden] { display: block; opacity: 0; visibility: hidden; transform: scale(.985); pointer-events: none; }
+
+  .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 10px; align-content: start; padding: 6px 6px 8px; margin: 0 -6px; }
+  .key { position: relative; aspect-ratio: 1; border-radius: 16px; background: linear-gradient(var(--key-top), var(--key)); box-shadow: inset 0 0 0 1px var(--line), 0 2px 0 #050506;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 8px; transition: transform 140ms var(--ease), box-shadow 200ms, background-color 200ms; }
+  .key:active { transform: translateY(2px) scale(.97); box-shadow: inset 0 0 0 1px var(--line), 0 0 0 #050506; }
+  .key .ic { font-size: 30px; transition: color 200ms; }
+  .key span { font-size: 12px; line-height: 1.3; color: var(--muted); text-align: center; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .key.on { box-shadow: inset 0 0 0 2px var(--accent), 0 2px 0 #050506; }
+  .key.on .ic { color: var(--accent); }
+  .key.on span { color: var(--text); }
+  .key.add { background: none; box-shadow: inset 0 0 0 1.5px var(--line); color: var(--muted); }
+  .editing .key:not(.add) { animation: wiggle 420ms ease-in-out infinite alternate; }
+  .editing .key:nth-child(even) { animation-delay: -210ms; }
+  .key.picked { animation: none !important; box-shadow: inset 0 0 0 2px var(--text); transform: scale(1.04); }
+  .key i { position: absolute; top: -5px; right: -5px; width: 28px; height: 28px; border-radius: 50%; background: #3a3a42; display: grid; place-items: center; font-size: 14px; color: #fff; }
+  .key i .ic { font-size: 14px; color: #fff; }
+  @keyframes wiggle { from { rotate: -.7deg; } to { rotate: .7deg; } }
+
+  .row { display: block; width: 100%; text-align: start; padding: 11px 12px; border-radius: 12px; }
+  .row:active { background: var(--key); }
+  .row b, .row small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row b { font-weight: 600; }
+  .row small { color: var(--muted); font-size: 13px; }
+  .empty { color: var(--muted); text-align: center; padding: 56px 24px; }
+  #text { padding: 0 4px 40%; }
+  #text button { display: block; width: 100%; text-align: start; font-size: 23px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; padding: 9px 0; color: #77777f; transition: color 260ms; }
+  #text button.now-line { color: #fff; }
+  #text.plain button { font-size: 17px; font-weight: 500; color: var(--text); padding: 3px 0; min-height: 1.2em; }
+
+  footer { grid-area: foot; display: grid; gap: 8px; }
+  .vol { display: flex; align-items: center; gap: 12px; }
+  .vol button { font-size: 22px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); }
+  nav { display: grid; grid-template-columns: repeat(3, 1fr) 48px; gap: 6px; }
+  nav button { height: 44px; border-radius: 12px; color: var(--muted); font-size: 14px; font-weight: 600; display: grid; place-items: center; transition: background-color 200ms, color 200ms; }
+  nav button[aria-selected=true] { background: var(--key-top); color: var(--text); }
+  nav .edit { font-size: 19px; }
+  .editing nav .edit { background: var(--accent); color: #111; }
+
+  dialog { border: 0; padding: 0; margin: auto 0 0; width: 100%; max-width: none; max-height: 82%; background: #16161a; color: inherit; border-radius: 22px 22px 0 0; overflow-y: auto; }
+  dialog[open] { animation: up 320ms var(--ease); }
+  dialog::backdrop { background: rgb(0 0 0 / .55); }
+  dialog h2 { font-size: 16px; padding: 20px 18px 4px; position: sticky; top: 0; background: #16161a; z-index: 1; }
+  dialog .keys { margin: 0; padding: 12px 16px calc(env(safe-area-inset-bottom) + 20px); }
+  @keyframes up { from { transform: translateY(100%); } }
+
+  .off { position: fixed; inset: 0; z-index: 5; background: rgb(12 12 14 / .94); display: grid; place-content: center; justify-items: center; gap: 8px; text-align: center; padding: 32px; transition: opacity 240ms, visibility 240ms; }
+  .off[hidden] { display: grid; opacity: 0; visibility: hidden; }
+  .off b { font-size: 19px; }
+  .off p { color: var(--muted); max-width: 32ch; }
+
+  @media (orientation: landscape) and (max-height: 560px) {
+    body { grid-template: "now main" minmax(0, 1fr) "foot main" auto / minmax(220px, 34%) minmax(0, 1fr); gap: 12px 18px; }
+    .now { align-content: center; }
+  }
+  @media (min-width: 760px) and (min-height: 561px) {
+    body { max-width: 1100px; margin: 0 auto; }
+    .keys { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 14px; }
+    .key .ic { font-size: 38px; }
+    .key span { font-size: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<header class="now">
+  <img id="cover" alt="">
+  <div><h1 id="title">Reson</h1><p id="artist"></p></div>
+  <div class="seek"><span id="t0">0:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span id="t1">0:00</span></div>
+</header>
+<main>
+  <section class="view keys" id="deck"></section>
+  <section class="view" id="queue" hidden></section>
+  <section class="view" id="text" hidden></section>
+</main>
+<footer>
+  <div class="vol"><button type="button" id="mute"></button><input type="range" id="vol" min="0" max="100" value="0"></div>
+  <nav role="tablist"><button type="button" role="tab" data-v="deck" aria-selected="true">Deck</button><button type="button" role="tab" data-v="queue"></button><button type="button" role="tab" data-v="text"></button><button type="button" class="edit" id="edit"></button></nav>
+</footer>
+<dialog id="pick"><h2></h2><div class="keys"></div></dialog>
+<div class="off" id="off"><b></b><p></p></div>
+<script>
+"use strict";
+const EN = { "Warteschlange": "Queue", "Songtext": "Lyrics", "Taste hinzufügen": "Add a key", "Tasten bearbeiten": "Edit keys", "Fertig": "Done", "Entfernen": "Remove",
+  "Lautstärke": "Volume", "Position im Song": "Position in song", "Ton aus oder an": "Mute or unmute", "Danach kommt nichts mehr.": "Nothing up next.", "Kein Songtext gefunden.": "No lyrics found.",
+  "Nichts läuft": "Nothing playing", "Verbinde …": "Connecting …", "Reson muss am PC laufen und im selben WLAN sein.": "Reson must be running on the PC and in the same Wi-Fi.",
+  "Code ungültig": "Code no longer valid", "Scanne den QR-Code in Reson noch einmal: Für dich → Fernbedienung.": "Scan the QR code in Reson again: For you → Remote control." };
+let S = { lang: navigator.language.startsWith("de") ? "de" : "en" };
+const t = (s) => (S.lang === "en" ? EN[s] || s : s);
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; if (tag === "button") e.type = "button"; return e; };
+
+// Schluessel aus dem QR-Code merken; die Adresse danach ohne ihn zeigen waere
+// schoen, aber dann funktionierte "Zum Startbildschirm" nicht mehr.
+const KEY = location.hash.slice(1) || localStorage.deckKey || "";
+try { localStorage.deckKey = KEY; } catch (_) {}
+
+const STANDARD = ["prev", "playpause", "next", "like", "shuffle", "repeat", "voldown", "volup", "mute", "stage", "light", "radio", "mix", "lyrics", "sleep"];
+let layout = STANDARD;
+try { const l = JSON.parse(localStorage.deckKeys); if (Array.isArray(l)) layout = l.filter((x) => typeof x === "string"); } catch (_) {}
+const saveLayout = () => { try { localStorage.deckKeys = JSON.stringify(layout); } catch (_) {} };
+
+async function send(action, value) {
+  navigator.vibrate?.(8);
+  try {
+    await fetch("/api/remote/cmd", { method: "POST", headers: { "x-reson-key": KEY, "content-type": "application/json" }, body: JSON.stringify({ action, value }) });
+  } catch (_) { /* die Verbindung unten meldet das */ }
+}
+
+/* ---------- Deck ---------- */
+let editing = false, picked = -1;
+const PL = '<svg class="ic" viewBox="0 0 24 24"><path d="M3 6h12M3 11h12M3 16h7"/><circle cx="16" cy="17" r="2.6"/><path d="M18.6 17V8.5l2.8 1.3"/></svg>';
+const PLUS = '<svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>', X = '<svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  PEN = '<svg class="ic" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></svg>', OK = '<svg class="ic" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function info(id) {
+  if (id.startsWith("pl:")) return (S.playlists || []).includes(id.slice(3)) || !S.playlists ? [id.slice(3), PL] : null;
+  const a = (S.actions || []).find((x) => x[0] === id);
+  return a && [a[1], a[2]];
+}
+function keyButton(id) {
+  const i = info(id);
+  if (!i) return null;
+  const b = el("button", "key");
+  b.innerHTML = i[1]; // Symbole kommen fertig aus Reson
+  b.dataset.id = id;
+  b.append(el("span", "", i[0]));
+  return b;
+}
+function paintOn() {
+  document.querySelectorAll("#deck .key[data-id]").forEach((b) => {
+    const on = !!(S.on && S.on[b.dataset.id]);
+    b.classList.toggle("on", on);
+    if (S.on && b.dataset.id in S.on) b.setAttribute("aria-pressed", on);
+  });
+}
+function renderDeck() {
+  const box = $("deck");
+  box.replaceChildren();
+  layout.forEach((id, i) => {
+    const b = keyButton(id);
+    if (!b) return;
+    b.dataset.i = i;
+    if (editing) { const x = el("i"); x.innerHTML = X; x.setAttribute("aria-label", t("Entfernen")); b.append(x); b.classList.toggle("picked", i === picked); }
+    box.append(b);
+  });
+  if (editing) { const add = el("button", "key add"); add.innerHTML = PLUS; add.append(el("span", "", t("Taste hinzufügen"))); box.append(add); }
+  paintOn();
+}
+$("deck").addEventListener("click", (e) => {
+  const b = e.target.closest(".key");
+  if (!b) return;
+  if (!editing) return send(b.dataset.id);
+  if (b.classList.contains("add")) return openPicker();
+  const i = Number(b.dataset.i);
+  if (e.target.closest("i")) { layout.splice(i, 1); picked = -1; }
+  else if (picked < 0) picked = i;
+  else { [layout[i], layout[picked]] = [layout[picked], layout[i]]; picked = -1; } // zwei antippen = tauschen
+  saveLayout();
+  renderDeck();
+});
+function openPicker() {
+  const box = $("pick").querySelector(".keys");
+  $("pick").querySelector("h2").textContent = t("Taste hinzufügen");
+  const all = [...(S.actions || []).map((a) => a[0]), ...(S.playlists || []).map((p) => "pl:" + p)].filter((id) => !layout.includes(id));
+  box.replaceChildren(...all.map(keyButton).filter(Boolean));
+  $("pick").showModal();
+}
+$("pick").addEventListener("click", (e) => {
+  const b = e.target.closest(".key");
+  if (b) { layout.push(b.dataset.id); saveLayout(); renderDeck(); }
+  if (b || e.target === $("pick")) $("pick").close();
+});
+$("edit").onclick = () => { editing = !editing; picked = -1; if (editing) show("deck"); labels(); renderDeck(); };
+
+/* ---------- Warteschlange und Songtext ---------- */
+function renderQueue() {
+  const q = S.queue || [];
+  $("queue").replaceChildren(...(q.length ? q.map(([title, artist], i) => {
+    const b = el("button", "row");
+    b.append(el("b", "", title), el("small", "", artist));
+    b.onclick = () => send("queue", { i, title });
+    return b;
+  }) : [el("p", "empty", t("Danach kommt nichts mehr."))]));
+}
+let line = -1;
+function renderText() {
+  const l = S.lyrics || [], synced = l.length && l[0][0] !== null;
+  line = -1;
+  $("text").classList.toggle("plain", !synced);
+  $("text").scrollTop = 0;
+  $("text").replaceChildren(...(l.length ? l.map(([at, text]) => {
+    const b = el("button", "", text || (synced ? "♪" : ""));
+    if (synced) b.onclick = () => send("seek", at);
+    return b;
+  }) : [el("p", "empty", t("Kein Songtext gefunden."))]));
+}
+let touched = 0;
+$("text").addEventListener("touchmove", () => { touched = Date.now(); }, { passive: true });
+function follow(pos) {
+  const l = S.lyrics || [];
+  if (!l.length || l[0][0] === null || $("text").hidden) return;
+  let i = -1;
+  while (i + 1 < l.length && l[i + 1][0] <= pos + .15) i++;
+  if (i === line) return;
+  const rows = $("text").children;
+  rows[line]?.classList.remove("now-line");
+  line = i;
+  if (!rows[i]) return;
+  rows[i].classList.add("now-line");
+  if (Date.now() - touched > 4000) $("text").scrollTo({ top: rows[i].offsetTop - $("text").clientHeight * .32, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+
+/* ---------- Kopf, Regler, Reiter ---------- */
+const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+let base = 0, baseAt = 0, dragSeek = false, dragVol = 0;
+const position = () => Math.min(base + (S.playing ? (performance.now() - baseAt) / 1000 : 0), S.dur || Infinity);
+function fill(input) { input.style.setProperty("--p", (input.value - input.min) / (input.max - input.min) * 100 + "%"); }
+function tick() {
+  const pos = position();
+  if (!dragSeek) { $("seek").value = S.dur ? pos / S.dur * 1000 : 0; fill($("seek")); $("t0").textContent = fmt(pos); }
+  follow(pos);
+}
+setInterval(tick, 250);
+$("seek").oninput = (e) => { dragSeek = true; fill(e.target); $("t0").textContent = fmt(e.target.value / 1000 * (S.dur || 0)); };
+$("seek").onchange = (e) => { dragSeek = false; if (S.dur) { base = e.target.value / 1000 * S.dur; baseAt = performance.now(); send("seek", base); } };
+let volTimer = 0;
+$("vol").oninput = (e) => {
+  dragVol = Date.now();
+  fill(e.target);
+  // Beim Ziehen hoechstens alle 60 ms senden, den letzten Wert aber immer.
+  if (!volTimer) volTimer = setTimeout(() => { volTimer = 0; send("volume", $("vol").value / 100); }, 60);
+};
+$("mute").onclick = () => send("mute");
+function show(v) {
+  for (const id of ["deck", "queue", "text"]) $(id).hidden = id !== v;
+  document.querySelectorAll("nav [data-v]").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === v));
+  if (v !== "deck" && editing) { editing = false; labels(); renderDeck(); }
+  line = -1; tick();
+}
+document.querySelector("nav").addEventListener("click", (e) => { const b = e.target.closest("[data-v]"); if (b) show(b.dataset.v); });
+
+function labels() {
+  document.documentElement.lang = S.lang;
+  document.querySelector('[data-v="queue"]').textContent = t("Warteschlange");
+  document.querySelector('[data-v="text"]').textContent = t("Songtext");
+  $("edit").innerHTML = editing ? OK : PEN;
+  $("edit").setAttribute("aria-label", editing ? t("Fertig") : t("Tasten bearbeiten"));
+  $("vol").setAttribute("aria-label", t("Lautstärke"));
+  $("seek").setAttribute("aria-label", t("Position im Song"));
+  $("mute").setAttribute("aria-label", t("Ton aus oder an"));
+  document.body.classList.toggle("editing", editing);
+}
+function apply(p) {
+  Object.assign(S, p);
+  if ("pos" in p) { base = p.pos; baseAt = performance.now(); }
+  if ("accent" in p && /^#[0-9a-f]{6}$/i.test(p.accent)) document.documentElement.style.setProperty("--accent", p.accent);
+  if ("lang" in p) { labels(); renderQueue(); renderText(); }
+  if ("title" in p || "lang" in p) $("title").textContent = S.title || t("Nichts läuft");
+  if ("artist" in p) $("artist").textContent = S.artist;
+  if ("cover" in p) $("cover").src = /^data:image\//.test(S.cover) ? S.cover : "data:,";
+  if ("dur" in p) $("t1").textContent = fmt(S.dur);
+  if ("vol" in p && Date.now() - dragVol > 600) { $("vol").value = S.vol * 100; fill($("vol")); }
+  if ("vol" in p || "actions" in p) $("mute").innerHTML = (info(S.vol > 0 ? "volup" : "mute") || ["", ""])[1];
+  if ("actions" in p || "playlists" in p) renderDeck();
+  if ("on" in p) paintOn();
+  if ("queue" in p) renderQueue();
+  if ("lyrics" in p) renderText();
+  tick();
+}
+
+/* ---------- Verbindung ---------- */
+function offline(title, text) { $("off").hidden = !title; if (title) { $("off").firstElementChild.textContent = title; $("off").lastElementChild.textContent = text; } }
+let abort = null;
+async function connect() {
+  for (let wait = 500; ; wait = Math.min(wait * 1.6, 5000)) {
+    let alive = 0;
+    try {
+      abort = new AbortController();
+      const res = await fetch("/api/remote/events", { headers: { "x-reson-key": KEY }, signal: abort.signal, cache: "no-store" });
+      if (res.status === 403) offline(t("Code ungültig"), t("Scanne den QR-Code in Reson noch einmal: Für dich → Fernbedienung."));
+      else {
+        const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+        // Reson meldet sich mindestens alle 15 s. Bleibt es still (WLAN weg,
+        // PC im Ruhezustand), merkt der Browser das sonst minutenlang nicht.
+        const watch = () => { clearTimeout(alive); alive = setTimeout(() => abort.abort(), 25000); };
+        let buf = "";
+        watch();
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          watch();
+          const parts = (buf + value).split("\n\n");
+          buf = parts.pop();
+          for (const p of parts) if (p.startsWith("data:")) { apply(JSON.parse(p.slice(5))); offline(""); wait = 500; }
+        }
+      }
+    } catch (_) {}
+    clearTimeout(alive);
+    if ($("off").hidden) offline(t("Verbinde …"), t("Reson muss am PC laufen und im selben WLAN sein."));
+    await new Promise((r) => setTimeout(r, wait));
+  }
+}
+// Neuer QR-Code gescannt, waehrend die Seite noch offen war.
+addEventListener("hashchange", () => location.reload());
+// Handy war aus: nicht auf den Zeitablauf warten, sofort neu verbinden.
+document.addEventListener("visibilitychange", () => { if (!document.hidden) abort?.abort(); });
+offline(t("Verbinde …"), t("Reson muss am PC laufen und im selben WLAN sein."));
+labels();
+connect();
+</script>
+</body>
+</html>

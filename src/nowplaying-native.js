@@ -25,6 +25,9 @@
       invoke("clear_now_playing").catch(() => {});
       return;
     }
+    // Beim Start nur wiederhergestellt: am Handy erschiene sonst bei jedem
+    // Oeffnen ungefragt die Wiedergabe-Benachrichtigung.
+    if (restoredSession && !playing) return;
     invoke("update_now_playing", {
       title: nowPlayingMeta.title || "Reson",
       artist: nowPlayingMeta.artist || "",
@@ -185,20 +188,8 @@
   function zustandMelden() {
     if (!android || typeof nowPlayingMeta === "undefined") return;
     const id = (pl, file) => JSON.stringify(["t", pl || "", file || ""]);
-    const queue = [];
-    (typeof userQueue !== "undefined" ? userQueue : []).slice(0, 20).forEach((q) => {
-      if (q.file) queue.push({ id: id(q.playlist, q.file), title: q.title, artist: q.artist || "" });
-    });
-    if (queue.length < 20 && typeof playingPlaylist !== "undefined" && playingPlaylist && typeof peekNextEntry === "function") {
-      // Folgende Titel der Playlist in Abspielreihenfolge
-      const tr = playingPlaylist.tracks;
-      const order = typeof isShuffle !== "undefined" && isShuffle && shuffleOrder.length ? shuffleOrder : tr.map((_, i) => i);
-      const pos = order.indexOf(currentTrackIndex);
-      for (let i = 1; i <= order.length && queue.length < 20; i++) {
-        const t = tr[order[(pos + i) % order.length]];
-        if (t && pos >= 0) queue.push({ id: id(playingPlaylist.name, t.file), title: t.title, artist: t.artist || "" });
-      }
-    }
+    const queue = upcomingEntries(20).filter((q) => q.file)
+      .map((q) => ({ id: id(q.playlist, q.file), title: q.title, artist: q.artist }));
     const state = JSON.stringify({
       liked: !!(typeof isLiked !== "undefined" && isLiked),
       shuffle: !!(typeof isShuffle !== "undefined" && isShuffle),
