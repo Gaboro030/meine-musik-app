@@ -135,22 +135,40 @@ body:has(> #resonStage[open]:not(.closing)) > :is(.app-shell, .player-bar-anchor
 #resonStage:not(:has(.show-spectrum)) .stage-transport { margin-bottom: 1vh; }
 #resonStage .stage-time { gap: 12px; font-size: 13px; font-variant-numeric: tabular-nums; color: #ffffffcb; }
 #resonStage .stage-time span { min-width: 3.6em; text-align: center; }
-#resonStage #stageSeek {
+#resonStage :is(#stageSeek,#stageVolume) {
   appearance: none; width: 100%; height: 28px; min-width: 0; margin: 0; padding: 0;
   border: 0; background: linear-gradient(to right,#fff var(--played,0%),#ffffff3b 0) center / 100% 4px no-repeat;
   cursor: pointer; accent-color: white;
 }
-#stageSeek::-webkit-slider-thumb { appearance: none; height: 12px; width: 12px; border-radius: 50%; background: white; }
-#resonStage .stage-buttons { justify-content: center; gap: 22px; margin-top: 8px; }
+:is(#stageSeek,#stageVolume)::-webkit-slider-thumb { appearance: none; height: 12px; width: 12px; border-radius: 50%; background: white; }
+/* Knoepfe genau in der Mitte, Lautstaerke rechts daneben */
+#resonStage .stage-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-top: 8px; }
+#resonStage .stage-buttons { grid-column: 2; gap: 14px; }
+#resonStage .stage-volume { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 4px; width: min(100%, 170px); padding-left: 12px; }
+#resonStage .stage-volume button { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; color: #ffffffcb; }
+#resonStage .stage-volume button:hover { color: white; background: #ffffff1a; }
 #resonStage .stage-buttons button { color: white; }
 #resonStage .stage-buttons .ic { width: 26px; height: 26px; }
+#resonStage .stage-buttons .stage-toggle { position: relative; color: #ffffff94; background: none; }
+#resonStage .stage-buttons .stage-toggle .ic { width: 21px; height: 21px; }
+#resonStage .stage-buttons .stage-toggle:hover { color: white; }
+#resonStage .stage-buttons .stage-toggle[aria-pressed=true] { color: var(--play-dark, #f2a93b); }
+#resonStage .stage-toggle[aria-pressed=true]::after { content: ""; position: absolute; bottom: 4px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
 #resonStage .stage-buttons #stagePlay { background: white; color: #0a0a13; width: 58px; height: 58px; }
 #resonStage .stage-buttons button:hover { transform: scale(1.09); }
-#resonStage.guest .stage-buttons, #resonStage:not(.guest) #stageGuest { display: none; }
+#resonStage.guest .stage-row, #resonStage:not(.guest) #stageGuest { display: none; }
 #stageGuest { text-align: center; padding: 16px 0; }
 #resonStage :is(.stage-head,.stage-transport) { transition: opacity .45s; }
 #resonStage.preview .stage-transport { visibility: hidden; }
 #resonStage.quiet { cursor: none; }
+#resonStage.own-pointer, #resonStage.own-pointer * { cursor: none !important; }
+#stagePointer { position: fixed; left: 0; top: 0; z-index: 9; display: none; pointer-events: none; will-change: transform; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .35)); }
+#stagePointer.on { display: block; }
+#resonStage.quiet #stagePointer { opacity: 0; }
+#stagePointer svg { position: absolute; }
+#stagePointer .arrow { left: -1px; top: -1px; }
+#stagePointer .hand { left: -8px; top: -1px; }
+#stagePointer:not(.over) .hand, #stagePointer.over .arrow { display: none; }
 #resonStage.quiet :is(.stage-head,.stage-transport) { opacity: 0; pointer-events: none; }
 
 @media (max-aspect-ratio: 9/10), (max-width: 640px) and (orientation: portrait) {
@@ -172,7 +190,7 @@ body:has(> #resonStage[open]:not(.closing)) > :is(.app-shell, .player-bar-anchor
 }
 @media (max-height: 550px) and (orientation: landscape) {
   #resonStage { --art: 38vh; padding-block: 4px; }
-  #resonStage .stage-buttons { margin-top: 0; }
+  #resonStage .stage-row { margin-top: 0; }
   #resonStage .stage-buttons #stagePlay { width: 42px; height: 42px; }
   #resonStage .stage-transport { margin: 0 auto 6vh; }
   #resonStage .stage-record { max-width: 35vw; }
@@ -183,4 +201,11 @@ body:has(> #resonStage[open]:not(.closing)) > :is(.app-shell, .player-bar-anchor
 }
 @media (prefers-reduced-motion: reduce) {
   #resonStage *, #resonStage #stageVerse button { animation: none !important; transition: none !important; }
+}
+
+/* Am Handy macht das die Lautstaerke-Taste; dort braucht die Reihe den Platz. */
+@media (pointer: coarse) { #resonStage .stage-volume { display: none; } }
+@media (max-width: 560px) {
+  #resonStage .stage-buttons { gap: 8px; }
+  #resonStage .stage-volume { grid-column: 1 / -1; justify-self: center; }
 }

@@ -245,6 +245,32 @@
   for (const action of ["Prev", "Play", "Next"]) {
     $("stage" + action).onclick = () => { if (!guest.active) { direction = action === "Prev" ? -1 : 1; $("pb" + action).click(); } };
   }
+  /* Zufall, Wiederholen und Lautstärke: die Player-Leiste führt, die Bühne
+     zeigt ihren Stand - so stimmt beides, egal wo man klickt. */
+  $("stageShuffle").onclick = () => $("pbShuffle").click();
+  $("stageRepeat").onclick = () => $("pbRepeat").click();
+  $("stageMute").onclick = toggleMute;
+  $("stageVolume").oninput = e => applyVolume(e.target.valueAsNumber / 100);
+  stage.querySelector(".stage-volume").addEventListener("wheel", e => {
+    e.preventDefault();
+    nudgeVolume(e.deltaY < 0 ? 0.02 : -0.02);
+  }, { passive: false });
+  function syncToggles() {
+    $("stageShuffle").setAttribute("aria-pressed", String(isShuffle));
+    $("stageRepeat").setAttribute("aria-pressed", String(repeatMode === "one"));
+    const percent = Math.round(volumePos * 100), slider = $("stageVolume");
+    slider.value = percent;
+    slider.style.setProperty("--played", percent + "%");
+    for (const [id, name] of [["stageRepeat", repeatMode === "one" ? "repeat-one" : "repeat"], ["stageMute", percent === 0 ? "volume-x" : percent < 50 ? "volume-1" : "volume-2"]]) {
+      if ($(id).dataset.icon === name) continue;
+      $(id).dataset.icon = name;
+      $(id).innerHTML = window.icon(name);
+    }
+  }
+  for (const id of ["pbShuffle", "pbRepeat", "pbVolumeWrap"]) {
+    new MutationObserver(syncToggles).observe($(id), { attributes: true, attributeFilter: ["class", "data-mode", "aria-valuenow"] });
+  }
+  syncToggles();
   // Player und Party können auch im pausierten Zustand den Titel wechseln.
   new MutationObserver(updateTime).observe($("pbTitle"), { childList: true, subtree: true, characterData: true });
   new MutationObserver(() => {
@@ -289,9 +315,28 @@
   for (const type of ["pointermove", "pointerdown", "touchstart", "wheel", "keydown"]) {
     window.addEventListener(type, activity, { capture: true, passive: true });
   }
-  /* Selten liefert WebView2 im Vollbild keine Mausbewegungen: der Zeiger
-     wandert, aber Licht und Knöpfe bleiben stehen. Dann die Position direkt
-     beim System holen und als Bewegung nachreichen. */
+  /* Eigener Mauszeiger (nur Windows): den normalen zeichnet die Grafikkarte
+     in einer eigenen Ebene, und die blieb im Vollbild auf einem gedrehten
+     Monitor stehen - Reson kannte die Position, zu sehen war sie nicht.
+     Dieser hier gehört zum Bild und kann nicht hängen bleiben. */
+  const ownPointer = !!window.__TAURI__ && /Windows/.test(navigator.userAgent);
+  const pointer = $("stagePointer");
+  function placePointer(x, y) {
+    pointer.classList.add("on");
+    pointer.classList.toggle("over", !!document.elementFromPoint(x, y)?.closest("button, input, .lyrics-word, a"));
+    pointer.style.transform = `translate(${x}px, ${y}px)`;
+  }
+  if (ownPointer) {
+    stage.classList.add("own-pointer");
+    window.addEventListener("pointermove", (e) => {
+      if (!stage.open) return;
+      if (e.pointerType === "mouse") placePointer(e.clientX, e.clientY);
+      else pointer.classList.remove("on");
+    }, { capture: true, passive: true });
+    document.documentElement.addEventListener("mouseleave", () => pointer.classList.remove("on"));
+  }
+  /* Kommen im Vollbild keine Mausbewegungen an, die Position direkt beim
+     System holen und als Bewegung nachreichen. */
   let lastMove = 0, lastCursor = null, cursorTimer = 0;
   window.addEventListener("pointermove", (e) => { if (e.isTrusted) lastMove = performance.now(); }, { capture: true, passive: true });
   async function watchCursor() {
@@ -301,17 +346,23 @@
     let wait = 400;
     try {
       const at = await api.cursorPosition();
-      const moved = lastCursor && Math.abs(at.x - lastCursor.x) + Math.abs(at.y - lastCursor.y) > 2;
+      const moved = !!lastCursor && Math.abs(at.x - lastCursor.x) + Math.abs(at.y - lastCursor.y) > 2;
       lastCursor = at;
-      if (moved && performance.now() - lastMove > 500) {
+      const lost = moved && performance.now() - lastMove > 500;
+      if (lost || !pointer.classList.contains("on")) {
         const origin = await api.getCurrentWindow().innerPosition();
         const clientX = (at.x - origin.x) / devicePixelRatio, clientY = (at.y - origin.y) / devicePixelRatio;
-        if (clientX >= 0 && clientY >= 0 && clientX < innerWidth && clientY < innerHeight) {
-          stage.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX, clientY }));
-          wait = 30; // solange es hakt, flüssig nachführen
+        if (clientX < 0 || clientY < 0 || clientX >= innerWidth || clientY >= innerHeight) pointer.classList.remove("on");
+        else {
+          // Auch ohne Bewegung zeigen: beim Öffnen und nach falschem "Maus weg".
+          if (ownPointer) placePointer(clientX, clientY);
+          if (lost) {
+            stage.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX, clientY }));
+            wait = 30; // solange es hakt, flüssig nachführen
+          }
         }
       }
-    } catch (_) { return; } // kein Zugriff: dann ohne Netz
+    } catch (_) { wait = 2000; }
     if (stage.open) cursorTimer = setTimeout(watchCursor, wait);
   }
   document.addEventListener("visibilitychange", schedule);
@@ -329,6 +380,13 @@
         if (stage.open && !await win.isFullscreen()) {
           await win.setFullscreen(true);
           nativeWindow = win;
+          // Selten bleibt unter Windows die Fensterleiste stehen: dann noch einmal.
+          await new Promise(r => setTimeout(r, 300));
+          const monitor = ownPointer && stage.open && await api.currentMonitor();
+          if (monitor && (await win.innerSize()).height < monitor.size.height) {
+            await win.setFullscreen(false);
+            await win.setFullscreen(true);
+          }
         }
       }).catch(() => {});
     } else if (manual && !document.fullscreenElement && document.fullscreenEnabled) {

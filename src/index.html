@@ -1961,12 +1961,24 @@
         <input type="range" id="stageSeek" min="0" max="1000" step="1" value="0" data-i18n-aria-label="Position im Song" aria-label="Position im Song" />
         <span id="stageDuration"></span>
       </div>
+      <div class="stage-row">
       <div class="stage-buttons">
+        <button type="button" id="stageShuffle" class="stage-toggle" data-icon="shuffle" aria-pressed="false" data-i18n-title="Zufallswiedergabe" title="Zufallswiedergabe" data-i18n-aria-label="Zufallswiedergabe" aria-label="Zufallswiedergabe"></button>
         <button type="button" id="stagePrev" data-icon="prev" data-i18n-title="Zurück" title="Zurück" data-i18n-aria-label="Zurück" aria-label="Zurück"></button>
         <button type="button" id="stagePlay" data-icon="play" data-i18n-title="Abspielen" title="Abspielen" data-i18n-aria-label="Abspielen" aria-label="Abspielen"></button>
         <button type="button" id="stageNext" data-icon="next" data-i18n-title="Vor" title="Vor" data-i18n-aria-label="Vor" aria-label="Vor"></button>
+        <button type="button" id="stageRepeat" class="stage-toggle" data-icon="repeat" aria-pressed="false" data-i18n-title="Titel wiederholen" title="Titel wiederholen" data-i18n-aria-label="Titel wiederholen" aria-label="Titel wiederholen"></button>
+      </div>
+      <div class="stage-volume">
+        <button type="button" id="stageMute" data-icon="volume-2" data-i18n-title="Stumm" title="Stumm" data-i18n-aria-label="Stumm" aria-label="Stumm"></button>
+        <input type="range" id="stageVolume" min="0" max="100" step="1" value="80" data-i18n-aria-label="Lautstärke" aria-label="Lautstärke" />
+      </div>
       </div>
       <div id="stageGuest"></div>
+    </div>
+    <div id="stagePointer" aria-hidden="true">
+      <svg class="arrow" viewBox="0 0 14 21" width="14" height="21"><path d="M1 1v16.2l3.9-3.7 2.6 6.1 2.6-1.1-2.6-6h5.4z" fill="#fff" stroke="#000" stroke-linejoin="round" /></svg>
+      <svg class="hand" viewBox="0 0 20 24" width="20" height="24"><path d="M7 13.5V3a1.75 1.75 0 0 1 3.5 0v6l5.7 1.1a2.6 2.6 0 0 1 2.1 2.6c0 2-.4 4.3-1.2 6.3l-1.3 3.7H8.8l-1.3-2.5-4.7-5.4a1.8 1.8 0 0 1 2.5-2.6z" fill="#fff" stroke="#000" stroke-linejoin="round" /></svg>
     </div>
     <div id="stageNextUp" aria-hidden="true"><img alt="" /><span><small data-i18n="Als Nächstes">Als Nächstes</small><b></b></span></div>
   </dialog>
