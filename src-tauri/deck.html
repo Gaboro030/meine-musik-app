@@ -131,7 +131,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const KEY = location.hash.slice(1) || localStorage.deckKey || "";
 try { localStorage.deckKey = KEY; } catch (_) {}
 
-const STANDARD = ["prev", "playpause", "next", "like", "shuffle", "repeat", "voldown", "volup", "mute", "stage", "light", "radio", "mix", "lyrics", "sleep"];
+const STANDARD = ["prev", "playpause", "next", "like", "shuffle", "repeat", "mute", "stage", "light", "radio", "mix", "lyrics", "sleep"];
 let layout = STANDARD;
 try { const l = JSON.parse(localStorage.deckKeys); if (Array.isArray(l)) layout = l.filter((x) => typeof x === "string"); } catch (_) {}
 const saveLayout = () => { try { localStorage.deckKeys = JSON.stringify(layout); } catch (_) {} };

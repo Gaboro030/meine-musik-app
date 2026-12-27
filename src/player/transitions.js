@@ -1,25 +1,5 @@
-/* ===== Wiedergabegeschwindigkeit + A-B-Loop ===== */
-const pbToolsToggleBtn = document.getElementById("pbToolsToggleBtn");
-const pbToolsPopover = document.getElementById("pbToolsPopover");
-const playbackRateSlider = document.getElementById("playbackRateSlider");
-const playbackRateReadout = document.getElementById("playbackRateReadout");
-const playbackRateResetBtn = document.getElementById("playbackRateResetBtn");
-const abLoopSetABtn = document.getElementById("abLoopSetABtn");
-const abLoopSetBBtn = document.getElementById("abLoopSetBBtn");
-const abLoopClearBtn = document.getElementById("abLoopClearBtn");
-const abLoopStatus = document.getElementById("abLoopStatus");
-
-pbToolsToggleBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  pbToolsPopover.classList.toggle("hidden");
-  pbToolsToggleBtn.classList.toggle("active", !pbToolsPopover.classList.contains("hidden"));
-});
-document.addEventListener("click", (e) => {
-  if (!pbToolsPopover.classList.contains("hidden") && !pbToolsPopover.contains(e.target) && e.target !== pbToolsToggleBtn) {
-    pbToolsPopover.classList.add("hidden");
-    pbToolsToggleBtn.classList.remove("active");
-  }
-});
+/* ===== Wiedergabegeschwindigkeit + A-B-Loop =====
+   Bedient wird beides im Fenster "Tempo & Klang" (features.js). */
 
 // playbackRate ist eine Eigenschaft des <audio>-Elements selbst, nicht der
 // geladenen Datei - einmal auf beide Crossfade-Elemente gesetzt, bleibt sie
@@ -31,38 +11,34 @@ function setPlaybackRate(rate) {
   localStorage.setItem(PLAYBACK_RATE_KEY, String(playbackRate));
   audioElA.playbackRate = playbackRate;
   audioElB.playbackRate = playbackRate;
-  playbackRateReadout.textContent = `${playbackRate.toFixed(2)}x`;
-  playbackRateSlider.value = String(playbackRate);
 }
 setPlaybackRate(playbackRate);
-playbackRateSlider.addEventListener("input", () => setPlaybackRate(Number(playbackRateSlider.value)));
-playbackRateResetBtn.addEventListener("click", () => setPlaybackRate(1));
 
 // A-B-Loop: zwei Zeitpunkte im aktuellen Track, zwischen denen wiederholt
 // wird - zum Mitsingen/Üben eines Abschnitts. Wird bei jedem echten
 // Songwechsel zurückgesetzt (siehe playTrack/playQueuedEntry).
 let loopPointA = null;
 let loopPointB = null;
+function abLoopText() {
+  if (loopPointA != null && loopPointB != null) return t("Loop: {a} – {b}", { a: fmtTime(loopPointA), b: fmtTime(loopPointB) });
+  if (loopPointA != null) return t("A bei {a} – jetzt B setzen", { a: fmtTime(loopPointA) });
+  return t("Kein Loop aktiv");
+}
 function updateAbLoopStatus() {
-  if (loopPointA != null && loopPointB != null) {
-    abLoopStatus.textContent = t("Loop: {a} – {b}", { a: fmtTime(loopPointA), b: fmtTime(loopPointB) });
-  } else if (loopPointA != null) {
-    abLoopStatus.textContent = t("A bei {a} – jetzt B setzen", { a: fmtTime(loopPointA) });
-  } else {
-    abLoopStatus.textContent = t("Kein Loop aktiv");
-  }
+  const status = document.getElementById("abLoopStatus"); // nur bei offenem Fenster da
+  if (status) status.textContent = abLoopText();
 }
 function clearAbLoop() {
   loopPointA = null;
   loopPointB = null;
   updateAbLoopStatus();
 }
-abLoopSetABtn.addEventListener("click", () => {
+function setLoopA() {
   loopPointA = audioEl.currentTime;
   if (loopPointB != null && loopPointB <= loopPointA) loopPointB = null;
   updateAbLoopStatus();
-});
-abLoopSetBBtn.addEventListener("click", () => {
+}
+function setLoopB() {
   if (loopPointA == null) {
     showToast(t("Erst Punkt A setzen."));
     return;
@@ -73,8 +49,7 @@ abLoopSetBBtn.addEventListener("click", () => {
   }
   loopPointB = audioEl.currentTime;
   updateAbLoopStatus();
-});
-abLoopClearBtn.addEventListener("click", clearAbLoop);
+}
 audioEl.addEventListener("timeupdate", () => {
   if (loopPointA != null && loopPointB != null && audioEl.currentTime >= loopPointB) {
     audioEl.currentTime = loopPointA;
@@ -356,9 +331,38 @@ if ("mediaSession" in navigator) {
    only ever called with the current track's own cover. */
 let lastCoverSrc = null; // re-sampled when Dynamic Glow gets switched back on
 
+/* Die eine Farbe des Songs: kraeftigster Farbton im Cover (nach Saettigung und
+   Helligkeit gewichtet), auf gleiche Helligkeit gebracht, damit Linie und
+   Licht bei jedem Cover gleich gut zu sehen sind. null = graues Cover. */
+function songColor(data) {
+  const lin = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  const buckets = Array.from({ length: 24 }, () => ({ w: 0, a: 0, b: 0 }));
+  let colored = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const max = Math.max(data[i], data[i + 1], data[i + 2]), sat = max ? (max - Math.min(data[i], data[i + 1], data[i + 2])) / max : 0;
+    if (sat < 0.25 || max < 40) continue;
+    colored++;
+    const r = lin(data[i]), g = lin(data[i + 1]), b = lin(data[i + 2]);
+    const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0514 * b), m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b), s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b);
+    const A = 1.978 * l - 2.4286 * m + 0.4506 * s, B = 0.0259 * l + 0.7828 * m - 0.8087 * s, w = sat * sat * max / 255;
+    const k = buckets[Math.floor(((Math.atan2(B, A) / (2 * Math.PI)) + 1) * 24) % 24];
+    k.w += w; k.a += A * w; k.b += B * w;
+  }
+  if (colored < data.length / 4 * 0.04) return null;
+  const best = buckets.reduce((x, y) => (y.w > x.w ? y : x)), len = Math.hypot(best.a, best.b);
+  const chroma = Math.min(0.15, Math.max(0.09, len / best.w));
+  const rgb = (L) => {
+    const a = best.a / len * chroma, b = best.b / len * chroma;
+    const l = (L + 0.3963 * a + 0.2158 * b) ** 3, m = (L - 0.1056 * a - 0.0639 * b) ** 3, s = (L - 0.0895 * a - 1.2915 * b) ** 3;
+    return "rgb(" + [4.0767 * l - 3.3077 * m + 0.231 * s, -1.2685 * l + 2.6098 * m - 0.3413 * s, -0.0042 * l - 0.7034 * m + 1.7076 * s]
+      .map((v) => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)))).join(", ") + ")";
+  };
+  return { dark: rgb(0.78), light: rgb(0.5) };
+}
+
 function updateAmbientGlow(coverSrc) {
   if (coverSrc) lastCoverSrc = coverSrc;
-  // Das Musiklicht in Cover-Farbe braucht die Farben auch ohne Dynamic Glow.
+  // Musiklicht und Linie in Cover-Farbe brauchen sie auch ohne Dynamic Glow.
   const forLight = !!(window.ResonMusicLight && window.ResonMusicLight.wantsCover) ||
     !!(window.ResonPlayerStyle && window.ResonPlayerStyle.wantsCover);
   if ((!glowEnabled && !forLight) || !coverSrc) return;
@@ -401,6 +405,11 @@ function updateAmbientGlow(coverSrc) {
       const root = document.documentElement;
       if (bright) root.style.setProperty("--dyn-c1", `${bright[0]}, ${bright[1]}, ${bright[2]}`);
       if (dark) root.style.setProperty("--dyn-c2", `${dark[0]}, ${dark[1]}, ${dark[2]}`);
+      const song = songColor(data);
+      for (const k of ["dark", "light"]) {
+        if (song) root.style.setProperty(`--play-${k}`, song[k]);
+        else root.style.removeProperty(`--play-${k}`);
+      }
       if (glowEnabled) document.body.classList.add("has-dynamic-colors");
     } catch (_) {
       // Cross-origin or decode failure - just keep the previous glow color.

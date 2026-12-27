@@ -252,3 +252,35 @@ pub fn quit_app(app: AppHandle) {
     QUITTING.store(true, Ordering::Relaxed);
     app.exit(0);
 }
+
+/// Bildrate des Monitors, auf dem das Hauptfenster gerade steht (0 = unbekannt).
+/// Die WebView zeichnet sonst auf einem 60-Hz-Schirm mit der Rate des
+/// schnellsten Monitors, also zwei von drei Bildern umsonst.
+#[tauri::command]
+pub fn monitor_hz(window: tauri::WebviewWindow) -> u32 {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::core::PCWSTR;
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::Graphics::Gdi::{
+            EnumDisplaySettingsW, GetMonitorInfoW, MonitorFromWindow, DEVMODEW, ENUM_CURRENT_SETTINGS, MONITORINFO,
+            MONITORINFOEXW, MONITOR_DEFAULTTONEAREST,
+        };
+        let Ok(hwnd) = window.hwnd() else { return 0 };
+        let mut info = MONITORINFOEXW::default();
+        info.monitorInfo.cbSize = std::mem::size_of::<MONITORINFOEXW>() as u32;
+        let mut mode = DEVMODEW { dmSize: std::mem::size_of::<DEVMODEW>() as u16, ..Default::default() };
+        unsafe {
+            let monitor = MonitorFromWindow(HWND(hwnd.0 as _), MONITOR_DEFAULTTONEAREST);
+            let ptr = &mut info as *mut MONITORINFOEXW as *mut MONITORINFO;
+            if GetMonitorInfoW(monitor, ptr).as_bool()
+                && EnumDisplaySettingsW(PCWSTR(info.szDevice.as_ptr()), ENUM_CURRENT_SETTINGS, &mut mode).as_bool()
+            {
+                // 59 meldet Windows fuer 59,94 Hz.
+                return if mode.dmDisplayFrequency == 59 { 60 } else { mode.dmDisplayFrequency };
+            }
+        }
+    }
+    let _ = window;
+    0
+}

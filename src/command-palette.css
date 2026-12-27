@@ -50,7 +50,7 @@
   background: none;
   color: var(--sp-text);
   font: inherit;
-  font-size: 17px;
+  font-size: var(--fs-l);
 }
 .cmdk-input::placeholder { color: var(--sp-muted); }
 
@@ -64,7 +64,7 @@
   border: 1px solid color-mix(in srgb, var(--sp-text) 14%, transparent);
   background: color-mix(in srgb, var(--sp-text) 5%, transparent);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--sp-muted);
 }
 
@@ -78,7 +78,7 @@
 }
 .cmdk-group {
   padding: 12px 10px 4px;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -113,17 +113,17 @@
 .cmdk-item.is-active .cmdk-ico { color: var(--sp-green); }
 .cmdk-text { display: grid; min-width: 0; }
 .cmdk-title, .cmdk-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cmdk-title { font-size: 14px; font-weight: 600; color: var(--sp-text); }
-.cmdk-sub { font-size: 12px; color: var(--sp-muted); }
+.cmdk-title { font-size: var(--fs-m); font-weight: 600; color: var(--sp-text); }
+.cmdk-sub { font-size: var(--fs-xs); color: var(--sp-muted); }
 .cmdk-title mark { background: none; color: var(--sp-green); font-weight: 700; }
-.cmdk-empty { padding: 28px 12px; text-align: center; font-size: 14px; color: var(--sp-muted); }
+.cmdk-empty { padding: 28px 12px; text-align: center; font-size: var(--fs-m); color: var(--sp-muted); }
 
 .cmdk-foot {
   display: flex;
   gap: 18px;
   padding: 9px 16px;
   border-top: 1px solid color-mix(in srgb, var(--sp-text) 8%, transparent);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--sp-muted);
   flex: none;
 }

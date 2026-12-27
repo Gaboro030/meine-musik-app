@@ -53,7 +53,7 @@
     ["#pbNext, #npFullNext", "anim-next"],
     ["#pbShuffle, #npFullShuffle", "anim-shuffle"],
     ["#pbRepeat, #npFullRepeat", "anim-repeat"],
-    ["#pbLyrics, #npFullLyrics, #pbQueue, #npFullQueue, #npFullSleep, .np-round-btn, #pbSleep, #pbSound, #pbMoreTools, #eqToggleBtn, #pbVolIcon", "anim-tap"],
+    ["#pbLyrics, #npFullLyrics, #pbQueue, #npFullQueue, #npFullSleep, .np-round-btn, #pbMoreTools, #pbVolIcon", "anim-tap"],
   ];
   document.addEventListener("click", (e) => {
     if (reduced.matches) return;

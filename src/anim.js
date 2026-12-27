@@ -99,7 +99,7 @@
     }, { rootMargin: "0px 0px -8% 0px", threshold: 0.04 });
     const watch = () => {
       if (reduced.matches) return;
-      document.querySelectorAll("#homeView .home-section, #homeView #discoverArtistRows > *, .playlist-recs, #statsView .stats-card")
+      document.querySelectorAll("#homeView .home-section, .playlist-recs, #statsView .stats-card")
         .forEach((el) => { if (!seen.has(el)) io.observe(el); });
     };
     watch();
@@ -150,7 +150,7 @@
   }).observe(pbTitleEl, { childList: true, characterData: true, subtree: true });
 
   /* ---------- Karten neigen sich zur Maus (nur PC) ---------- */
-  const TILT = ".card, .sp-card, .fy-tile, .mood-card";
+  const TILT = ".card, .fy-tile, .mood-card";
   let tiltEl = null;
   let tiltRaf = 0;
   let tiltEv = null;

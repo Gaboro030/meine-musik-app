@@ -457,7 +457,10 @@ function setBeatSensitivity(v) {
 let inSmoothFrame = false; // waehrend eines Animationsbilds: paintProgress zeichnet die Striche nicht selbst
 // Takt nach der eingestellten Bildrate (fps.js). Alles darin ist nach Zeit
 // gerechnet, die Bewegung bleibt bei jeder Zahl gleich schnell.
-const smoothPacer = fpsPacer();
+// Volle Bildrate nur, solange Woerter mitlaufen oder die Maus ein Licht zieht.
+const smoothPacer = fpsPacer(() =>
+  (window.ResonStage?.active || !lyricsOverlay.classList.contains("hidden") || window.ResonMusicLight?.mouseMoving ? fpsTarget() : fpsLights()));
+let lightsAt = 0, lastProgressPx = -1;
 function nextSmoothFrame() {
   smoothRafId = 1;
   smoothPacer.next(smoothProgressFrame);
@@ -490,14 +493,28 @@ function smoothProgressFrameBody() {
     }
     return;
   }
+  const stage = window.ResonStage?.active ? window.ResonStage : null;
+  const now = performance.now();
+  const step = 1000 / (stage ? Math.min(fpsTarget(), 60) : fpsLights());
+  if (now - lightsAt < step * 0.8) {
+    // Zwischenbild: nur Woerter und Mauslicht.
+    if (window.ResonMusicLight) window.ResonMusicLight.mouse();
+    if (stage) stage.words();
+    nextSmoothFrame();
+    return;
+  }
+  lightsAt = now; if (isSeeking) lastProgressPx = -1;
   if (!isSeeking && audioEl.duration && isFinite(audioEl.duration)) {
-    renderProgress(audioEl.currentTime / audioEl.duration, true);
+    // Die Linie waechst nur ein, zwei Pixel pro Sekunde: weniger als ein
+    // Viertelpixel neu zu malen sieht niemand.
+    const pct = audioEl.currentTime / audioEl.duration, px = pct * (progressTrackWidth || 1000);
+    if (Math.abs(px - lastProgressPx) >= 0.25) { lastProgressPx = px; renderProgress(pct, true); }
+    else lastProgressPct = pct;
   }
   // Musiklicht (music-light.js) haengt am selben Spektrum und Beat.
   const musicLight = window.ResonMusicLight && window.ResonMusicLight.on ? window.ResonMusicLight : null;
   // Player-Leiste (player-style.js): Takt fuer Knopf, Cover, Leuchtkante ...
   const barStyle = window.ResonPlayerStyle || null;
-  const stage = window.ResonStage?.active ? window.ResonStage : null;
   let beatResult = null;
   if ((beatGlowEnabled || beatSpikesEnabled || musicLight || stage || (barStyle && barStyle.needsBeat)) && beatAnalyser) {
     if (!beatBuf || beatBuf.length !== beatAnalyser.frequencyBinCount) {
@@ -513,8 +530,8 @@ function smoothProgressFrameBody() {
       }
       // Nur schreiben, wenn sich der Wert sichtbar aendert - jede Aenderung
       // zieht eine Neuberechnung von Stil und Leuchten nach sich.
-      const lvl = Math.round(r.level * 50) / 50;
-      if (lvl !== lastBeatWritten) {
+      const lvl = Math.round(r.level * 25) / 25;
+      if (lvl !== lastBeatWritten && beatGlowEnabled && !barStyle?.hidesLineGlow) {
         lastBeatWritten = lvl;
         pbProgressWrap.style.setProperty("--beat", lvl.toFixed(2));
       }
@@ -525,6 +542,7 @@ function smoothProgressFrameBody() {
   }
   if (barStyle && barStyle.needsLoop && !stage) barStyle.frame(beatResult);
   if (stage) stage.frame(beatResult);
+  if (stage) stage.words();
   nextSmoothFrame();
 }
 /* "Spitzen im Takt"
@@ -1179,19 +1197,18 @@ measureSliderTracks();
 renderVolume(volumePos);
 
 /* ===== Player-Leiste: Songtext/Warteschlange/Video am PC rechts =====
-   Am PC gehoeren sie zu den Werkzeugen rechts (neben Lautstaerke, EQ),
+   Am PC gehoeren sie zu den Werkzeugen rechts (neben der Lautstaerke),
    links steht nur der Song mit Herz. Am Handy ist die rechte Spalte
    ausgeblendet - dort bleiben sie links. Nur verschoben, IDs bleiben. */
 (function arrangePlayerBar() {
   const left = document.querySelector(".player-bar-left");
   const right = document.querySelector(".player-bar-right");
-  const tools = right && right.querySelector(".eq-wrap");
   const btns = ["pbLyrics", "pbQueue", "pbVideo"].map((id) => document.getElementById(id)).filter(Boolean);
-  if (!left || !right || !tools || !btns.length) return;
+  if (!left || !right || !btns.length) return;
   const mq = window.matchMedia("(max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse)");
   const apply = () => {
     if (mq.matches) btns.forEach((b) => left.appendChild(b));
-    else btns.forEach((b) => right.insertBefore(b, tools));
+    else right.prepend(...btns);
   };
   apply();
   mq.addEventListener("change", apply);

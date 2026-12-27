@@ -20,8 +20,9 @@
 :root.pb-thick-thin { --pb-th: 2px; }
 :root.pb-thick-thick { --pb-th: 6px; }
 :root.pb-color-accent { --pb-line: var(--sp-green); }
-:root.pb-color-cover { --pb-line: rgb(var(--dyn-c1, 120, 140, 255)); --pb-accent: rgb(var(--dyn-c1, 120, 140, 255)); }
-:root.pb-color-rainbow { --pb-line: #ff3d8b; --pb-accent: #ff3d8b; }
+:root.pb-color-cover { --pb-line: var(--play); --pb-accent: var(--play); }
+/* Dieselbe Ausgangsfarbe wie das Musiklicht, beide drehen gemeinsam. */
+:root.pb-color-rainbow { --pb-line: #ff5277; --pb-accent: #ff5277; }
 
 /* ---------- Dicke (alle Linienstile ausser Wellenform) ---------- */
 :root:not(#_):not(.progress-wave) .pb-progress-track::before,
@@ -87,7 +88,7 @@
   -webkit-mask: radial-gradient(circle closest-side, #000 92%, transparent) 0 50% / calc(var(--bead) + 4px) var(--bead) repeat-x;
   mask: radial-gradient(circle closest-side, #000 92%, transparent) 0 50% / calc(var(--bead) + 4px) var(--bead) repeat-x;
 }
-:root:not(#_).pb-line-beads.pb-color-theme .pb-progress-bar { background: var(--sp-green); }
+:root:not(#_).pb-line-beads.pb-color-theme .pb-progress-bar { background: var(--sp-fill); }
 :root:not(#_).pb-line-beads .pb-progress-bar { clip-path: inset(0 calc(100% - var(--pct, 0) * 100%) 0 0); }
 
 /* ---------- Stil: Neon ---------- */
@@ -127,7 +128,7 @@
 }
 :root.pb-line-squiggle.pb-color-theme .pb-progress-wrap:hover .pbs-squiggle { color: var(--sp-green); }
 :root.pb-line-squiggle.pb-color-rainbow .pbs-squiggle { filter: hue-rotate(calc(var(--pb-hue, 0) * 1deg)); }
-:root:not(#_).pb-line-squiggle .pb-progress-bar { opacity: 0; }
+:root:not(#_).pb-line-squiggle .pb-progress-bar { display: none; } /* nicht nur durchsichtig: sonst wird sie weiter berechnet */
 :root.pb-line-squiggle .pb-progress-handle { z-index: 2; }
 /* Welle und Spitzen zugleich waere zu unruhig - die Welle gewinnt. */
 :root.pb-line-squiggle .pb-spikes-canvas { display: none !important; }
@@ -160,8 +161,6 @@
 :root.pb-hide-like #pbLike, :root.pb-hide-like .pbs-preview [data-pbs-el="like"],
 :root.pb-hide-lyrics #pbLyrics, :root.pb-hide-lyrics .pbs-preview [data-pbs-el="lyrics"],
 :root.pb-hide-queue #pbQueue, :root.pb-hide-queue .pbs-preview [data-pbs-el="queue"],
-:root.pb-hide-tools .player-bar-right .eq-wrap, :root.pb-hide-tools .pbs-preview [data-pbs-el="tools"],
-:root.pb-hide-eq #eqToggleBtn, :root.pb-hide-eq .pbs-preview [data-pbs-el="eq"],
 :root.pb-hide-volume :is(#pbVolIcon, #pbVolumeWrap, #pbVolumePercent), :root.pb-hide-volume .pbs-preview [data-pbs-el="volume"] { display: none !important; }
 
 /* ---------- Leiste: Form (nur grosse Fenster / Maus) ---------- */
@@ -335,8 +334,8 @@
   transition: border-radius 300ms var(--pb-ease);
 }
 .pbs-prev-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.pbs-prev-title { font-weight: 700; font-size: 0.85rem; color: var(--sp-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pbs-prev-artist { font-size: 0.75rem; color: var(--sp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pbs-prev-title { font-weight: 700; font-size: var(--fs-m); color: var(--sp-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pbs-prev-artist { font-size: var(--fs-xs); color: var(--sp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pbs-prev-center { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
 .pbs-prev-controls { display: flex; align-items: center; gap: 10px; color: var(--sp-muted); }
 .pbs-prev-btn { display: grid; place-items: center; width: 22px; height: 22px; color: var(--sp-muted); }
@@ -344,7 +343,7 @@
 .pbs-prev-play { width: 30px; height: 30px; border-radius: 50%; background: var(--sp-text); color: var(--sp-black, #000); }
 .pbs-prev-play .ic, .pbs-prev-play svg { width: 14px; height: 14px; }
 .pbs-prev-scrub { display: flex; align-items: center; gap: 8px; width: 100%; }
-.pbs-prev-scrub .pb-time { font-size: 0.68rem; color: var(--sp-muted); font-variant-numeric: tabular-nums; }
+.pbs-prev-scrub .pb-time { font-size: var(--fs-xs); color: var(--sp-muted); font-variant-numeric: tabular-nums; }
 .pbs-prev-scrub .pb-progress-wrap { flex: 1; display: block; padding: 0; cursor: default; }
 .pbs-prev-scrub .pb-progress-track { display: block; height: 16px; }
 .pbs-prev-scrub .pb-progress-handle { display: block; }
@@ -374,7 +373,7 @@
   border: 1px solid color-mix(in srgb, var(--sp-text) 9%, transparent);
   color: var(--sp-muted);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--fs-s);
   font-weight: 700;
   cursor: pointer;
   transition: transform 120ms var(--pb-ease), border-color 220ms var(--pb-ease), background-color 220ms var(--pb-ease), color 220ms var(--pb-ease), box-shadow 220ms var(--pb-ease);
@@ -451,7 +450,7 @@
   box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--sp-text) 14%, transparent);
 }
 .pbs-dot-theme { background: linear-gradient(135deg, var(--sp-text) 50%, var(--sp-black, #000) 50%); }
-.pbs-dot-accent { background: var(--sp-green); }
+.pbs-dot-accent { background: var(--sp-fill); }
 .pbs-dot-cover { background: linear-gradient(135deg, rgb(var(--dyn-c1, 230, 160, 90)), rgb(var(--dyn-c2, 70, 40, 120))); }
 .pbs-dot-rainbow { background: conic-gradient(from 200deg, #ff3d8b, #ffb020, #6be36b, #1fd2ff, #2f7bff, #8a5cff, #ff3d8b); }
 .pbs-dot-aurora { background: radial-gradient(circle at 30% 70%, var(--sp-green), transparent 60%), radial-gradient(circle at 70% 30%, #8a5cff, #1fd2ff); }
@@ -468,7 +467,7 @@
   padding: 0 14px 0 10px;
   border-radius: 999px;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--fs-s);
   font-weight: 700;
   color: var(--sp-muted);
   background: color-mix(in srgb, var(--sp-text) 4%, transparent);
@@ -514,6 +513,27 @@
    - Der Rollbereich ist so breit wie die Ansicht, der Text bleibt in der
      720px-Spalte: die Rollleiste sitzt damit am rechten Rand statt direkt
      neben dem Text. */
+.lyrics-sky { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.lyrics-sky canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Abdunkeln, damit weisse Schrift auch auf hellen Covern lesbar bleibt */
+.lyrics-sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgb(9 9 12 / .52), rgb(9 9 12 / .62) 55%, rgb(9 9 12 / .82)); }
+.lyrics-sky:not(:has(canvas))::after { display: none; }
+/* Vor dem Cover-Hintergrund waeren die einfarbigen Kantenstreifen als Baender
+   zu sehen. Ferne Zeilen blenden ohnehin aus; nur beim eigenen Blaettern sind
+   alle hell, dann uebernimmt fuer diese Zeit eine Maske. */
+.lyrics-overlay:has(.lyrics-sky canvas) .lyrics-body-wrap::before,
+.lyrics-overlay:has(.lyrics-sky canvas) .lyrics-body-wrap::after { display: none; }
+.lyrics-overlay:has(.lyrics-sky canvas) .lyrics-body.browsing {
+  -webkit-mask-image: linear-gradient(transparent, #000 10%, #000 90%, transparent);
+  mask-image: linear-gradient(transparent, #000 10%, #000 90%, transparent);
+}
+/* Gesungenes blendet nach oben ganz aus, statt am Rand angeschnitten zu werden */
+.lyrics-overlay .lyrics-body:not(.browsing) .lyrics-line.sung:not(.active) { opacity: calc(.82 - var(--fern, 1) * .164); }
+/* Noch nicht gesungen: durchscheinendes Weiss nimmt die Coverfarbe an */
+.lyrics-overlay .lyrics-word-base { color: rgb(255 255 255 / .5); }
+.lyrics-overlay .lyrics-line.sung .lyrics-word-base { color: rgb(255 255 255 / .68); }
+.lyrics-overlay .lyrics-artist { color: rgb(255 255 255 / .72); }
+
 @media (pointer: fine), (min-width: 901px) and (min-height: 501px) {
   /* 4px unter die Kante: sonst blitzt dort ein Streifen der Seite durch */
   .lyrics-overlay { bottom: calc(var(--player-bar-h, 90px) - 4px); padding-bottom: 0; }
@@ -524,13 +544,27 @@
     padding-right: max(8px, calc((100% - 720px) / 2));
   }
   .lyrics-overlay .lyrics-body-wrap::after { height: 9%; }
+  /* Luft oben und unten nach der Hoehe der Ansicht, nicht des Fensters: in
+     flachen Fenstern war sonst allein der Abstand hoeher als der Platz und
+     der Text lief ueber die Player-Leiste. */
+  .lyrics-overlay .lyrics-body-wrap { container-type: size; }
+  .lyrics-overlay .lyrics-body:not(.static) { padding-top: 30cqh; padding-bottom: 50cqh; }
+}
+/* Hochkant und schmale Fenster: Cover neben dem Titel, grosse Schrift */
+@media (pointer: fine) and (max-width: 1099px), (min-width: 901px) and (max-width: 1099px) {
+  .lyrics-overlay .lyrics-title-block { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 20px; align-items: center; }
+  .lyrics-overlay .lyrics-art {
+    display: block; grid-row: 1 / 3; width: clamp(64px, 11vw, 116px); aspect-ratio: 1; object-fit: cover;
+    border-radius: 12px; background: rgb(255 255 255 / .06); box-shadow: 0 14px 34px -10px rgb(0 0 0 / .55);
+  }
+  .lyrics-overlay .lyrics-title { align-self: end; }
+  .lyrics-overlay .lyrics-artist { align-self: start; }
+  .lyrics-overlay .lyrics-line { font-size: clamp(1.75rem, 3.9vw, 2.7rem); line-height: 1.24; letter-spacing: -.025em; margin: .6em 0; }
 }
 /* Breite Fenster: Cover und Titel links, grosser Text rechts */
 @media (pointer: fine) and (min-width: 1100px) and (min-height: 560px), (min-width: 1100px) and (min-height: 560px) {
   .lyrics-overlay {
     padding: 0 0 0 clamp(32px, 5vw, 110px);
-    /* endet vor der Textspalte, sonst fallen die Kantenblenden auf */
-    background: radial-gradient(ellipse 23% 74% at 12% 46%, rgb(var(--dyn-c1, 60, 60, 70), 0.42), transparent), var(--lyrics-veil);
   }
   .lyrics-overlay .lyrics-panel { display: grid; grid-template-columns: clamp(250px, 25vw, 460px) minmax(0, 1fr); gap: clamp(40px, 6vw, 130px); }
   .lyrics-overlay .lyrics-panel-header { flex-direction: column; flex-wrap: nowrap; justify-content: center; align-items: stretch; gap: 20px; margin: 0; }

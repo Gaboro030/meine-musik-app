@@ -46,6 +46,7 @@ function enqueueLast(track) {
 let trackMoreMenuEl = null;
 function closeTrackMoreMenu() {
   if (trackMoreMenuEl) {
+    trackMoreMenuEl.anchor?.removeAttribute("aria-expanded");
     trackMoreMenuEl.remove();
     trackMoreMenuEl = null;
   }
@@ -57,11 +58,64 @@ const phoneLayout = window.matchMedia("(max-width: 900px) and (pointer: coarse),
    Spotify) - Hinzufuegen und Entfernen, am PC eigene Spalten, stehen dann
    mit im Menue, das als Blatt von unten kommt (styles.css). index = Platz
    in currentPlaylist.tracks, nur fuer "Entfernen" noetig. */
+/* Kleines Menü an einem Knopf: [Icon, Text, Aktion, Stand rechts?, gefährlich?] */
+function openMenu(anchorBtn, items) {
+  // isConnected: die Zurück-Taste (back-nav.js) nimmt das Menü direkt aus der Seite.
+  const again = trackMoreMenuEl?.isConnected && trackMoreMenuEl.anchor === anchorBtn;
+  closeTrackMoreMenu();
+  if (again) return;
+  const menu = document.createElement("div");
+  menu.className = "add-to-playlist-menu track-more-menu" + (phoneLayout.matches ? "" : " pop-menu");
+  menu.setAttribute("role", "menu");
+  for (const [iconName, label, fn, state, danger] of items) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "add-to-playlist-item" + (danger ? " is-danger" : "");
+    b.setAttribute("role", "menuitem");
+    b.innerHTML = icon(iconName);
+    const text = document.createElement("span");
+    text.textContent = label;
+    b.append(text);
+    if (state) { const s = document.createElement("small"); s.textContent = state; b.append(s); }
+    b.addEventListener("click", (e) => { e.stopPropagation(); closeTrackMoreMenu(); fn(); });
+    menu.appendChild(b);
+  }
+  document.body.appendChild(menu);
+  anchorBtn.setAttribute("aria-expanded", "true");
+  menu.anchor = anchorBtn;
+  const r = anchorBtn.getBoundingClientRect();
+  const below = r.bottom + 6 + menu.offsetHeight < innerHeight;
+  menu.style.top = `${Math.max(8, below ? r.bottom + 6 : r.top - 6 - menu.offsetHeight)}px`;
+  menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`;
+  menu.style.transformOrigin = below ? "top" : "bottom";
+  trackMoreMenuEl = menu;
+  menu.querySelector("button").focus({ preventScroll: true });
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !trackMoreMenuEl?.isConnected) return;
+  e.stopPropagation();
+  const anchor = trackMoreMenuEl.anchor;
+  closeTrackMoreMenu();
+  if (anchor) anchor.focus();
+}, true);
+
+document.getElementById("playlistMoreBtn").addEventListener("click", (e) => {
+  e.stopPropagation();
+  const via = (id) => () => document.getElementById(id).click();
+  openMenu(e.currentTarget, [
+    ["pencil", t("Umbenennen"), via("renamePlaylistBtn")],
+    ["select", t("Mehrere auswählen"), via("bulkSelectBtn")],
+    ["upload", t("Als M3U exportieren"), via("exportPlaylistBtn")],
+    ["file", t("Als CSV exportieren"), via("exportPlaylistCsvBtn")],
+    ["trash", t("Playlist löschen"), via("deletePlaylistBtn"), "", true],
+  ]);
+});
+
 function openTrackMoreMenu(anchorBtn, track, index) {
   closeTrackMoreMenu();
   const phone = phoneLayout.matches;
   const menu = document.createElement("div");
-  menu.className = "add-to-playlist-menu track-more-menu";
+  menu.className = "add-to-playlist-menu track-more-menu" + (phone ? "" : " pop-menu");
   if (phone) {
     const head = document.createElement("div");
     head.className = "track-more-head";
@@ -84,7 +138,7 @@ function openTrackMoreMenu(anchorBtn, track, index) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "add-to-playlist-item";
-    if (phone) b.innerHTML = icon(iconName);
+    b.innerHTML = icon(iconName);
     b.append(t(label));
     b.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -95,17 +149,17 @@ function openTrackMoreMenu(anchorBtn, track, index) {
   };
   mkItem("Als nächstes spielen", "next", () => enqueueNext(track));
   mkItem("An Warteschlange anhängen", "plus", () => enqueueLast(track));
-  if (phone && currentPlaylist) {
+  if (currentPlaylist) {
     mkItem("Zu Playlist hinzufügen", "folder", () =>
       openAddMenu(anchorBtn, { source_playlist: currentPlaylist.name, filename: track.file }));
   }
-  mkItem("Warteschlange anzeigen", "history", () => openQueuePanel());
+  if (phone) mkItem("Warteschlange anzeigen", "history", () => openQueuePanel());
   if (currentPlaylist && window.ResonTagEditor) {
     const plName = currentPlaylist.name;
     mkItem("Infos & Cover bearbeiten", "tag", () =>
       window.ResonTagEditor.open({ playlist: plName, file: track.file, title: track.title, artist: track.artist }));
   }
-  if (phone && currentPlaylist && Number.isInteger(index)) {
+  if (currentPlaylist && Number.isInteger(index)) {
     mkItem("Aus Playlist entfernen", "trash", () => deleteTrack(index));
   }
   document.body.appendChild(menu);

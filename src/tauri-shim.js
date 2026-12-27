@@ -60,10 +60,6 @@
         });
         return jsonResponse({ recommendations });
       }
-      if (parts[2] === "discover-rows") {
-        await awaitPoToken();
-        return jsonResponse({ rows: await invoke("discover_rows", { excludeIds: csv(q.get("exclude")) }) });
-      }
       if (parts[2] === "discover") {
         await awaitPoToken();
         return jsonResponse({ recommendations: await invoke("discover_tracks", { excludeIds: csv(q.get("exclude")) }) });

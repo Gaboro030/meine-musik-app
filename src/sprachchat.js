@@ -270,6 +270,8 @@
      AudioContext darf ohne Nutzergeste nicht starten) - vorher gibt es
      kein masterGain, an das sich etwas haengen liesse. Deshalb hier
      warten, bis er steht, statt einmalig zu scheitern. */
+  // Laeuft Sprache ueber den Audiographen, darf er in der Pause nicht schlafen.
+  window.ResonVoiceBusy = () => !!zweigZiel;
   function graphBereit() {
     return (
       typeof audioGraphReady !== "undefined" &&

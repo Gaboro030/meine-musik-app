@@ -53,9 +53,8 @@
 
 /* ---------- Farben ---------- */
 .music-light.mode-cover {
-  --ml-c1: rgb(var(--dyn-c1, 120, 140, 255));
-  --ml-c2: color-mix(in srgb, rgb(var(--dyn-c1, 120, 140, 255)) 62%, #ffffff);
-  filter: saturate(1.25);
+  --ml-c1: var(--play);
+  --ml-c2: color-mix(in srgb, var(--play) 62%, #ffffff);
 }
 /* Farbwandel: eine Farbe, die langsam durch den Farbkreis wandert.
    hue-rotate dreht beide Toene gemeinsam - immer nur eine Farbfamilie. */
@@ -228,7 +227,7 @@ body:has(.modal-overlay:not(.hidden), .reson-sheet) > .music-light > .ml-fx { di
   box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--sp-text) 14%, transparent);
   transition: transform var(--dur-fast, 120ms) var(--ease-out, ease), box-shadow var(--dur-base, 220ms) var(--ease-out, ease);
 }
-.ml-dot-accent { background: var(--sp-green); }
+.ml-dot-accent { background: var(--sp-fill); }
 .ml-dot-cover { background: linear-gradient(135deg, rgb(var(--dyn-c1, 230, 160, 90)), rgb(var(--dyn-c2, 70, 40, 120))); }
 .ml-dot-rainbow { background: conic-gradient(from 200deg, #ff7a93, #ffb36b, #9fd98a, #7cc4ff, #b59cff, #ff7a93); }
 .lang-switch-btn.active .ml-dot { transform: scale(1.12); box-shadow: 0 0 0 1.5px var(--sp-on-accent); }
@@ -246,7 +245,7 @@ body:has(.modal-overlay:not(.hidden), .reson-sheet) > .music-light > .ml-fx { di
   --c2: color-mix(in srgb, var(--c1) 60%, #ffffff);
   padding: 14px 0 4px;
 }
-.ml-studio[data-color="cover"] { --c1: rgb(var(--dyn-c1, 230, 160, 90)); }
+.ml-studio[data-color="cover"] { --c1: var(--play); }
 .ml-studio[data-color="rainbow"] { --c1: #ff5277; }
 .ml-stage { border-radius: 18px; padding: 1px; background: linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.05)); }
 .ml-scene {
@@ -272,7 +271,7 @@ body:has(.modal-overlay:not(.hidden), .reson-sheet) > .music-light > .ml-fx { di
 /* Die Lichter: nur sichtbar, wenn sie in data-on stehen */
 .mls-l { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: 0; transition: opacity 380ms var(--ease-out, ease); }
 .ml-scene[data-on~="field"] .mls-field, .ml-scene[data-on~="sky"] .mls-sky, .ml-scene[data-on~="edges"] .mls-edges, .ml-scene[data-on~="frame"] .mls-frame,
-.ml-scene[data-on~="mouse"] .mls-mouse, .ml-scene[data-on~="spectrum"] .mls-spectrum, .ml-scene[data-on~="sparks"] .mls-sparks { opacity: calc((0.45 + var(--ml) * 0.55) * (0.35 + var(--ml-s) * 0.65)); }
+.ml-scene[data-on~="mouse"] .mls-mouse, .ml-scene[data-on~="spectrum"] .mls-spectrum { opacity: calc((0.45 + var(--ml) * 0.55) * (0.35 + var(--ml-s) * 0.65)); }
 .mls-field { background: radial-gradient(ellipse 75% 85% at 50% 108%, var(--c1), color-mix(in srgb, var(--c1) 38%, transparent) 48%, transparent 78%); transform-origin: 50% 100%; transform: scaleY(calc(0.72 + var(--ml-b) * 0.4)); }
 .mls-sky { background: radial-gradient(ellipse 45% 62% at calc(28% + var(--ml-d) * 7%) -6%, var(--c1), transparent 72%), radial-gradient(ellipse 48% 55% at calc(74% - var(--ml-d) * 7%) -6%, color-mix(in srgb, var(--c2) 75%, transparent), transparent 72%); }
 .mls-edges { background: radial-gradient(ellipse 20% 75% at 0 55%, var(--c1), transparent 78%), radial-gradient(ellipse 20% 75% at 100% 55%, var(--c1), transparent 78%); }
@@ -286,10 +285,6 @@ body:has(.modal-overlay:not(.hidden), .reson-sheet) > .music-light > .ml-fx { di
 }
 .mls-spectrum { inset: auto 12% 21cqh !important; width: 76%; height: 46cqh; transform-origin: 50% 100%; transform: scaleY(calc(0.35 + var(--ml) * 0.5 + var(--ml-hit) * 0.25)); overflow: visible; }
 .mls-spectrum path { fill: color-mix(in srgb, var(--c1) 55%, transparent); stroke: var(--c2); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
-.mls-sparks b { position: absolute; bottom: 24cqh; left: calc(14% + var(--n) * 9%); width: 2.6cqh; height: 2.6cqh; min-width: 2px; min-height: 2px; border-radius: 50%; background: var(--c2); box-shadow: 0 0 4cqh var(--c1); animation: mls-rise calc(2.1s + var(--n) * 0.13s) calc(var(--n) * -0.61s) linear infinite paused; opacity: 0; }
-.ml-scene[data-on~="sparks"]:is(.ml-scene-big, .ml-place:hover *, .ml-place[aria-pressed="true"] *) .mls-sparks b { animation-play-state: running; }
-.mls-sparks b:nth-child(1) { --n: 0; } .mls-sparks b:nth-child(2) { --n: 1; } .mls-sparks b:nth-child(3) { --n: 2; } .mls-sparks b:nth-child(4) { --n: 3; } .mls-sparks b:nth-child(5) { --n: 4; } .mls-sparks b:nth-child(6) { --n: 5; } .mls-sparks b:nth-child(7) { --n: 6; } .mls-sparks b:nth-child(8) { --n: 7; } .mls-sparks b:nth-child(9) { --n: 8; } 
-@keyframes mls-rise { from { transform: none; opacity: 0; } 18% { opacity: 1; } to { transform: translate(3cqw, -62cqh); opacity: 0; } }
 /* App leuchtet selbst: Flaechen, Cover, Akzent */
 .ml-scene[data-on~="glow"] .mls-ui > i {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c2) calc(35% + var(--ml) * 60%), transparent), inset 0 0 12cqh -2cqh color-mix(in srgb, var(--c1) calc(30% + var(--ml) * 65%), transparent), 0 0 8cqh -2cqh color-mix(in srgb, var(--c1) calc(20% + var(--ml) * 60%), transparent);
@@ -303,10 +298,10 @@ body:has(.modal-overlay:not(.hidden), .reson-sheet) > .music-light > .ml-fx { di
 .ml-place .ml-scene[data-on="accent"] .mls-line { height: 6cqh; }
 .ml-place .ml-scene[data-on="accent"] .mls-cover { display: none; }
 
-.ml-caption { margin: 12px 2px 14px; min-height: 2.7em; color: var(--sp-muted); font-size: 0.84rem; line-height: 1.35; }
+.ml-caption { margin: 12px 2px 14px; min-height: 2.7em; color: var(--sp-muted); font-size: var(--fs-m); line-height: 1.35; }
 .ml-moods { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .ml-mood {
-  min-height: 36px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 0.82rem; font-weight: 650; cursor: pointer; color: var(--sp-text);
+  min-height: 36px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: var(--fs-s); font-weight: 650; cursor: pointer; color: var(--sp-text);
   background: color-mix(in srgb, var(--sp-text) 5%, transparent); border: 1px solid color-mix(in srgb, var(--sp-text) 11%, transparent);
   transition: background-color 180ms ease, border-color 180ms ease, scale 160ms var(--ease-out, ease);
 }
@@ -319,7 +314,7 @@ body:has(.modal-overlay:not(.hidden), .reson-sheet) > .music-light > .ml-fx { di
 .ml-place[data-ml-place="spectrum"] { grid-column: span 2; }
 .ml-place {
   display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: 6px 6px 10px; border-radius: 15px; cursor: pointer;
-  font: inherit; font-size: 0.82rem; font-weight: 650; color: var(--sp-muted);
+  font: inherit; font-size: var(--fs-s); font-weight: 650; color: var(--sp-muted);
   background: color-mix(in srgb, var(--sp-text) 4%, transparent); border: 1px solid color-mix(in srgb, var(--sp-text) 8%, transparent);
   transition: background-color 220ms ease, border-color 220ms ease, color 220ms ease, translate 220ms var(--ease-out, ease), scale 160ms var(--ease-out, ease);
 }
@@ -334,13 +329,12 @@ body:has(.modal-overlay:not(.hidden), .reson-sheet) > .music-light > .ml-fx { di
 /* Echter Schalterzustand neben dem Namen statt Haken ueber dem Bild */
 .ml-place-check { position: relative; width: 16px; height: 16px; flex: none; box-sizing: border-box; border-radius: 5px; border: 1.5px solid color-mix(in srgb, var(--sp-text) 32%, transparent); transition: background-color 180ms ease, border-color 180ms ease; }
 .ml-place-check::after { content: ""; position: absolute; left: 3.5px; top: 0.5px; width: 4px; height: 7.5px; border: solid var(--sp-on-accent, #111); border-width: 0 2px 2px 0; rotate: 42deg; scale: 0; transition: scale 260ms cubic-bezier(0.34, 1.56, 0.64, 1); }
-.ml-place[aria-pressed="true"] .ml-place-check { background: var(--sp-green); border-color: var(--sp-green); }
+.ml-place[aria-pressed="true"] .ml-place-check { background: var(--sp-fill); border-color: var(--sp-green); }
 .ml-place[aria-pressed="true"] .ml-place-check::after { scale: 1; }
 @media (hover: none), (pointer: coarse) { .ml-place[data-ml-place="mouse"] { display: none; } .ml-places { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ml-place[data-ml-place="spectrum"] { grid-column: auto; } }
 @media (max-width: 620px) { .ml-places { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ml-scene-big { height: 150px; } }
-@media (prefers-reduced-motion: reduce) { .mls-sparks b { animation: none; opacity: 0.7; } }
 
-/* ===== Rahmen, Spektrum, Glimmer ===== */
+/* ===== Rahmen, Spektrum ===== */
 .music-light.show-frame > .ml-frame,
 .music-light.show-fx > .ml-fx { display: block; }
 
@@ -383,18 +377,14 @@ body:has(.modal-overlay:not(.hidden), .reson-sheet) > .music-light > .ml-fx { di
 .lyrics-line.active.ml-lyric {
   /* ohne "paint": sonst schnitte die Zeile ihren eigenen Schein oben/unten ab */
   contain: layout style;
-}
-.lyrics-line.active.ml-lyric .lyrics-word-base,
-.lyrics-line.active.ml-lyric:not(:has(.lyrics-word)) {
-  text-shadow:
-    0 0 calc(8px + var(--ml-l) * 12px) color-mix(in srgb, var(--ml-lc) calc(25% + var(--ml-l) * 40%), transparent),
-    0 0 calc(24px + var(--ml-lh) * 12px) color-mix(in srgb, var(--ml-lc) calc(var(--ml-lh) * 35%), transparent);
+  /* Schein als Filter der ganzen Zeile: den rechnet die Grafikkarte. Als
+     text-shadow wurde bei jeder Aenderung jedes Wort neu gemalt. */
+  filter: drop-shadow(0 0 calc(4px + var(--ml-l) * 6px + var(--ml-lh) * 5px) color-mix(in srgb, var(--ml-lc) calc(25% + var(--ml-l) * 40% + var(--ml-lh) * 20%), transparent));
+  will-change: filter;
 }
 /* Gesungener Teil: weiss mit farbigem Kern-Schein */
 .lyrics-line.active.ml-lyric .lyrics-word-fill {
-  color: color-mix(in srgb, #ffffff 82%, var(--ml-lc));
-}
-@media (prefers-reduced-motion: reduce) {
+  color: #ffffff;
 }
 
 /* ===== Die App leuchtet selbst: Flaechen, Puls, Cover, Akzent ===== */
@@ -448,7 +438,7 @@ body:has(.modal-overlay:not(.hidden), .reson-sheet) > .music-light > .ml-fx { di
 /* Kacheln: Gruppen-Ueberschriften und Hinweis */
 .ml-places-head {
   grid-column: 1 / -1;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;

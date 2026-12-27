@@ -109,13 +109,14 @@
 
   /* ---------- Darstellung ---------- */
   const fmtNum = (n) => Math.round(n).toLocaleString(window.getLanguage ? getLanguage() : "de");
+  const fmtDec = (n) => n.toLocaleString(window.getLanguage ? getLanguage() : "de", { maximumFractionDigits: 1 });
   function cards(st) {
     const mins = st.secs / 60;
     const top = st.tracks[0];
     const out = [];
     out.push({ cls: "w-intro", html: `<div class="w-big">${st.year}</div><div class="w-h">${esc(tr("Dein Jahr mit Reson"))}</div><div class="w-sub">${esc(tr("Tippen zum Weitergehen"))}</div>` });
     out.push({ cls: "w-minutes", html: `<div class="w-sub">${esc(tr("Du hast"))}</div><div class="w-big" data-count="${Math.round(mins)}">0</div><div class="w-h">${esc(tr("Minuten Musik gehört"))}</div>${mins >= 1440
-      ? `<div class="w-sub">${esc(tr("Das sind {d} Tage am Stück.", { d: (mins / 1440).toFixed(1).replace(".", window.getLanguage && getLanguage() === "en" ? "." : ",") }))}</div>`
+      ? `<div class="w-sub">${esc(tr("Das sind {d} Tage am Stück.", { d: fmtDec(mins / 1440) }))}</div>`
       : mins >= 120 ? `<div class="w-sub">${esc(tr("Das sind {h} Stunden am Stück.", { h: Math.round(mins / 60) }))}</div>` : ""}` });
     if (top) out.push({ cls: "w-song", html: `<div class="w-sub">${esc(tr("Dein Song des Jahres"))}</div>${top.cover ? `<img class="w-cover" src="${esc(top.cover)}" alt="">` : ""}<div class="w-h">${esc(top.t)}</div><div class="w-sub">${esc(top.a)}</div><div class="w-pill">${esc(tr("{n}× gehört", { n: fmtNum(top.p || 1) }))}</div>` });
     if (st.tracks.length > 1) out.push({ cls: "w-list", html: `<div class="w-h">${esc(tr("Deine Top-Songs"))}</div><ol class="w-ol">${st.tracks.slice(0, 5).map((x, i) => `<li style="--i:${i}">${x.cover ? `<img src="${esc(x.cover)}" alt="">` : "<span class='w-ph'></span>"}<span><b>${esc(x.t)}</b><small>${esc(x.a)}</small></span></li>`).join("")}</ol>` });
@@ -123,16 +124,16 @@
     if (st.hours) {
       const max = Math.max(...st.hours, 1);
       const peak = st.hours.indexOf(max);
-      const type = peak >= 22 || peak < 4 ? tr("Nachteule 🦉") : peak < 10 ? tr("Frühaufsteher ☀️") : peak < 17 ? tr("Tagträumer 🎧") : tr("Feierabend-Hörer 🌆");
+      const type = peak >= 22 || peak < 4 ? tr("Nachteule") : peak < 10 ? tr("Frühaufsteher") : peak < 17 ? tr("Tagträumer") : tr("Feierabend-Hörer");
       out.push({ cls: "w-hours", html: `<div class="w-sub">${esc(tr("Am meisten hörst du um"))}</div><div class="w-big">${peak}:00</div><div class="w-h">${esc(type)}</div><div class="w-bars">${st.hours.map((h, i) => `<i style="--h:${(h / max) * 100}%;--i:${i}" class="${i === peak ? "on" : ""}"></i>`).join("")}</div>` });
     }
     if (st.topDay) {
       const [m, d] = st.topDay.day.split("-").map(Number);
       const date = new Date(st.year, m - 1, d).toLocaleDateString(window.getLanguage ? getLanguage() : "de", { day: "numeric", month: "long" });
-      out.push({ cls: "w-day", html: `<div class="w-sub">${esc(tr("Dein musikalischster Tag"))}</div><div class="w-big w-name">${esc(date)}</div><div class="w-h">${esc(tr("{h} Stunden Musik", { h: (st.topDay.secs / 3600).toFixed(1) }))}</div>` });
+      out.push({ cls: "w-day", html: `<div class="w-sub">${esc(tr("Dein musikalischster Tag"))}</div><div class="w-big w-name">${esc(date)}</div><div class="w-h">${esc(tr("{h} Stunden Musik", { h: fmtDec(st.topDay.secs / 3600) }))}</div>` });
     }
     if (st.summer) out.push({ cls: "w-summer", html: `<div class="w-sub">${esc(tr("Dein Sommerhit"))}</div>${st.summer.cover ? `<img class="w-cover" src="${esc(st.summer.cover)}" alt="">` : ""}<div class="w-h">${esc(st.summer.t)}</div><div class="w-sub">${esc(st.summer.a)}</div>` });
-    out.push({ cls: "w-summary", summary: true, html: `<div class="w-h">${esc(tr("Reson Wrapped {y}", { y: st.year }))}</div>
+    out.push({ cls: "w-summary", summary: true, html: `<div class="w-h">${esc(tr("Dein Rückblick {y}", { y: st.year }))}</div>
       <div class="w-sum-grid"><div><small>${esc(tr("Minuten"))}</small><b>${fmtNum(mins)}</b></div><div><small>${esc(tr("Titel"))}</small><b>${fmtNum(st.tracks.length)}</b></div></div>
       <div class="w-sum-cols"><div><small>${esc(tr("Top-Songs"))}</small>${st.tracks.slice(0, 5).map((x, i) => `<p>${i + 1}. ${esc(x.t)}</p>`).join("")}</div>
       <div><small>${esc(tr("Top-Interpreten"))}</small>${st.artists.slice(0, 5).map((a, i) => `<p>${i + 1}. ${esc(a[0])}</p>`).join("")}</div></div>

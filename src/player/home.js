@@ -6,7 +6,7 @@ async function refreshLibrary() {
   try {
     const res = await fetch("/api/library");
     const data = await res.json();
-    library = applyPlaylistOrder(data.playlists || []);
+    library = window.ResonAufraeumen.saeubern(applyPlaylistOrder(data.playlists || []));
   } catch (_) {
     // Ein kurzer Aussetzer darf die schon geladene Bibliothek nicht leeren
     // (Wiedergabe-Kontext, Ansicht und Warteschlangen-Vorschau hingen dran).
@@ -201,6 +201,8 @@ function showView(view) {
     updateTrackWindow();
   }
 
+  // "Zuletzt gehört" hat sich seitdem geändert
+  if (view === "home" && currentView !== "home") renderHome({ discover: false });
   currentView = view;
   recordNav(view);
   placeNavIndicator();
@@ -319,127 +321,80 @@ function greetingForNow() {
   return t("Gute Nacht");
 }
 
+/* Eine Karte für einen Song aus der Bibliothek. */
+function songCard({ track, plIdx, trackIdx }, play = playTrackIn, subText = "") {
+  const card = document.createElement("div");
+  card.className = "card";
+  card.title = track.artist ? `${track.title} – ${track.artist}` : track.title;
+  const coverWrap = document.createElement("div");
+  coverWrap.className = "card-cover-wrap";
+  const img = document.createElement("img");
+  img.className = "card-cover";
+  // Bilder ausserhalb des Sichtfensters erst laden, wenn man dorthin
+  // scrollt, und das Dekodieren neben dem Hauptthread laufen lassen.
+  img.loading = "lazy";
+  img.decoding = "async";
+  img.src = coverFor(track);
+  img.alt = "";
+  const playBtn = document.createElement("button");
+  playBtn.className = "card-play-btn";
+  playBtn.innerHTML = icon("play");
+  playBtn.title = t("Abspielen");
+  playBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    play(plIdx, trackIdx);
+  });
+  coverWrap.append(img, playBtn);
+  attachAddButton(coverWrap, { source_playlist: library[plIdx].name, filename: track.file });
+  const title = document.createElement("div");
+  title.className = "card-title";
+  title.textContent = track.title;
+  const sub = document.createElement("div");
+  sub.className = "card-sub";
+  sub.textContent = subText || track.artist || t("Unbekannter Interpret");
+  card.append(coverWrap, title, sub);
+  card.addEventListener("click", () => play(plIdx, trackIdx));
+  return card;
+}
+
+/* Eine Reihe zeigt so viele Karten, wie nebeneinander passen (.one-row
+   schneidet den Rest ab); hier nur grob genug für die Fensterbreite. */
+const homeCols = () => Math.max(8, Math.ceil(innerWidth / 178));
+let homeColsShown = 0;
+window.addEventListener("resize", () => { if (library.length && homeCols() > homeColsShown) renderHome({ discover: false }); });
+
 let homeDiscoverLoaded = false;
 function renderHome({ discover = true } = {}) {
   homeGreeting.textContent = greetingForNow();
+  homeColsShown = homeCols();
 
-  const allTracks = [];
-  library.forEach((pl, plIdx) => {
-    pl.tracks.forEach((t, trackIdx) => {
-      allTracks.push({ track: t, plIdx, trackIdx });
-    });
-  });
-  allTracks.sort((a, b) => (b.track.added || 0) - (a.track.added || 0));
-  const recent = allTracks.slice(0, 12);
+  const byKey = new Map();
+  library.forEach((pl, plIdx) => pl.tracks.forEach((track, trackIdx) => byKey.set(`${pl.name}::${track.file}`, { track, plIdx, trackIdx })));
+  const counts = loadPlayCounts();
+  // Jeder Song steht nur einmal auf der Seite, auch wenn er in mehreren
+  // Playlists liegt oder gerade gehört UND oft gehört wurde.
+  const used = new Set();
+  const row = (id, entries) => {
+    const grid = document.getElementById(`${id}Grid`);
+    grid.innerHTML = "";
+    for (const e of entries) {
+      if (grid.childElementCount >= homeColsShown) break;
+      const song = e && `${e.track.artist}|${e.track.title}`.toLowerCase();
+      if (!e || used.has(song)) continue;
+      used.add(song);
+      grid.appendChild(songCard(e));
+    }
+    document.getElementById(`${id}Section`).classList.toggle("hidden", !grid.childElementCount);
+  };
+  row("played", loadPlayHistory().map((h) => byKey.get(`${h.playlist}::${h.file}`)));
+  row("dailyMix", Object.keys(counts).filter((k) => counts[k] > 1).sort((a, b) => counts[b] - counts[a]).map((k) => byKey.get(k)));
+  row("recent", [...byKey.values()].sort((a, b) => (b.track.added || 0) - (a.track.added || 0)));
 
-  recentGrid.innerHTML = "";
-  recent.forEach(({ track, plIdx, trackIdx }) => {
-    const card = document.createElement("div");
-    card.className = "card";
-
-    const coverWrap = document.createElement("div");
-    coverWrap.className = "card-cover-wrap";
-    const img = document.createElement("img");
-    img.className = "card-cover";
-    // Bilder ausserhalb des Sichtfensters erst laden, wenn man dorthin
-    // scrollt, und das Dekodieren neben dem Hauptthread laufen lassen.
-    img.loading = "lazy";
-    img.decoding = "async";
-    img.src = coverFor(track);
-    img.alt = "";
-    const playBtn = document.createElement("button");
-    playBtn.className = "card-play-btn";
-    playBtn.innerHTML = icon("play");
-    playBtn.title = t("Abspielen");
-    playBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      playTrackIn(plIdx, trackIdx);
-    });
-    coverWrap.append(img, playBtn);
-    attachAddButton(coverWrap, { source_playlist: library[plIdx].name, filename: track.file });
-
-    const title = document.createElement("div");
-    title.className = "card-title";
-    title.textContent = track.title;
-    const sub = document.createElement("div");
-    sub.className = "card-sub";
-    sub.textContent = track.artist || t("Unbekannter Interpret");
-
-    card.append(coverWrap, title, sub);
-    card.addEventListener("click", () => playTrackIn(plIdx, trackIdx));
-    recentGrid.appendChild(card);
-  });
-
-  renderDailyMix();
   renderMoodSection();
   if (discover) {
     homeDiscoverLoaded = true;
     loadDiscover();
-    loadDiscoverArtistRows();
   }
-}
-
-/* ===== Daily Mix (Home) =====
-   Top-Titel nach lokalem Play-Counter (bumpPlayCount, siehe oben) - rein
-   clientseitig, kein Server-Konzept dahinter. Bewusst nicht "pro Tag neu
-   gemischt" (kein Mehrwert ohne echte Hoergeschichte über Zeit) - zeigt
-   einfach die aktuell meistgehörten Titel als klickbare Karten, wie die
-   anderen Home-Bereiche. */
-function renderDailyMix() {
-  const counts = loadPlayCounts();
-  const entries = Object.keys(counts)
-    .map((key) => ({ key, count: counts[key] }))
-    .filter((e) => e.count > 0)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 12);
-
-  dailyMixSection.classList.toggle("hidden", !entries.length);
-  if (!entries.length) return;
-
-  dailyMixGrid.innerHTML = "";
-  entries.forEach(({ key, count }) => {
-    const sep = key.lastIndexOf("::");
-    const plName = key.slice(0, sep);
-    const file = key.slice(sep + 2);
-    const plIdx = library.findIndex((pl) => pl.name === plName);
-    if (plIdx === -1) return;
-    const trackIdx = library[plIdx].tracks.findIndex((t) => t.file === file);
-    if (trackIdx === -1) return;
-    const track = library[plIdx].tracks[trackIdx];
-
-    const card = document.createElement("div");
-    card.className = "card";
-    const coverWrap = document.createElement("div");
-    coverWrap.className = "card-cover-wrap";
-    const img = document.createElement("img");
-    img.className = "card-cover";
-    // Bilder ausserhalb des Sichtfensters erst laden, wenn man dorthin
-    // scrollt, und das Dekodieren neben dem Hauptthread laufen lassen.
-    img.loading = "lazy";
-    img.decoding = "async";
-    img.src = coverFor(track);
-    img.alt = "";
-    const playBtn = document.createElement("button");
-    playBtn.className = "card-play-btn";
-    playBtn.innerHTML = icon("play");
-    playBtn.title = t("Abspielen");
-    playBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      playTrackIn(plIdx, trackIdx);
-    });
-    coverWrap.append(img, playBtn);
-
-    const title = document.createElement("div");
-    title.className = "card-title";
-    title.textContent = track.title;
-    const sub = document.createElement("div");
-    sub.className = "card-sub";
-    sub.textContent = t("{count}× gehört", { count });
-
-    card.append(coverWrap, title, sub);
-    card.addEventListener("click", () => playTrackIn(plIdx, trackIdx));
-    dailyMixGrid.appendChild(card);
-  });
 }
 
 /* ===== Statistik-Seite =====
@@ -593,8 +548,8 @@ historyClearBtn.addEventListener("click", () => {
 /* ===== Mood-Playlists (Home) =====
    Zuordnung in dieser Reihenfolge: Stichwort im Titel/Album, dann die
    gemessene Energie (dj-mix.js: Lautheit, Helligkeit, Schlagdichte im
-   Vergleich zur eigenen Bibliothek). Nur noch nicht gemessene Titel werden
-   gleichmäßig verteilt (Hash, kein Zufall bei jedem Rendern). */
+   Vergleich zur eigenen Bibliothek). Noch nicht gemessene Titel gehören zu
+   keiner Stimmung. */
 const MOOD_DEFS = [
   { id: "chill", label: "Chill", keywords: ["chill", "acoustic", "lofi", "lo-fi", "slowed", "piano", "ballad", "unplugged", "relax", "calm", "sad"] },
   { id: "workout", label: "Workout", keywords: ["workout", "gym", "pump", "hardstyle", "phonk", "hard", "energy", "hype", "bass boosted"] },
@@ -628,28 +583,17 @@ async function measureMoodsInBackground() {
 const moodTried = new Set();
 setTimeout(measureMoodsInBackground, 25000);
 
-function hashStr(s) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
+const MOOD_MIN = 15; // darunter ist es keine Playlist, sondern Zufall
 
 function buildMoodBuckets() {
   const buckets = { chill: [], workout: [], party: [] };
-  const unmatched = [];
   library.forEach((pl, plIdx) => {
     pl.tracks.forEach((t, trackIdx) => {
       const text = `${t.title} ${t.album || ""}`.toLowerCase();
       const hit = MOOD_DEFS.find((m) => m.keywords.some((kw) => text.includes(kw)));
-      const entry = { track: t, plIdx, trackIdx };
       const id = hit ? hit.id : moodByEnergy(t);
-      if (id) buckets[id].push(entry);
-      else unmatched.push(entry);
+      if (id) buckets[id].push({ track: t, plIdx, trackIdx });
     });
-  });
-  unmatched.forEach((entry) => {
-    const mood = MOOD_DEFS[hashStr(entry.track.file) % MOOD_DEFS.length];
-    buckets[mood.id].push(entry);
   });
   return buckets;
 }
@@ -709,14 +653,14 @@ function renderMoodSection() {
   const section = document.getElementById("moodSection");
   if (!grid || !section) return;
   const buckets = buildMoodBuckets();
-  const hasAny = MOOD_DEFS.some((m) => buckets[m.id].length);
+  const hasAny = MOOD_DEFS.some((m) => buckets[m.id].length >= MOOD_MIN);
   section.classList.toggle("hidden", !hasAny);
   if (!hasAny) return;
 
   grid.innerHTML = "";
   MOOD_DEFS.forEach((m) => {
     const entries = buckets[m.id];
-    if (!entries.length) return;
+    if (entries.length < MOOD_MIN) return;
     const card = document.createElement("button");
     card.type = "button";
     card.className = `mood-card mood-card-${m.id}`;
@@ -756,13 +700,22 @@ async function loadDiscover(excludeIds) {
   renderDiscover(recs);
 }
 
-/* Shared card builder for any "found online, not downloaded yet" result -
-   used by the generic Discover row, the per-artist rows, and the search
-   view's online results, so all three look and behave identically. */
-function buildDiscoverCard(rec) {
+/* YouTube-Titel nur für die Anzeige säubern ("Kanye West - Stronger
+   (Official Video)" -> "Stronger"). Heruntergeladen wird mit dem Original. */
+function cleanOnline(recs) {
+  const lib = library.concat({ name: "\0online", tracks: recs.map((r, i) => ({ file: i, title: r.title, artist: r.artist, cover: "x" })) });
+  const names = recs.map((r) => ({ title: r.title, artist: r.artist }));
+  for (const v of window.ResonAufraeumen.vorschlaege(lib)) if (v.playlist === "\0online") Object.assign(names[v.file], v.neu);
+  return names;
+}
+
+/* Card for a "found online, not downloaded yet" result - used by the
+   Discover row and the search view's online results. A click previews the
+   song inside the app, the download button is always visible. */
+function buildDiscoverCard(rec, shown = rec) {
   const card = document.createElement("div");
   card.className = "card";
-  card.title = `${rec.title}${rec.artist ? " – " + rec.artist : ""}\n${t("Auf YouTube ansehen")}`;
+  card.title = `${rec.title}${rec.artist ? " – " + rec.artist : ""}\n${t("Anhören, ohne herunterzuladen")}`;
 
   const coverWrap = document.createElement("div");
   coverWrap.className = "card-cover-wrap";
@@ -780,15 +733,7 @@ function buildDiscoverCard(rec) {
     e.stopPropagation();
     downloadDiscoverTrack(rec, dlBtn);
   });
-  const watchBtn = document.createElement("button");
-  watchBtn.className = "card-watch-btn";
-  watchBtn.innerHTML = icon("play");
-  watchBtn.title = t("Video direkt ansehen (ohne Download)");
-  watchBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    openVideoPreview(rec.video_id, rec.title);
-  });
-  coverWrap.append(img, watchBtn, dlBtn);
+  coverWrap.append(img, dlBtn);
   attachAddButton(coverWrap, {
     video_id: rec.video_id,
     title: rec.title,
@@ -799,13 +744,13 @@ function buildDiscoverCard(rec) {
 
   const title = document.createElement("div");
   title.className = "card-title";
-  title.textContent = rec.title;
+  title.textContent = shown.title;
   const sub = document.createElement("div");
   sub.className = "card-sub";
-  sub.textContent = rec.artist || t("Unbekannter Interpret");
+  sub.textContent = shown.artist || t("Unbekannter Interpret");
 
   card.append(coverWrap, title, sub);
-  card.addEventListener("click", () => window.open(rec.url, "_blank", "noopener"));
+  card.addEventListener("click", () => openVideoPreview(rec.video_id, rec.title));
   return card;
 }
 
@@ -813,45 +758,13 @@ function renderDiscover(recs) {
   discoverGrid.innerHTML = "";
   if (!recs.length) {
     const empty = document.createElement("div");
-    empty.className = "card-sub";
+    empty.className = "card-sub discover-empty";
     empty.textContent = t("Gerade keine Vorschläge gefunden.");
     discoverGrid.appendChild(empty);
     return;
   }
-  recs.forEach((rec) => discoverGrid.appendChild(buildDiscoverCard(rec)));
-}
-
-/* Per-artist "Mehr von <Artist>" shelves - one row per top artist in the
-   library, each with its own grid, in the same visual language as the
-   generic Discover row above. */
-async function loadDiscoverArtistRows(excludeIds) {
-  const params = new URLSearchParams();
-  if (excludeIds && excludeIds.length) params.set("exclude", excludeIds.join(","));
-  let rows = [];
-  try {
-    const res = await fetch(`/api/library/discover-rows?${params.toString()}`);
-    const data = await res.json();
-    rows = data.rows || [];
-  } catch (_) {
-    rows = [];
-  }
-  renderDiscoverArtistRows(rows);
-}
-
-function renderDiscoverArtistRows(rows) {
-  discoverArtistRows.innerHTML = "";
-  rows.forEach((row) => {
-    const section = document.createElement("section");
-    section.className = "home-section";
-    const h2 = document.createElement("h2");
-    h2.className = "home-section-title";
-    h2.textContent = row.artist ? t("Mehr von {artist}", { artist: row.artist }) : row.title;
-    const grid = document.createElement("div");
-    grid.className = "card-grid recs-grid";
-    row.recommendations.forEach((rec) => grid.appendChild(buildDiscoverCard(rec)));
-    section.append(h2, grid);
-    discoverArtistRows.appendChild(section);
-  });
+  const names = cleanOnline(recs);
+  recs.forEach((rec, i) => discoverGrid.appendChild(buildDiscoverCard(rec, names[i])));
 }
 
 /* Geteilt mit downloader.js über denselben localStorage-Key: die
@@ -892,7 +805,7 @@ async function downloadDiscoverTrack(rec, btn) {
     if (!res.ok) throw new Error(data.error || t("Download fehlgeschlagen."));
     btn.innerHTML = icon("checkmark");
     btn.classList.add("done");
-    showToast(t('⬇ „{title}" in „Entdeckt" gespeichert', { title: rec.title }));
+    showToast(t('„{title}" in „Entdeckt" gespeichert', { title: rec.title }));
     await refreshLibrary();
   } catch (err) {
     btn.disabled = false;

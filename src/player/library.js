@@ -714,7 +714,7 @@ const TRACK_VIRTUAL_BLOCK = 25; // Zeilen pro Raststufe
 // einrastet, wird ohnehin erst nach 25 gescrollten Zeilen neu gebaut.
 const TRACK_VIRTUAL_OVERSCAN = TRACK_VIRTUAL_BLOCK;
 const TRACK_ROW_HEIGHT_FALLBACK = 61;
-const TRACK_COLUMN_COUNT = 7;
+const TRACK_COLUMN_COUNT = 5;
 
 const trackScrollContainer = document.querySelector(".content-scroll");
 
@@ -822,32 +822,7 @@ function buildTrackRow(track, i, displayNum) {
     });
     tdMore.appendChild(moreBtn);
 
-    const tdAdd = document.createElement("td");
-    tdAdd.className = "col-add";
-    const addBtn = document.createElement("button");
-    addBtn.type = "button";
-    addBtn.className = "track-add-btn";
-    addBtn.innerHTML = icon("plus");
-    addBtn.title = t("Zu Playlist hinzufügen");
-    addBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      openAddMenu(addBtn, { source_playlist: currentPlaylist.name, filename: track.file });
-    });
-    tdAdd.appendChild(addBtn);
-
-    const tdRemove = document.createElement("td");
-    tdRemove.className = "col-remove";
-    const removeBtn = document.createElement("button");
-    removeBtn.className = "track-remove-btn";
-    removeBtn.innerHTML = icon("trash");
-    removeBtn.title = t("Aus Playlist entfernen");
-    removeBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      deleteTrack(i);
-    });
-    tdRemove.appendChild(removeBtn);
-
-    tr.append(tdIndex, tdTitle, tdAlbum, tdDuration, tdMore, tdAdd, tdRemove);
+    tr.append(tdIndex, tdTitle, tdAlbum, tdDuration, tdMore);
     tr.addEventListener("click", (e) => {
       if (bulkSelectMode) {
         if (e.shiftKey && lastBulkClickedIndex !== -1) {

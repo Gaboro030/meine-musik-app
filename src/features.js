@@ -102,9 +102,10 @@
   if (pbArtistEl && pbArtistEl.parentElement) pbArtistEl.parentElement.appendChild(qBadge);
   function renderQuality() {
     const q = typeof nowPlayingMeta !== "undefined" ? ResonQuality.labelFor(nowPlayingMeta) : null;
-    qBadge.classList.toggle("hidden", !q);
+    // Nur verlustfrei ist eine Auszeichnung, "MP3 192" ist es nicht.
+    qBadge.classList.toggle("hidden", !q || !q.lossless);
     if (!q) return;
-    qBadge.textContent = q.lossless ? q.short : q.text;
+    qBadge.textContent = q.short;
     qBadge.title = q.text;
     qBadge.classList.toggle("lossless", q.lossless);
     document.dispatchEvent(new CustomEvent("reson-quality"));
@@ -136,7 +137,7 @@
   }
   function emitSleep() {
     document.dispatchEvent(new CustomEvent("reson-sleep", { detail: { label: sleepLabel(), on: !!sleep } }));
-    const b = document.getElementById("pbSleep");
+    const b = document.getElementById("pbMoreTools");
     if (b) {
       b.classList.toggle("active", !!sleep);
       b.dataset.badge = sleepLabel();
@@ -473,42 +474,49 @@
     });
   }
 
-  /* Startseite: "Für dich" (Radio, Timer, Rückblick, Gemeinsam) + Smart-Playlists */
+  /* Startseite unten: Quiz, Rückblick, Gemeinsam, Fernbedienung */
+  function renderTools() {
+    const grid = document.getElementById("toolsGrid");
+    if (!grid) return;
+    const tiles = [
+      ["quiz", "star", tr("Musik-Quiz"), tr("Allein oder mit Freunden")],
+      ["wrapped", "chart", tr("Dein Rückblick"), tr("Was du am meisten hörst")],
+      ["shared", "users", tr("Gemeinsame Playlists"), tr("Mit Freunden füllen")],
+      // Fernbedient wird der Computer, das Handy ist das Deck.
+      ...(/Android/i.test(navigator.userAgent) ? [] : [["remote", "phone", tr("Fernbedienung"), tr("Handy & Stream Deck")]]),
+    ];
+    grid.innerHTML = tiles.map(([id, ic, t1, t2]) => `<button type="button" class="fy-tile" data-fy="${id}"><span class="fy-ic" data-icon="${ic}"></span><span class="fy-txt"><b>${esc(t1)}</b><small>${esc(t2)}</small></span></button>`).join("");
+    if (window.hydrateIcons) window.hydrateIcons(grid);
+  }
+  renderTools();
+
+  /* Bibliothek: Smart-Playlists als Karten wie jede andere Playlist */
   function renderSmartSection() {
-    const home = document.getElementById("homeView");
-    if (!home) return;
+    const view = document.getElementById("libraryView");
+    if (!view) return;
     let sec = document.getElementById("smartSection");
     if (!sec) {
       sec = document.createElement("section");
       sec.className = "home-section";
       sec.id = "smartSection";
-      const after = document.getElementById("dailyMixSection");
-      if (after) after.before(sec); else home.appendChild(sec);
+      view.appendChild(sec);
     }
-    const tiles = [
-      ["radio", "radio", tr("Endlos-Radio"), ResonRadio.on ? tr("Läuft") : tr("Ähnliche Songs ohne Ende")],
-      ["sleep", "moon", tr("Einschlaf-Timer"), sleep ? tr("Noch {t}", { t: sleepLabel() }) : tr("Timer & Wecker")],
-      ["wrapped", "sparkles", tr("Dein Rückblick"), tr("Reson Wrapped")],
-      ["shared", "users", tr("Gemeinsame Playlists"), tr("Mit Freunden füllen")],
-      ["quiz", "star", tr("Musik-Quiz"), tr("Allein oder mit Freunden")],
-      // Fernbedient wird der Computer, das Handy ist das Deck.
-      ...(/Android/i.test(navigator.userAgent) ? [] : [["remote", "phone", tr("Fernbedienung"), tr("Handy & Stream Deck")]]),
-    ];
-    sec.innerHTML = `<h2 class="home-section-title">${esc(tr("Für dich"))}</h2>
-      <div class="fy-grid">${tiles.map(([id, ic, t1, t2]) => `<button type="button" class="fy-tile${id === "radio" && ResonRadio.on ? " active" : ""}" data-fy="${id}"><span class="fy-ic" data-icon="${ic}"></span><span class="fy-txt"><b>${esc(t1)}</b><small>${esc(t2)}</small></span></button>`).join("")}</div>
-      <div class="recs-header"><h2 class="home-section-title">${esc(tr("Smart-Playlists"))}</h2>
-        <button type="button" class="recs-refresh-btn" data-smart-new data-icon="plus" title="${esc(tr("Neue Smart-Playlist"))}" aria-label="${esc(tr("Neue Smart-Playlist"))}"></button></div>
-      <button type="button" class="satz-start" data-satz-open><span data-icon="sparkles"></span><span>${esc(tr("Beschreib deine Playlist"))}</span></button>
-      <div class="sp-cards">${smart.map((sp, i) => `<button type="button" class="sp-card" data-sp="${esc(sp.id)}" style="--h:${(i * 67 + 200) % 360}"><span class="sp-card-ic" data-icon="wand"></span><b>${esc(sp.name)}</b><small>${esc(((n) => n ? tr("{n} Titel", { n }) : tr("Füllt sich beim Hören"))(evaluate(sp).length))}</small></button>`).join("")}</div>`;
+    sec.innerHTML = `<div class="recs-header"><h2 class="home-section-title">${esc(tr("Smart-Playlists"))}</h2>
+        <button type="button" class="recs-refresh-btn" data-smart-new data-icon="plus" title="${esc(tr("Neue Smart-Playlist"))}" aria-label="${esc(tr("Neue Smart-Playlist"))}"></button>
+        <button type="button" class="btn-secondary satz-start" data-satz-open data-icon="pencil"><span>${esc(tr("Playlist beschreiben"))}</span></button></div>
+      <div class="card-grid">${smart.map((sp) => `<button type="button" class="card" data-sp="${esc(sp.id)}"><span class="card-cover-wrap"><img class="card-cover" alt=""></span><span class="card-title">${esc(sp.name)}</span><span class="card-sub"></span></button>`).join("")}</div>`;
+    sec.querySelectorAll("[data-sp]").forEach((card, i) => {
+      const tracks = evaluate(smart[i]).map((e) => e.track);
+      card.querySelector(".card-sub").textContent = tracks.length ? tr("{n} Titel", { n: tracks.length }) : tr("Füllt sich beim Hören");
+      applyPlaylistCover(card.querySelector("img"), { name: `smart:${smart[i].id}`, tracks, cover: (tracks.find((x) => x.cover) || {}).cover });
+    });
     if (window.hydrateIcons) window.hydrateIcons(sec);
   }
   document.addEventListener("click", (e) => {
     const fy = e.target.closest("[data-fy]");
     if (fy) {
       const id = fy.dataset.fy;
-      if (id === "radio") ResonRadio.toggle();
-      else if (id === "sleep") ResonSleep.open();
-      else if (id === "wrapped" && window.ResonWrapped) window.ResonWrapped.open();
+      if (id === "wrapped" && window.ResonWrapped) window.ResonWrapped.open();
       else if (id === "shared" && window.ResonShared) window.ResonShared.open();
       else if (id === "quiz" && window.ResonQuiz) window.ResonQuiz.open();
       else if (id === "remote" && window.ResonRemote) window.ResonRemote.open();
@@ -519,8 +527,7 @@
     if (e.target.closest("[data-smart-new]")) smartEditor(null);
   });
   document.addEventListener("reson-library-changed", renderSmartSection);
-  document.addEventListener("i18n-changed", renderSmartSection);
-  document.addEventListener("reson-sleep", () => { const t = document.querySelector('[data-fy="sleep"] small'); if (t) t.textContent = sleep ? tr("Noch {t}", { t: sleepLabel() }) : tr("Timer & Wecker"); });
+  document.addEventListener("i18n-changed", () => { renderSmartSection(); renderTools(); });
 
   const ResonSmart = {
     list: () => smart.slice(),
@@ -748,15 +755,16 @@
     ["karaoke", "Karaoke", { rate: 1, follow: false, semis: 0, reverb: 0.12, karaoke: 0.9 }],
     ["podcast", "Schneller (1,5×)", { rate: 1.5, follow: false, semis: 0, reverb: 0, karaoke: 0 }],
   ];
+  const isPreset = (id) => Object.entries(SOUND_PRESETS.find((p) => p[0] === id)[2]).every(([k, v]) => sound[k] === v);
   const ResonSound = {
     open() {
       if (typeof initAudioGraph === "function") initAudioGraph();
-      const s = sheet({ title: tr("Tempo, Tonhöhe & Karaoke"), html: "" });
+      const s = sheet({ title: tr("Tempo & Klang"), html: "" });
       const k = soundKeyNow();
       const render = () => {
         s.body.innerHTML = `
-          <div class="sp-presets">${SOUND_PRESETS.map(([id, l]) => `<button type="button" class="te-chip" data-sp-preset="${id}">${esc(tr(l))}</button>`).join("")}</div>
-          ${slider("rate", "Tempo", 50, 150, 1, Math.round(sound.rate * 100), `${sound.rate.toFixed(2)}×`)}
+          <div class="sp-presets">${SOUND_PRESETS.map(([id, l]) => `<button type="button" class="te-chip${isPreset(id) ? " active" : ""}" data-sp-preset="${id}">${esc(tr(l))}</button>`).join("")}</div>
+          ${slider("rate", "Tempo", 50, 200, 1, Math.round(sound.rate * 100), `${sound.rate.toFixed(2)}×`)}
           <div class="settings-row"><div><div class="settings-row-label">${esc(tr("Tonhöhe folgt dem Tempo"))}</div>
             <div class="settings-row-desc">${esc(tr("Wie eine Schallplatte: langsamer klingt tiefer (Slowed), schneller höher (Nightcore)"))}</div></div>
             <button type="button" class="toggle-switch${sound.follow ? " active" : ""}" role="switch" aria-checked="${sound.follow}" data-follow></button></div>
@@ -764,6 +772,8 @@
           ${slider("reverb", "Hall", 0, 100, 1, Math.round(sound.reverb * 100), `${Math.round(sound.reverb * 100)}%`)}
           ${slider("karaoke", "Stimme ausblenden (Karaoke)", 0, 100, 1, Math.round(sound.karaoke * 100), `${Math.round(sound.karaoke * 100)}%`)}
           <p class="rs-desc">${esc(tr("Karaoke löscht, was in der Mitte gemischt ist – meist der Gesang. Klappt bei den meisten Studio-Aufnahmen, bei Live- und Mono-Aufnahmen kaum."))}</p>
+          <div class="settings-row"><div><div class="settings-row-label">${esc(tr("A-B-Loop"))}</div><div class="settings-row-desc" id="abLoopStatus">${esc(abLoopText())}</div></div>
+            <div class="sp-loop"><button type="button" class="te-chip" data-loop="a">${esc(tr("A setzen"))}</button><button type="button" class="te-chip" data-loop="b">${esc(tr("B setzen"))}</button><button type="button" class="te-chip" data-loop="x">${esc(tr("Löschen"))}</button></div></div>
           <label class="sp-check"><input type="checkbox" data-persong${perSong[k] ? " checked" : ""}${k ? "" : " disabled"}> ${esc(tr("Für diesen Song merken"))}</label>
           <div class="rs-foot" style="padding:12px 0 0"><button type="button" class="btn-secondary" data-reset>${esc(tr("Zurücksetzen"))}</button></div>`;
       };
@@ -784,11 +794,13 @@
         else sound[el.dataset.s] = v / 100;
         const out = el.nextElementSibling;
         if (out) out.textContent = el.dataset.s === "rate" ? `${sound.rate.toFixed(2)}×` : el.dataset.s === "semis" ? `${v > 0 ? "+" : ""}${v}` : `${v}%`;
+        s.body.querySelectorAll("[data-sp-preset]").forEach((b) => b.classList.toggle("active", isPreset(b.dataset.spPreset)));
         commit();
       });
       s.body.addEventListener("click", (e) => {
         const b = e.target.closest("button, input[type=checkbox]");
         if (!b) return;
+        if (b.dataset.loop) return { a: setLoopA, b: setLoopB, x: clearAbLoop }[b.dataset.loop]();
         if (b.dataset.spPreset) { sound = Object.assign({}, DEFAULT_SOUND, SOUND_PRESETS.find((p) => p[0] === b.dataset.spPreset)[2]); commit(); return render(); }
         if (b.hasAttribute("data-follow")) { sound.follow = !sound.follow; commit(); return render(); }
         if (b.hasAttribute("data-reset")) { sound = Object.assign({}, DEFAULT_SOUND); if (k) { delete perSong[k]; save(SONG_SOUND_KEY, perSong); } commit(); return render(); }
@@ -903,43 +915,24 @@
   };
   window.ResonTagEditor = ResonTagEditor;
 
-  /* ---------- Knoepfe in der Player-Leiste (PC): Timer + Klang ---------- */
+  /* ---------- Player-Leiste (PC): alles Weitere hinter ⋯ ---------- */
   const right = document.querySelector(".player-bar:not(.party-guest-bar) .player-bar-right");
   if (right) {
-    const mk = (id, ic, label, fn) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.id = id;
-      b.className = "pb-extra-btn";
-      b.dataset.icon = ic;
-      b.title = tr(label);
-      b.setAttribute("aria-label", tr(label));
-      b.addEventListener("click", fn);
-      right.insertBefore(b, right.firstChild);
-      return b;
-    };
-    mk("pbSound", "speed", "Tempo, Tonhöhe & Karaoke", () => ResonSound.open());
-    mk("pbSleep", "moon", "Einschlaf-Timer & Wecker", () => ResonSleep.open());
-    // Schmalere Fenster: Timer und Klang hinter einem "Mehr"-Knopf,
-    // sonst draengt sich die rechte Seite in die Steuerung (CSS blendet um).
-    const more = mk("pbMoreTools", "more", "Mehr", () => {
-      const s = sheet({
-        title: tr("Mehr"),
-        html: `<div class="pb-more-list">
-          <button type="button" class="np-menu-item" data-x="sleep" data-icon="moon"><span>${esc(tr("Einschlaf-Timer & Wecker"))}</span></button>
-          <button type="button" class="np-menu-item" data-x="sound" data-icon="speed"><span>${esc(tr("Tempo, Tonhöhe & Karaoke"))}</span></button>
-          <button type="button" class="np-menu-item" data-x="tags" data-icon="tag"><span>${esc(tr("Infos & Cover bearbeiten"))}</span></button>
-        </div>`,
-      });
-      s.body.addEventListener("click", (e) => {
-        const b = e.target.closest("[data-x]");
-        if (!b) return;
-        s.close();
-        if (b.dataset.x === "sleep") ResonSleep.open();
-        else if (b.dataset.x === "sound") ResonSound.open();
-        else if (b.dataset.x === "tags") ResonTagEditor.openCurrent();
-      });
-    });
+    const more = document.createElement("button");
+    more.type = "button";
+    more.id = "pbMoreTools";
+    more.className = "pb-extra-btn";
+    more.dataset.icon = "more";
+    more.title = tr("Mehr");
+    more.setAttribute("aria-label", tr("Mehr"));
+    more.setAttribute("aria-haspopup", "menu");
+    more.addEventListener("click", (e) => { e.stopPropagation(); openMenu(more, [
+      ["sliders", tr("Equalizer"), () => openEqModal(), eqDockBtn.classList.contains("active") ? tr("An") : ""],
+      ["speed", tr("Tempo & Klang"), () => ResonSound.open()],
+      ["moon", tr("Einschlaf-Timer & Wecker"), () => ResonSleep.open(), sleepLabel()],
+      ["radio", tr("Endlos-Radio"), () => ResonRadio.toggle(), ResonRadio.on ? tr("An") : ""],
+      ["tag", tr("Infos & Cover bearbeiten"), () => ResonTagEditor.openCurrent()],
+    ]); });
     right.appendChild(more);
     if (window.hydrateIcons) window.hydrateIcons(right);
   }

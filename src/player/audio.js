@@ -577,7 +577,6 @@ const eqPreampValue = document.getElementById("eqPreampValue");
 const eqPresetActions = document.getElementById("eqPresetActions");
 const eqSaveRow = document.getElementById("eqSaveRow");
 const eqPresetNameInput = document.getElementById("eqPresetNameInput");
-const eqToggleBtn = document.getElementById("eqToggleBtn");
 const eqDockBtn = document.getElementById("eqDockBtn");
 
 function saveEqSettings() {
@@ -1042,7 +1041,6 @@ function renderEqPower() {
 function updateEqTriggerState() {
   const shaped =
     eqSettings.enabled && (eqSettings.preamp !== 0 || eqSettings.gains.some((g) => g !== 0));
-  eqToggleBtn.classList.toggle("active", shaped);
   eqDockBtn.classList.toggle("active", shaped);
 }
 
@@ -1124,10 +1122,6 @@ function closeEqModal() {
   updateEqTriggerState();
 }
 
-eqToggleBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  openEqModal();
-});
 eqDockBtn.addEventListener("click", (e) => {
   e.stopPropagation();
   openEqModal();
@@ -1163,3 +1157,22 @@ buildEqSliders();
 // (der Graph zieht sie sich beim ersten Abspielen selbst aus eqSettings).
 updateEqTriggerState();
 
+/* ===== Ton-Verarbeitung in der Pause schlafen legen =====
+   Equalizer, Begrenzer und Analyse rechnen sonst auch in der Pause Stille
+   durch, stundenlang. Aufgeweckt wird beim Abspielen (hier und in playback.js).
+   Nicht, solange noch anderes darueber laeuft: Sprachchat, Zuhoerer, Mithoeren. */
+let audioSleepTimer = 0;
+[audioElA, audioElB].forEach((el) => {
+  el.addEventListener("pause", () => {
+    clearTimeout(audioSleepTimer);
+    audioSleepTimer = setTimeout(() => {
+      if (!audioCtx || audioCtx.state !== "running" || !audioElA.paused || !audioElB.paused) return;
+      if (window.ResonPartyRtc?.guests || guestMusicPlaying() || window.ResonPartyGuest?.active || window.ResonVoiceBusy?.()) return;
+      audioCtx.suspend().catch(() => {});
+    }, 4000);
+  });
+  el.addEventListener("play", () => {
+    clearTimeout(audioSleepTimer);
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+  });
+});

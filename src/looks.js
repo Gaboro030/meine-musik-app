@@ -11,7 +11,7 @@
       bar: { line: "squiggle", color: "rainbow", knob: "glow", bar: "floating", bg: "aurora", cover: "rounded" },
     },
     club: {
-      light: { places: ["glow", "pulse", "accent", "spectrum", "sparks"], color: "rainbow", strength: 90, source: "beat" },
+      light: { places: ["glow", "pulse", "accent", "spectrum"], color: "rainbow", strength: 90, source: "beat" },
       bar: { line: "neon", color: "rainbow", knob: "glow", bar: "standard", bg: "beat", cover: "square" },
     },
     vinyl: {
@@ -119,6 +119,6 @@
   $("lookApply").onclick = importCode;
   input.addEventListener("keydown", e => { if (e.key === "Enter") importCode(); });
   input.addEventListener("input", () => { status.textContent = ""; });
-  new MutationObserver(mark).observe($("stageSettings"), { attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(mark).observe($("lightSettings"), { attributes: true, attributeFilter: ["class"] });
   mark();
 })();

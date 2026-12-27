@@ -92,8 +92,9 @@
   /* Freundescode -> {name, topic, key} oder null. Alles prüfen: der Code
      kommt aus einem Chat, also von außen. */
   function parseCode(raw) {
-    const s = String(raw || "").trim().replace(/\s+/g, "");
-    if (!s.toUpperCase().startsWith(CODE_PREFIX)) return null;
+    // Auch die ganze Einladung einfügen lassen: der Code steckt mitten im Text.
+    const s = (String(raw || "").match(/RESON:[A-Za-z0-9_-]+/i) || [""])[0];
+    if (!s) return null;
     try {
       const d = JSON.parse(new TextDecoder().decode(unb64u(s.slice(CODE_PREFIX.length))));
       if (!d || !TOPIC_RE.test(d.t || "") || typeof d.k !== "string" || unb64u(d.k).length !== 32) return null;
@@ -565,27 +566,17 @@
     codeBox.appendChild(codeText);
     const copyBtn = el("button", "btn-primary friends-copy-btn");
     copyBtn.type = "button";
-    iconLabel(copyBtn, "copy", tr("Code kopieren"));
+    const copyLabel = () => iconLabel(copyBtn, "copy", tr("Einladung kopieren"));
+    copyLabel();
+    copyBtn.title = tr("Kopiert eine fertige Nachricht mit deinem Code zum Weiterschicken");
     copyBtn.addEventListener("click", async () => {
       try {
-        await navigator.clipboard.writeText(code);
+        await navigator.clipboard.writeText(tr("Lass uns zusammen Musik hören! Öffne Reson, geh auf „Freunde“ und füge meinen Code ein: {code}", { code }));
         iconLabel(copyBtn, "checkmark", tr("Kopiert"));
-        setTimeout(() => iconLabel(copyBtn, "copy", tr("Code kopieren")), 1600);
+        setTimeout(copyLabel, 1600);
       } catch (_) { toast(tr("Kopieren nicht möglich.")); }
     });
     codeBox.appendChild(copyBtn);
-    const shareBtn = el("button", "btn-secondary friends-copy-btn");
-    shareBtn.type = "button";
-    iconLabel(shareBtn, "share", tr("Einladung kopieren"));
-    shareBtn.title = tr("Kopiert eine fertige Nachricht mit deinem Code zum Weiterschicken");
-    shareBtn.addEventListener("click", async () => {
-      const text = tr("Lass uns zusammen Musik hören! Öffne Reson, geh auf „Freunde“ und füge meinen Code ein: {code}", { code });
-      try {
-        await navigator.clipboard.writeText(text);
-        toast(tr("Einladung kopiert – füg sie in einen Chat ein."));
-      } catch (_) { toast(tr("Kopieren nicht möglich.")); }
-    });
-    codeBox.appendChild(shareBtn);
     profileCard.appendChild(codeBox);
 
     const settingRow = (label, desc, isOn, onToggle) => {

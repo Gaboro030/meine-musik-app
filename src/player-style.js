@@ -34,7 +34,7 @@
   const ANIMS = ["titles", "springs", "playPulse", "coverBeat", "marquee", "edgeGlow"];
   const ELEMENTS = ["shuffle", "repeat", "like", "lyrics", "queue", "tools", "eq", "volume"];
   const DEFAULTS = {
-    line: "classic", color: "theme", thick: "normal", knob: "dot", time: "normal",
+    line: "classic", color: "cover", thick: "normal", knob: "dot", time: "normal",
     bar: "standard", bg: "theme", cover: "rounded",
     anim: { titles: true, springs: true, playPulse: false, coverBeat: false, marquee: true, edgeGlow: false },
     show: Object.fromEntries(ELEMENTS.map((e) => [e, true])),
@@ -79,7 +79,10 @@
   const wrap = document.getElementById("pbProgressWrap");
   // Nur die Teile, die wirklich mitgehen. Auf der ganzen Leiste gesetzt, erben
   // rund 100 Elemente die Werte und werden bei jedem Bild neu berechnet.
-  const beatEls = [...document.querySelectorAll(".player-bar:not(.party-guest-bar) :is(.pbs-bg, .pbs-edge, .pb-cover, .pb-play)"), wrap].filter(Boolean);
+  // Nur Teile, die den Takt gerade wirklich zeigen: jeder Wert kostet Zeichnen.
+  const barPart = (sel) => document.querySelector(`.player-bar:not(.party-guest-bar) ${sel}`);
+  const beatParts = [[barPart(".pbs-bg"), () => cfg.bg === "beat"], [barPart(".pbs-edge"), () => cfg.anim.edgeGlow], [barPart(".pb-cover"), () => cfg.anim.coverBeat], [barPart(".pb-play"), () => cfg.anim.playPulse], [wrap, () => true]].filter((x) => x[0]);
+  let beatEls = [];
   const track = wrap && wrap.querySelector(".pb-progress-track");
 
   /* ---------- Welle (SVG) in der echten Leiste ---------- */
@@ -120,6 +123,9 @@
     if ((cfg.color === "cover" || cfg.bg === "cover") && typeof updateAmbientGlow === "function" && typeof lastCoverSrc !== "undefined") {
       updateAmbientGlow(lastCoverSrc);
     }
+    const next = beatParts.filter((x) => x[1]()).map((x) => x[0]);
+    for (const el of beatEls) if (!next.includes(el)) { setOn(el, "--pb-beat", "0"); setOn(el, "--pb-hit", "0"); }
+    beatEls = next;
     if (typeof lastProgressPct !== "undefined") onProgress(lastProgressPct);
     syncTimes();
     marqueeCheck();
@@ -151,13 +157,17 @@
     el.style.setProperty(name, v);
   }
   function writeBeat() {
-    const b = (Math.round(level * 50) / 50).toFixed(2);
-    const h = (Math.round(hit * 50) / 50).toFixed(2);
+    const b = (Math.round(level * 25) / 25).toFixed(2);
+    const h = (Math.round(hit * 25) / 25).toFixed(2);
     for (const el of previewShown ? beatEls.concat(previewEl, tilesEl) : beatEls) {
       setOn(el, "--pb-beat", b);
       setOn(el, "--pb-hit", h);
+    }
+    for (const el of previewShown ? [wrap, previewEl, tilesEl] : [wrap]) {
+      if (!el) continue;
       // Regenbogen per JS statt Endlos-Animation: die liefe mit Monitorrate.
-      if (cfg.color === "rainbow") setOn(el, "--pb-hue", String(Math.round(performance.now() / 6000 * 360) % 360));
+      // Gleiche Farbe wie das Musiklicht, sonst eine Runde pro Minute.
+      if (cfg.color === "rainbow") setOn(el, "--pb-hue", String(window.ResonMusicLight?.hue ?? Math.round(performance.now() / 60000 * 360) % 360));
     }
   }
   function frame(beat) {
@@ -384,6 +394,8 @@
     if (choice) {
       const [k, v] = choice.dataset.pbs.split(":");
       cfg[k] = v;
+      // Eine Farbe fuer Linie und Licht.
+      if (k === "color") window.ResonMusicLight?.setSettings({ color: v === "theme" ? "accent" : v });
     } else if (anim) {
       cfg.anim[anim.dataset.pbsAnim] = !cfg.anim[anim.dataset.pbsAnim];
     } else if (show) {
@@ -413,6 +425,8 @@
     frame,
     onProgress,
     get needsBeat() { return needsBeat(); },
+    // Linie versteckt und Punkt mit eigenem Schein: "Leuchten im Takt" saehe niemand.
+    get hidesLineGlow() { return cfg.line === "squiggle" && ["glow", "ring", "none"].includes(cfg.knob); },
     get needsLoop() { return needsLoop(); },
     get wantsCover() { return cfg.color === "cover" || cfg.bg === "cover"; },
     get titleAnim() { return !!cfg.anim.titles; },

@@ -124,9 +124,9 @@ body:has(> #resonStage[open]:not(.closing)) > :is(.app-shell, .player-bar-anchor
   color: white; text-shadow: 0 2px 12px #08071850;
 }
 #resonStage #stageVerse .current.ml-lyric {
-  text-shadow:
-    0 0 calc(.2em + var(--ml-l) * .28em) color-mix(in srgb, var(--ml-lc) 72%, transparent),
-    0 0 calc(.75em + var(--ml-lh) * .55em) color-mix(in srgb, var(--ml-lc) 60%, var(--stage-wash));
+  text-shadow: none;
+  filter: drop-shadow(0 0 calc(.1em + var(--ml-l) * .14em) color-mix(in srgb, var(--ml-lc) 80%, transparent)) drop-shadow(0 0 calc(.3em + var(--ml-lh) * .3em) color-mix(in srgb, var(--ml-lc) 65%, transparent));
+  will-change: filter;
   transition: color .4s;
 }
 #resonStage.static-text #stageLines { overflow-y: auto; scrollbar-width: thin; padding: 0 16px; }

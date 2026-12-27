@@ -67,12 +67,13 @@
       "--sp-muted-2": o.muted2 || mix(o.muted, o.bg, 0.4),
       "--sp-green": o.accent,
       "--sp-green-hover": o.accentHover || lighten(o.accent, 0.2),
+      "--sp-fill": o.fill || o.accent, // gefuellte Flaechen
       "--sp-gradient-top": o.gradTop || mix(o.accent, o.bg, 0.72),
       "--sp-surface": o.surface || rgba(o.accent, 0.08),
       "--sp-scrollbar": o.scrollbar || lighten(o.bg, 0.18),
       // Schrift AUF der Akzentfarbe (Play-Knopf, aktive Pillen): bei hellem
       // Akzent dunkel, bei dunklem hell - sonst wird es unlesbar.
-      "--sp-on-accent": luminance(o.accent) > 0.35 ? "#111111" : "#ffffff",
+      "--sp-on-accent": luminance(o.fill || o.accent) > 0.35 ? "#111111" : "#ffffff",
     };
   }
   // Relative Helligkeit 0..1 (WCAG-Formel) einer #rrggbb-Farbe.
@@ -130,7 +131,7 @@
        Einstellung System/Hell/Dunkel. */
     reson: {
       pal: derivePalette({ bg: "#121212", elevated: "#1f1f1f", elevatedHover: "#2a2a2a", muted: "#b3b3b3", muted2: "#8a8a8a", accent: "#f2a93b", accentHover: "#f7bd63", gradTop: "#1f1f1f", text: "#ffffff", border: "rgba(255,255,255,0.1)", surface: "rgba(255,255,255,0.07)", scrollbar: "#3a3a3a", black: "#000000" }),
-      light: derivePalette({ bg: "#f5f4f1", elevated: "#ffffff", elevatedHover: "#eeece7", muted: "#5c5a54", muted2: "#8a877f", accent: "#9a5f12", accentHover: "#b0701a", gradTop: "#e8e5de", text: "#1b1a17", border: "rgba(0,0,0,0.08)", surface: "rgba(0,0,0,0.04)", scrollbar: "#cfccc4", black: "#ebe9e4" }),
+      light: derivePalette({ bg: "#f5f4f1", elevated: "#ffffff", elevatedHover: "#eeece7", muted: "#5c5a54", muted2: "#6f6c65", accent: "#8a5410", accentHover: "#a46d27", fill: "#f2a93b", gradTop: "#e8e5de", text: "#1b1a17", border: "rgba(0,0,0,0.08)", surface: "rgba(0,0,0,0.04)", scrollbar: "#cfccc4", black: "#ebe9e4" }),
       font: "inter", radius: [14, 10, 6],
     },
     "spotify-green": {
@@ -164,7 +165,7 @@
     custom: { pal: null, font: "inter", radius: [12, 8, 4] }, // aus localStorage
   };
 
-  const ACCENT_VARS = ["--sp-green", "--sp-green-hover"];
+  const ACCENT_VARS = ["--sp-green", "--sp-green-hover", "--sp-fill"];
   const ALL_VARS = Object.keys(THEMES["spotify-green"].pal).concat("--app-font", "--radius-lg", "--radius-md", "--radius-sm");
   const ACCENT_KEY = "uiAccentColor";
   const accentOverride = () => {
@@ -306,13 +307,14 @@
       }
     }
     if (aspects.accent) {
-      ACCENT_VARS.forEach((k) => root.style.setProperty(k, pal[k]));
+      ACCENT_VARS.forEach((k) => pal[k] && root.style.setProperty(k, pal[k]));
     }
     // Gewaehlte UI-Farbe (Einstellungen > Darstellung) schlaegt den Akzent
     // jedes Themes - auch mit abgeschaltetem Aspekt "Akzentfarbe".
     const accent = accentOverride();
     if (accent) {
       root.style.setProperty("--sp-green", accent);
+      root.style.setProperty("--sp-fill", accent);
       root.style.setProperty("--sp-green-hover", lighten(accent, 0.2));
       root.style.setProperty("--sp-on-accent", luminance(accent) > 0.35 ? "#111111" : "#ffffff");
     }

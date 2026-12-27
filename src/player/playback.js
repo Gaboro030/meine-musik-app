@@ -159,6 +159,7 @@ function playTrack(index, opts = {}) {
   }
 
   pbCover.src = coverFor(track);
+  pbTitle.removeAttribute("data-i18n"); // sonst schreibt ein Sprachwechsel wieder "Kein Titel"
   pbTitle.textContent = track.title;
   pbArtist.textContent = track.artist || t("Unbekannter Interpret");
 
@@ -256,6 +257,7 @@ function playQueuedEntry(entry, source = "guest", opts = {}) {
   }
 
   pbCover.src = entry.cover || PLACEHOLDER_COVER;
+  pbTitle.removeAttribute("data-i18n");
   pbTitle.textContent = entry.title;
   pbArtist.textContent = entry.artist || t("Unbekannter Interpret");
 
@@ -696,8 +698,11 @@ audioEl.addEventListener("timeupdate", () => {
   // Fenster versteckt (Infobereich/minimiert): nichts zeichnen, was
   // niemand sieht. Beim Zurueckkommen holt visibilitychange das nach.
   if (!isSeeking && !document.hidden) {
-    renderProgress(audioEl.currentTime / audioEl.duration);
-    pbTimeCurrent.textContent = fmtTime(audioEl.currentTime);
+    if (!smoothRafId) renderProgress(audioEl.currentTime / audioEl.duration); // sonst zeichnet die Schleife (progress.js)
+    // Nur wenn sich die Sekunde aendert: neuer Text laesst den Browser alle
+    // body:has(...)-Regeln neu pruefen, und dieses Ereignis kommt 4x pro Sekunde.
+    const time = fmtTime(audioEl.currentTime);
+    if (pbTimeCurrent.textContent !== time) pbTimeCurrent.textContent = time;
   }
   maybeStartFadeOut();
 

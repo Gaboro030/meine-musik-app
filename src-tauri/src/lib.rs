@@ -30,6 +30,10 @@ mod desktop {
     }
     #[tauri::command]
     pub fn quit_app() {}
+    #[tauri::command]
+    pub fn monitor_hz() -> u32 {
+        0
+    }
 }
 #[cfg(desktop)]
 mod mini;
@@ -304,7 +308,6 @@ pub fn run() {
             lyrics::fetch_lyrics,
             lyrics::get_lyrics_cached,
             discovery::discover_tracks,
-            discovery::discover_rows,
             discovery::recommend_for_playlist,
             discovery::search_online,
             discovery::audio_alternative,
@@ -325,6 +328,7 @@ pub fn run() {
             desktop::desktop_settings,
             desktop::set_desktop_settings,
             desktop::quit_app,
+            desktop::monitor_hz,
             party::queue_list,
             party::queue_remove,
             party::party_chat_list,

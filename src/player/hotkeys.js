@@ -180,6 +180,10 @@ document.addEventListener("keydown", (e) => {
   }
   hotkeyBindings[recordingActionId] = combo;
   saveHotkeyBindings();
+  // Strg+X, Strg+C … gehören sonst den anderen Programmen.
+  if (combo.ctrl && !combo.alt && !combo.shift && /^[a-z]$/.test(combo.key)) {
+    showToast(t("{combo} geht jetzt in keinem anderen Programm mehr. Besser: Strg + Alt + {key}.", { combo: formatHotkey(combo), key: combo.key.toUpperCase() }));
+  }
   recordingActionId = null;
   renderHotkeyList();
 }, true);

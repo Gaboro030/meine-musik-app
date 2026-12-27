@@ -14,26 +14,32 @@ function loadFps(key, fallback) {
 }
 let fpsLimit = loadFps(FPS_KEY, FPS_DEFAULT);
 let fpsBackground = loadFps(FPS_BACK_KEY, 15);
-let fpsRefresh = 60; // Bildrate des Monitors, wird gemessen
+let fpsRefresh = 60; // Bildrate des Monitors, auf dem das Fenster steht
+let fpsFrame = 60; // Takt von requestAnimationFrame: richtet sich nach dem schnellsten Monitor
 
 function fpsTarget() {
   const back = typeof fensterHatFokus !== "undefined" && !fensterHatFokus;
   return Math.min((back ? fpsBackground : fpsLimit) || Infinity, fpsRefresh);
 }
+/* Licht, Leuchten und Wellen: jede Aenderung laesst Leiste, Knoepfe und Rahmen
+   neu malen, schneller als 30/s sieht man dabei keinen Unterschied. Die volle
+   Bildrate bekommt nur, was sich wirklich schnell bewegt (Songtext, Buehne, Maus). */
+const FPS_LIGHTS = 30;
+const fpsLights = () => Math.min(fpsTarget(), FPS_LIGHTS);
 
 /* Naechstes Bild zur gewuenschten Zeit. Der Termin wandert in festen Schritten
    weiter, statt ab "jetzt" zu zaehlen: so stimmt der Schnitt auch bei Zahlen,
    die nicht in die Monitorrate passen (45 auf 165 Hz). Gewartet wird mit
    setTimeout, nicht mit leeren rAF-Runden: jede davon laesst den Browser das
    ganze Fenster neu zusammensetzen. */
-function fpsPacer() {
+function fpsPacer(rate = fpsTarget) {
   let due = 0, timer = 0, raf = 0;
   const cancel = () => { clearTimeout(timer); cancelAnimationFrame(raf); };
   return {
     next(draw) {
       cancel();
-      const fps = fpsTarget(), frame = 1000 / fpsRefresh, now = performance.now();
-      if (fps >= fpsRefresh - 1) { due = now; raf = requestAnimationFrame(draw); return; }
+      const fps = rate(), frame = 1000 / fpsFrame, now = performance.now();
+      if (fps >= fpsFrame - 1) { due = now; raf = requestAnimationFrame(draw); return; }
       const step = 1000 / fps;
       due = Math.max(due + step, now); // zu spaet dran: nicht aufholen
       if (due - now > step + frame + 1) due = now + step; // Zahl gerade erhoeht
@@ -62,11 +68,25 @@ function measureRefresh() {
     const hz = 1000 / gaps[gaps.length >> 2];
     if (!(hz > 20 && hz < 1000)) return;
     const near = [60, 72, 75, 90, 100, 120, 144, 165, 170, 180, 200, 240, 280, 360, 480].find((x) => Math.abs(x - hz) < x * 0.05);
-    fpsRefresh = near || Math.round(hz);
-    document.dispatchEvent(new CustomEvent("reson-refresh"));
+    fpsFrame = near || Math.round(hz);
+    readMonitor();
   };
   requestAnimationFrame(step);
 }
+/* Bei zwei Monitoren laeuft requestAnimationFrame auch auf dem 60-Hz-Schirm mit
+   den 165 Hz des anderen. Die echte Rate kennt nur Windows (desktop.rs). */
+let fpsPlace = "";
+const windowPlace = () => `${window.screenX},${window.screenY}`;
+async function readMonitor() {
+  let hz = 0;
+  fpsPlace = windowPlace();
+  try { hz = await window.__TAURI__.core.invoke("monitor_hz"); } catch (_) { /* Browser, Handy */ }
+  const next = hz >= 24 ? Math.min(hz, fpsFrame) : fpsFrame;
+  if (next === fpsRefresh) return;
+  fpsRefresh = next;
+  document.dispatchEvent(new CustomEvent("reson-refresh"));
+}
+setInterval(() => { if (!document.hidden && windowPlace() !== fpsPlace) readMonitor(); }, 3000);
 setTimeout(measureRefresh, 2500);
 window.addEventListener("focus", () => setTimeout(measureRefresh, 400));
 

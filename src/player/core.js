@@ -7,9 +7,6 @@ const libraryView = document.getElementById("libraryView");
 const playlistView = document.getElementById("playlistView");
 const homeGreeting = document.getElementById("homeGreeting");
 const shuffleLibraryBtn = document.getElementById("shuffleLibraryBtn");
-const recentGrid = document.getElementById("recentGrid");
-const dailyMixSection = document.getElementById("dailyMixSection");
-const dailyMixGrid = document.getElementById("dailyMixGrid");
 const libraryGrid = document.getElementById("libraryGrid");
 const navBackBtn = document.getElementById("navBackBtn");
 const playlistCover = document.getElementById("playlistCover");
@@ -26,14 +23,12 @@ const recsGrid = document.getElementById("recsGrid");
 const recsRefreshBtn = document.getElementById("recsRefreshBtn");
 const discoverGrid = document.getElementById("discoverGrid");
 const discoverRefreshBtn = document.getElementById("discoverRefreshBtn");
-const discoverArtistRows = document.getElementById("discoverArtistRows");
 
 const renamePlaylistBtn = document.getElementById("renamePlaylistBtn");
 const deletePlaylistBtn = document.getElementById("deletePlaylistBtn");
 const playlistDropzone = document.getElementById("playlistView");
 const libraryDropzone = document.getElementById("libraryDropzone");
 const libraryFileInput = document.getElementById("libraryFileInput");
-const offlineDownloadBtn = document.getElementById("offlineDownloadBtn");
 const trackTable = document.getElementById("trackTable");
 const bulkSelectBtn = document.getElementById("bulkSelectBtn");
 const bulkEditBar = document.getElementById("bulkEditBar");
@@ -230,8 +225,8 @@ const PLACEHOLDER_COVER =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">' +
-      '<rect width="200" height="200" fill="#282828"/>' +
-      '<text x="50%" y="54%" font-size="70" text-anchor="middle" dominant-baseline="middle">🎵</text>' +
+      '<rect width="200" height="200" fill="#2a2a2c"/>' +
+      '<g fill="none" stroke="#77777d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M82 132V72l48-10v60"/><circle cx="68" cy="132" r="14"/><circle cx="116" cy="122" r="14"/></g>' +
       "</svg>"
   );
 

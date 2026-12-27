@@ -611,6 +611,17 @@ fn normalize_title(text: &str) -> String {
     ws.replace_all(step3.trim(), " ").to_lowercase()
 }
 
+/// Schluessel fuer "gehoert mir schon": YouTube schreibt oft "Interpret -
+/// Titel", die eigene Datei nur "Titel" (und umgekehrt).
+fn title_keys(title: &str) -> Vec<String> {
+    let mut keys = vec![normalize_title(title)];
+    if let Some((_, rest)) = title.split_once(" - ") {
+        keys.push(normalize_title(rest));
+    }
+    keys.retain(|k| !k.is_empty());
+    keys
+}
+
 /// Shells out to yt-dlp's own search (`ytsearchN:query`) - no ytmusicapi
 /// equivalent exists in Rust, but yt-dlp already knows how to search
 /// YouTube and dump flat JSON metadata per result, which is enough for
@@ -715,13 +726,14 @@ async fn gather(
     count: usize,
 ) -> Vec<OnlineTrack> {
     let results = futures_util::future::join_all(queries.iter().map(|q| yt_search(app, q, 15))).await;
-    pick(results.into_iter().filter_map(Result::ok).flatten(), have_titles, exclude_ids, count)
+    pick(results.into_iter().filter_map(Result::ok).flatten(), queries, have_titles, exclude_ids, count)
 }
 
 /// Aus Suchtreffern die brauchbaren Vorschlaege: keine Dubletten, keine
 /// schlechten Fassungen, nichts, was schon in der Bibliothek liegt.
 fn pick(
     results: impl IntoIterator<Item = OnlineTrack>,
+    artists: &[String],
     have_titles: &HashSet<String>,
     exclude_ids: &HashSet<String>,
     count: usize,
@@ -735,13 +747,18 @@ fn pick(
         if is_bad_variant(&format!("{} {}", r.title, r.artist)) {
             continue;
         }
-        if have_titles.contains(&normalize_title(&r.title)) {
+        if title_keys(&r.title).iter().any(|k| have_titles.contains(k)) {
             continue;
         }
         seen.insert(r.video_id.clone());
         candidates.push(r);
     }
     candidates.shuffle(&mut rand::thread_rng());
+    // Zuerst vom Interpreten selbst, dann Uploads von anderen (stabil sortiert).
+    candidates.sort_by_key(|r| {
+        let by = r.artist.to_lowercase();
+        !(by.ends_with(" - topic") || by.ends_with("vevo") || artists.iter().any(|a| by.contains(&a.to_lowercase())))
+    });
     candidates.truncate(count);
     candidates
 }
@@ -760,7 +777,7 @@ pub async fn discover_tracks(
     if all_tracks.is_empty() {
         return Ok(vec![]);
     }
-    let have_titles: HashSet<String> = all_tracks.iter().map(|t| normalize_title(&t.title)).collect();
+    let have_titles: HashSet<String> = all_tracks.iter().flat_map(|t| title_keys(&t.title)).collect();
     let queries = top_artists(&all_tracks, 3);
     if queries.is_empty() {
         return Ok(vec![]);
@@ -789,7 +806,7 @@ pub async fn recommend_for_playlist(
     let Some(pl) = playlists.into_iter().find(|p| p.name == playlist_name) else {
         return Ok(vec![]);
     };
-    let have_titles: HashSet<String> = pl.tracks.iter().map(|t| normalize_title(&t.title)).collect();
+    let have_titles: HashSet<String> = pl.tracks.iter().flat_map(|t| title_keys(&t.title)).collect();
     let mut queries = top_artists(&pl.tracks, 3);
 
     let lower_name = playlist_name.trim().to_lowercase();
@@ -801,56 +818,6 @@ pub async fn recommend_for_playlist(
     }
     let exclude: HashSet<String> = exclude_ids.into_iter().collect();
     Ok(gather(&app, &queries, &have_titles, &exclude, 8).await)
-}
-
-#[derive(Serialize, Clone)]
-pub struct DiscoverRow {
-    pub title: String,
-    /// Fuer die Uebersetzung im Frontend ("Mehr von {artist}") - title
-    /// bleibt als deutscher Rueckfall stehen.
-    pub artist: String,
-    pub recommendations: Vec<OnlineTrack>,
-}
-
-/// Per-artist "Mehr von <Artist>" shelves for the Home screen - one row per
-/// top library artist, 8 picks each. Mirrors the Flask
-/// /api/library/discover-rows endpoint (recommend_discover_rows).
-#[tauri::command]
-pub async fn discover_rows(
-    app: tauri::AppHandle,
-    state: tauri::State<'_, AppState>,
-    exclude_ids: Vec<String>,
-) -> Result<Vec<DiscoverRow>, String> {
-    let playlists = list_playlists_inner(&state.music_root);
-    let all_tracks: Vec<crate::commands::TrackMeta> =
-        playlists.into_iter().flat_map(|p| p.tracks).collect();
-    if all_tracks.is_empty() {
-        return Ok(vec![]);
-    }
-    let have_titles: HashSet<String> =
-        all_tracks.iter().map(|t| normalize_title(&t.title)).collect();
-    let artists = top_artists(&all_tracks, 4);
-
-    let mut used: HashSet<String> = exclude_ids.into_iter().collect();
-    let mut rows = Vec::new();
-    // Suchen parallel, das Aussortieren danach der Reihe nach - eine Reihe
-    // soll keinen Song zeigen, den schon eine vorige zeigt.
-    let per_artist =
-        futures_util::future::join_all(artists.iter().map(|a| yt_search(&app, a, 15))).await;
-    for (artist, res) in artists.into_iter().zip(per_artist) {
-        let picks = pick(res.unwrap_or_default(), &have_titles, &used, 10);
-        for p in &picks {
-            used.insert(p.video_id.clone());
-        }
-        if !picks.is_empty() {
-            rows.push(DiscoverRow {
-                title: format!("Mehr von {artist}"),
-                artist: artist.clone(),
-                recommendations: picks,
-            });
-        }
-    }
-    Ok(rows)
 }
 
 /// Online part of the search bar - hits yt-dlp directly, so it can find
@@ -874,6 +841,20 @@ mod tests {
     #[test]
     fn audio_preference_score_ranks_topic_channel_best() {
         assert_eq!(audio_preference_score("Blinding Lights", "The Weeknd - Topic"), 0);
+    }
+
+    #[test]
+    fn vorschlaege_ohne_eigene_songs_und_kuenstler_zuerst() {
+        let track = |id: &str, title: &str, artist: &str| OnlineTrack {
+            video_id: id.into(), title: title.into(), artist: artist.into(), duration: None, cover: None, url: String::new(),
+        };
+        let have: HashSet<String> = ["Homecoming", "Kanye West - Heartless"].iter().flat_map(|t| title_keys(t)).collect();
+        let picks = pick(
+            [track("1", "Kanye West - Homecoming (Official Video)", "x"), track("2", "Heartless", "x"),
+             track("3", "Kanye West - Stronger", "Fan Uploads"), track("4", "Power", "Kanye West - Topic")],
+            &["Kanye West".into()], &have, &HashSet::new(), 5,
+        );
+        assert_eq!(picks.iter().map(|p| p.video_id.as_str()).collect::<Vec<_>>(), ["4", "3"]);
     }
 
     #[test]

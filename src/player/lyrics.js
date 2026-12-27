@@ -643,7 +643,7 @@ function lyricsFrameLoop() {
     lyricsRafId = requestAnimationFrame(lyricsFrameLoop);
     // Laeuft die Fortschritts-Schleife, ruft sie den Songtext selbst auf
     // (smoothProgressFrame); der Timer ist dann nur das Sicherheitsnetz.
-  }, smoothRafId ? 200 : 1000 / fpsTarget() - 6);
+  }, smoothRafId ? 200 : Math.max(0, 1000 / fpsTarget() - 6));
 }
 
 function startLyricsLoop() {
@@ -761,6 +761,31 @@ function lyricsWacht() {
 
 setInterval(lyricsWacht, LYRICS_WACHT_MS);
 
+/* Hintergrund aus dem Cover selbst: winzig verkleinert und weich
+   hochgezogen. Einmal gemalt statt eines großen CSS-Weichzeichners.
+   Songtext und Bühne (stage.js) nutzen dieselbe Fläche. */
+function paintCoverSky(sky, cover) {
+  const old = [...sky.children];
+  const fade = (el) => el.animate({ opacity: [1, 0] }, { duration: 900, fill: "forwards" }).finished.finally(() => el.remove());
+  if (!cover || !cover.naturalWidth) { old.forEach(fade); return; }
+  const tiny = document.createElement("canvas"), art = document.createElement("canvas");
+  tiny.width = 12; tiny.height = 8;
+  tiny.getContext("2d").drawImage(cover, 0, 0, 12, 8);
+  art.width = 240; art.height = 160;
+  const g = art.getContext("2d");
+  g.imageSmoothingQuality = "high";
+  if ("filter" in g) g.filter = "blur(16px) saturate(1.5)";
+  g.drawImage(tiny, -24, -16, 288, 192);
+  sky.append(art);
+  art.animate({ opacity: [0, 1] }, { duration: 900, easing: "ease-out" }).finished.finally(() => old.forEach((el) => el.remove()));
+}
+const lyricsSky = document.getElementById("lyricsSky");
+{
+  const art = document.getElementById("lyricsArt");
+  art.addEventListener("load", () => { if (!lyricsOverlay.classList.contains("hidden")) paintCoverSky(lyricsSky, art); });
+  art.addEventListener("error", () => paintCoverSky(lyricsSky, null));
+}
+
 async function openLyrics(force = false) {
   if (!nowPlayingMeta) {
     showToast(t("Gerade wird kein Titel abgespielt."));
@@ -819,6 +844,7 @@ function closeLyrics() {
   pbLyrics.classList.remove("active");
   pbLyrics.setAttribute("aria-pressed", "false");
   stopLyricsLoop();
+  lyricsSky.replaceChildren();
   lyricsSyncLines = null;
   lyricsActiveIdx = -1;
   lyricsShownForKey = null;

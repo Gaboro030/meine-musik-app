@@ -202,8 +202,8 @@
         <button type="button" class="btn-primary quiz-go" data-do="start">${esc(friends ? tr("Mit {n} Freunden starten", { n: g.players.length }) : tr("Spielen"))}</button>
       </div>
       <aside class="quiz-side">${songless && stats.played ? statsHtml() : ""}
-      ${g.room ? `<div class="quiz-room"><img src="${esc(g.room.qr)}" width="180" height="180" alt="${esc(tr("QR-Code zum Mitraten"))}">
-        <b>${esc(tr("Mit Freunden raten"))}</b><p>${esc(tr("Code im selben WLAN scannen, Namen eingeben, fertig. Ohne Mitspieler rätst du allein."))}</p><ul class="quiz-names">${g.players.map((p) => `<li>${esc(p.name)}</li>`).join("")}</ul></div>` : ""}</aside>
+      ${g.room ? `<details class="quiz-room"${friends ? " open" : ""}><summary class="btn-secondary">${esc(tr("Mit Freunden spielen"))}</summary><img src="${esc(g.room.qr)}" width="180" height="180" alt="${esc(tr("QR-Code zum Mitraten"))}">
+        <p>${esc(tr("Code im selben WLAN scannen, Namen eingeben, fertig. Ohne Mitspieler rätst du allein."))}</p><ul class="quiz-names">${g.players.map((p) => `<li>${esc(p.name)}</li>`).join("")}</ul></details>` : ""}</aside>
     </div>`;
     window.hydrateIcons(g.body);
     share(g, { phase: "lobby" });

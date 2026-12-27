@@ -23,6 +23,7 @@
     if (/^#[0-9a-f]{6}$/i.test(accent || "")) {
       document.documentElement.style.setProperty("--sp-green", accent);
       document.documentElement.style.setProperty("--sp-green-hover", accent);
+      document.documentElement.style.setProperty("--sp-fill", accent);
       // Gleiche WCAG-Helligkeit wie luminance() in themes.js
       var lum = [1, 3, 5].map(function (i) {
         var c = parseInt(accent.slice(i, i + 2), 16) / 255;

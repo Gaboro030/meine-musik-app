@@ -58,12 +58,11 @@
   }));
   const handlers = {
     list_playlists: () => playlists,
-    get_app_version: () => "0.6.3",
+    get_app_version: () => "0.6.4",
     desktop_settings: () => ({ close_to_tray: true, start_hidden: false, autostart: false }),
     list_trash: () => [],
     find_duplicates: () => [],
     discover_tracks: () => [],
-    discover_rows: () => [],
     recommend_for_playlist: () => [],
     search_online: () => [],
     cloud_status: () => ({ spotify: false, youtube: false }),

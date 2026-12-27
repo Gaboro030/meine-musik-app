@@ -74,6 +74,28 @@
     return out;
   }
 
+  /* Beim Laden der Bibliothek: Titel sauber anzeigen, ohne die Dateien
+     anzufassen. rawTitle/rawArtist behalten, was in der Datei steht. */
+  function saeubern(lib) {
+    const orte = new Map(lib.map((pl) => [pl.name, new Map(pl.tracks.map((t) => [t.file, t]))]));
+    let sync = null;
+    try { sync = JSON.parse(localStorage.getItem("lyricsSyncOffsets") || "null"); } catch (_) { /* kaputt: egal */ }
+    const schluessel = (x) => `${x.artist.trim().toLowerCase()}::${x.title.trim().toLowerCase()}`;
+    let umbenannt = false;
+    for (const v of vorschlaege(lib)) {
+      if (!Object.keys(v.neu).length) continue;
+      const t = orte.get(v.playlist).get(v.file);
+      t.rawTitle = v.alt.title; t.rawArtist = v.alt.artist;
+      Object.assign(t, v.neu);
+      // Die Songtext-Verschiebung haengt am Titel und zieht mit um.
+      const alt = schluessel(v.alt), neu = schluessel({ ...v.alt, ...v.neu });
+      if (sync && alt in sync) { if (!(neu in sync)) sync[neu] = sync[alt]; delete sync[alt]; umbenannt = true; }
+    }
+    if (umbenannt) try { localStorage.setItem("lyricsSyncOffsets", JSON.stringify(sync)); } catch (_) { /* voll */ }
+    return lib;
+  }
+  const roh = (lib) => lib.map((pl) => ({ ...pl, tracks: pl.tracks.map((t) => ({ ...t, title: t.rawTitle ?? t.title, artist: t.rawArtist ?? t.artist })) }));
+
   const core = () => window.__TAURI__ && window.__TAURI__.core;
   const setzen = (v, werte) => core().invoke("update_track_tags", {
     playlistName: v.playlist, filename: v.file,
@@ -97,7 +119,7 @@
 
   function open() {
     if (!window.ResonSheet) return;
-    const alle = vorschlaege(library);
+    const alle = vorschlaege(roh(library));
     const texte = alle.filter((v) => Object.keys(v.neu).length);
     const cover = alle.filter((v) => v.fehlt === "cover");
     const ohne = alle.filter((v) => v.fehlt === "artist");
@@ -172,5 +194,5 @@
   }
 
   document.addEventListener("click", (e) => { if (e.target.closest("[data-aufraeumen]")) open(); });
-  window.ResonAufraeumen = { vorschlaege, open };
+  window.ResonAufraeumen = { vorschlaege, saeubern, open };
 })();

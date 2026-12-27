@@ -56,18 +56,18 @@
   background: var(--inset);
   border-radius: 14px;
 }
-.upd-title { margin: 4px 0 0; font-size: 20px; font-weight: 650; letter-spacing: -0.012em; line-height: 1.25; }
+.upd-title { margin: 4px 0 0; font-size: var(--fs-xl); font-weight: 650; letter-spacing: -0.012em; line-height: 1.25; }
 .upd-body { margin: 0; color: var(--text-muted); }
 
 .upd-notes { display: grid; gap: 6px; min-height: 0; }
-.upd-notes-label { font-size: 12.5px; font-weight: 600; letter-spacing: 0.02em; color: var(--text-muted); }
+.upd-notes-label { font-size: var(--fs-s); font-weight: 600; letter-spacing: 0.02em; color: var(--text-muted); }
 .upd-notes-text {
   max-height: 160px;
   margin: 0;
   padding: 10px 12px;
   overflow: auto;
   font: inherit;
-  font-size: 13.5px;
+  font-size: var(--fs-m);
   line-height: 1.5;
   white-space: pre-wrap;
   background: var(--inset);
@@ -86,7 +86,7 @@
   transition: transform 200ms linear;
 }
 [dir="rtl"] .upd-bar { transform-origin: right center; }
-.upd-percent { min-height: 1.2em; font-size: 13px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.upd-percent { min-height: 1.2em; font-size: var(--fs-s); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .upd-progress.is-indeterminate .upd-bar {
   width: 38%;
   transform: none;

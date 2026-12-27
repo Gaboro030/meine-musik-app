@@ -46,8 +46,8 @@
     const preview = document.querySelector(".pbs-stage");
     const slot = document.getElementById("lookPreview");
     if (preview && slot) {
-      if (cat === "stage" && preview.parentNode !== slot) slot.appendChild(preview);
-      if (cat !== "stage" && preview.parentNode === slot) {
+      if (cat === "light" && preview.parentNode !== slot) slot.appendChild(preview);
+      if (cat !== "light" && preview.parentNode === slot) {
         document.querySelector("#pbsSettings .settings-section-title").after(preview);
       }
     }
@@ -126,6 +126,20 @@
       clearSearch();
     }
   });
+
+  /* ---------- Selten gebrauchte Optionen (data-adv) ----------
+     Pro Abschnitt ein Knopf am Ende; die Suche findet sie immer. */
+  for (const sec of sections) {
+    if (!sec.querySelector("[data-adv]")) continue;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "settings-more-btn";
+    const label = () => { b.textContent = window.t(sec.classList.contains("show-adv") ? "Weniger Optionen" : "Mehr Optionen"); b.setAttribute("aria-expanded", String(sec.classList.contains("show-adv"))); };
+    b.addEventListener("click", () => { sec.classList.toggle("show-adv"); label(); });
+    document.addEventListener("i18n-changed", label);
+    label();
+    sec.appendChild(b);
+  }
 
   /* ---------- Abhaengige Optionen ---------- */
   for (const sub of panes.querySelectorAll(".settings-sub[data-depends]")) {

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-function messen(limit, hz, fokus = true, hinten = null) {
+function messen(limit, hz, fokus = true, hinten = null, monitor = hz) {
   let now = 0, nr = 0;
   const jobs = new Map();
   const add = (at, fn) => (jobs.set(++nr, { at, fn }), nr);
@@ -13,10 +13,10 @@ function messen(limit, hz, fokus = true, hinten = null) {
     performance: { now: () => now }, localStorage: { getItem: (k) => (k === "fpsLimit" ? String(limit) : hinten), setItem() {} },
     document: { getElementById: () => null, addEventListener() {}, dispatchEvent() {} }, window: { addEventListener() {} }, CustomEvent: class {},
     matchMedia: () => ({ matches: false }), fensterHatFokus: fokus,
-    setTimeout: (fn, ms) => add(now + Math.max(1, Math.ceil(ms)), fn), clearTimeout: (i) => jobs.delete(i),
+    setInterval() {}, setTimeout: (fn, ms) => add(now + Math.max(1, Math.ceil(ms)), fn), clearTimeout: (i) => jobs.delete(i),
     requestAnimationFrame: (fn) => add((Math.floor(now * hz / 1000 + 1e-6) + 1) * 1000 / hz, () => fn(now)), cancelAnimationFrame: (i) => jobs.delete(i),
   };
-  vm.runInNewContext(readFileSync(new URL("../src/player/fps.js", import.meta.url), "utf8") + `;fpsRefresh=${hz};globalThis.p=fpsPacer();`, sandbox);
+  vm.runInNewContext(readFileSync(new URL("../src/player/fps.js", import.meta.url), "utf8") + `;fpsFrame=${hz};fpsRefresh=${monitor};globalThis.p=fpsPacer();`, sandbox);
   jobs.clear();
   let bilder = 0;
   const draw = () => { bilder++; sandbox.p.next(draw); };
@@ -41,4 +41,9 @@ test("FPS: unbegrenzt und zu hohe Zahlen laufen mit der Monitorrate, im Hintergr
   assert.ok(Math.abs(messen(999, 165) - 165) <= 1);
   assert.ok(Math.abs(messen(120, 165, false) - 15) <= 1);
   assert.ok(Math.abs(messen(30, 165, false, "60") - 60) <= 1.8); // eigener Wert, darf hoeher sein
+});
+
+test("60-Hz-Monitor neben einem mit 165 Hz: nur 60 Bilder", () => {
+  assert.ok(Math.abs(messen(0, 165, true, null, 60) - 60) <= 1);
+  assert.ok(Math.abs(messen(144, 165, true, null, 60) - 60) <= 1);
 });

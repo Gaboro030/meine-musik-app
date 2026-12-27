@@ -12,7 +12,6 @@
    - mouse "Maus" (nur mit Maus): weiches Licht am Zeiger, feiner Ring im Takt.
    - frame "Rahmen": feine Lichtkante am Fensterrand, unten am hellsten.
    - spectrum "Spektrum": eine weiche Klangwelle ueber der Player-Leiste.
-   - sparks "Glimmer": wenige kleine Lichtpunkte steigen langsam auf.
    Dazu optional: die aktuelle Songtext-Zeile leuchtet in der Lichtfarbe mit.
 
    Farbe: Akzent, Cover oder Farbwandel (Schluessel "rainbow": eine Farbe,
@@ -31,6 +30,7 @@
   const COLORS = ["accent", "cover", "rainbow"];
   const SOURCES = ["beat", "voice"];
   // Nur am Ende erweitern: Look-Codes (looks.js) speichern die Bereiche als Bits.
+  // "sparks" (Glimmer) gibt es nicht mehr, sein Platz bleibt wegen alter Codes.
   const PLACES = ["field", "sky", "edges", "frame", "spectrum", "sparks", "mouse", "glow", "pulse", "cover", "accent"];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const hasMouse = matchMedia("(hover: hover) and (pointer: fine)");
@@ -42,7 +42,7 @@
       if (typeof s.on === "boolean") d.on = s.on;
       if (Array.isArray(s.places)) {
         // Leer ist erlaubt: dann leuchtet eben nichts (ausser evtl. dem Songtext).
-        d.places = s.places.filter((x) => PLACES.includes(x));
+        d.places = s.places.filter((x) => PLACES.includes(x) && x !== "sparks");
       }
       if (COLORS.includes(s.color)) d.color = s.color;
       if (SOURCES.includes(s.source)) d.source = s.source;
@@ -93,7 +93,7 @@
     el.style.setProperty(name, value);
     if (studioShown) studio.style.setProperty(name, value);
   }
-  const q = (v) => (Math.round(v * 50) / 50).toFixed(2);
+  const q = (v) => (Math.round(v * 25) / 25).toFixed(2);
   // Staerke als Multiplikator aller Ebenen. In der Pause 0: dann blendet
   // wirklich alles aus, auch das Grundleuchten und die Maus.
   const strengthVar = () => setVar("--ml-s", el.classList.contains("idle") ? "0" : (cfg.strength / 100).toFixed(2));
@@ -173,19 +173,22 @@
   let mouseX = -1, mouseY = -1;   // Zeiger
   let haloX = -1, haloY = -1;     // Leuchten (folgt weich)
   let mouseInside = false;
-  let ringNext = 0, lastRingAt = 0;
+  let ringNext = 0, lastRingAt = 0, movedAt = -1e9, mouseT = 0;
   document.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse") return;
     mouseX = e.clientX;
     mouseY = e.clientY;
     mouseInside = true;
+    movedAt = performance.now();
     if (haloX < 0) { haloX = mouseX; haloY = mouseY; }
   }, { passive: true });
   document.documentElement.addEventListener("mouseleave", () => { mouseInside = false; });
   window.addEventListener("blur", () => { mouseInside = false; });
 
-  function drawMouse(dt, strike) {
+  function drawMouse(strike) {
     if (!has("mouse") || haloX < 0) return;
+    const t = performance.now(), dt = Math.min(4, (t - mouseT) / 16.667);
+    mouseT = t;
     // Weich hinterher - ohne Ruckeln und ohne spuerbare Verzoegerung.
     const k = 1 - Math.pow(0.6, dt);
     haloX += (mouseX - haloX) * k;
@@ -247,8 +250,8 @@
     canvas.style.height = h + "px";
     measureBase();
   }
-  // Der Canvas belegt erst Speicher, wenn Spektrum oder Glimmer an sind.
-  const fxOn = () => has("spectrum") || has("sparks");
+  // Der Canvas belegt erst Speicher, wenn das Spektrum an ist.
+  const fxOn = () => has("spectrum");
   window.addEventListener("resize", () => { if (fxOn()) measureFx(); });
   if (anchorEl) new ResizeObserver(() => { if (fxOn()) measureFx(); }).observe(anchorEl);
 
@@ -320,51 +323,10 @@
     return true;
   }
 
-  // Glimmer: wenige kleine Lichtpunkte steigen langsam von der Leiste auf.
-  const sparks = [];
-  const MAX_SPARKS = 36;
-  function spawnSparks(n, power) {
-    for (let i = 0; i < n && sparks.length < MAX_SPARKS; i++) {
-      sparks.push({
-        x: cw / 2 + (Math.random() - 0.5) * Math.min(cw * 0.6, 760),
-        y: barTop - 4,
-        vx: (Math.random() - 0.5) * 0.25,
-        vy: -(0.35 + Math.random() * 0.55) * (0.8 + power * 0.4),
-        life: 0,
-        max: 140 + Math.random() * 100,
-        r: 0.8 + Math.random() * 1.2,
-        sway: Math.random() * Math.PI * 2,
-      });
-    }
-  }
-  function drawSparks(dt) {
-    const s = cfg.strength / 100;
-    ctx.globalCompositeOperation = "lighter";
-    ctx.fillStyle = colors[1];
-    for (let i = sparks.length - 1; i >= 0; i--) {
-      const p = sparks[i];
-      p.life += dt;
-      if (p.life >= p.max || p.y < -20) { sparks.splice(i, 1); continue; }
-      p.sway += 0.02 * dt;
-      p.x += (p.vx + Math.sin(p.sway) * 0.25) * dt;
-      p.y += p.vy * dt;
-      const fadeOut = Math.min(1, (p.max - p.life) / (p.max * 0.4));
-      const a = Math.min(1, p.life / 20) * fadeOut * (0.35 + s * 0.5);
-      ctx.globalAlpha = a * 0.12;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 4, 0, Math.PI * 2); ctx.fill();
-      ctx.globalAlpha = a;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = "source-over";
-    return sparks.length > 0;
-  }
-
   let fxDirty = false;
   // Gibt zurueck, ob noch etwas zu sehen ist (fuer das Ausklingen in der Pause).
-  function drawFx(buf, dt, strike, binHz) {
-    const wantSpec = has("spectrum"), wantSparks = has("sparks");
-    if (!wantSpec && !wantSparks) {
+  function drawFx(buf, dt, binHz) {
+    if (!fxOn()) {
       if (fxDirty) { ctx.clearRect(0, 0, canvas.width, canvas.height); fxDirty = false; }
       return false;
     }
@@ -377,19 +339,11 @@
     }
     ctx.setTransform(dpr, 0, 0, dpr, -fxX * dpr, -fxY * dpr);
     ctx.clearRect(fxX, fxY, cw, ch);
-    let alive = false;
-    if (wantSparks) {
-      if (buf && !reduced.matches) {
-        if (strike > 0.6) spawnSparks(1 + Math.round(strike * 2), strike);
-        if (Math.random() < level * 0.05 * dt) spawnSparks(1, level);
-      }
-      alive = drawSparks(dt) || alive;
-    }
-    if (wantSpec) alive = drawSpectrum(buf, dt, binHz || 46.875) || alive;
+    const alive = drawSpectrum(buf, dt, binHz || 46.875);
     fxDirty = alive;
     return alive;
   }
-  // Pause: Welle sinkt, Glimmer verlischt - dann ist der Canvas leer.
+  // Pause: Welle sinkt - dann ist der Canvas leer.
   let settleRaf = 0, settleT = 0;
   function fxSettle() {
     cancelAnimationFrame(settleRaf);
@@ -399,7 +353,7 @@
       const dt = settleT ? Math.min(4, (now - settleT) / 16.667) : 1;
       settleT = now;
       if (!el.classList.contains("idle")) return; // Musik laeuft wieder
-      if (drawFx(null, dt, 0)) settleRaf = requestAnimationFrame(step);
+      if (drawFx(null, dt)) settleRaf = requestAnimationFrame(step);
       else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); fxDirty = false; }
     };
     settleRaf = requestAnimationFrame(step);
@@ -411,8 +365,8 @@
      Zeile, damit nicht der ganze Songtext pro Bild neu berechnet wird. */
   let lyricLine = null, lyricStand = "";
   function lyricColor() {
-    if (cfg.color === "rainbow") return `hsl(${Math.round(((hue % 360) + 360) % 360) + 348} 90% 68%)`;
-    if (cfg.color === "cover") return "rgb(var(--dyn-c1, 120, 140, 255))";
+    if (cfg.color === "rainbow") return `hsl(${Math.round((((hue % 360) + 360) % 360) / 4) * 4 + 348} 90% 68%)`;
+    if (cfg.color === "cover") return "var(--play-dark, var(--play))"; // Songtext ist immer dunkel
     return "var(--sp-green)";
   }
   function lyricsFrame() {
@@ -427,7 +381,7 @@
     }
     if (!line) return;
     // Grobe Stufen: jede Aenderung zeichnet den Schein um die Zeile neu.
-    const stand = `${(Math.round(level * 8) / 8).toFixed(3)}|${(Math.round(hit * 4) / 4).toFixed(2)}|${lyricColor()}`;
+    const stand = `${(Math.round(level * 12) / 12).toFixed(3)}|${(Math.round(hit * 6) / 6).toFixed(2)}|${lyricColor()}`;
     if (stand === lyricStand && line.style.getPropertyValue("--ml-l")) return;
     lyricStand = stand;
     const [l, lh, lc] = stand.split("|");
@@ -449,6 +403,7 @@
      Variable bzw. "scale" direkt am Element. */
   const panelDivs = [...el.querySelectorAll(".ml-panel")];
   const coverHalo = el.querySelector(".ml-cover-halo");
+  const phone = matchMedia("(max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse)");
   const PANEL_SEL = { sidebar: ".sidebar", main: ".main-content", bar: ".player-bar-anchor > .player-bar" };
   const visibleEl = (sel) => [...document.querySelectorAll(sel)].find((x) => {
     const r = x.getBoundingClientRect();
@@ -465,7 +420,9 @@
     laidOutAt = performance.now();
     const glow = has("glow") && !stage;
     for (const d of panelDivs) {
-      let t = glow && visibleEl(PANEL_SEL[d.dataset.for]);
+      // Handy: nur der Mini-Player. Der Rahmen der Seite liefe sonst quer
+      // durch Vollbild-Player, Songtext und Blätter.
+      let t = glow && !(phone.matches && d.dataset.for !== "bar") && visibleEl(PANEL_SEL[d.dataset.for]);
       const over = t && coveredBy(t);
       if (over) {
         // Songtext oder Dialog davor: dann leuchtet dessen Rand statt der
@@ -503,7 +460,7 @@
     if (now - accentAt > 1500) {
       // Knoepfe kommen und gehen (Ansicht, Party) - regelmaessig neu suchen.
       accentAt = now;
-      const next = ACCENT_SEL.flatMap((s) => [...document.querySelectorAll(s)]);
+      const next = ACCENT_SEL.flatMap((s) => [...document.querySelectorAll(s)]).filter((x) => x.getClientRects().length);
       accentEls.filter((x) => !next.includes(x)).forEach((x) => { x.classList.remove("ml-accent"); x.style.removeProperty("--mla"); });
       next.forEach((x) => x.classList.add("ml-accent"));
       accentEls = next;
@@ -579,8 +536,8 @@
       setVar("--ml-t", q(bands.high.out * calm));
     }
     if (has("sky")) setVar("--ml-d", Math.sin(now / 9000).toFixed(3));
-    drawMouse(dt, strike);
-    drawFx(buf, dt, strike, binHz);
+    drawMouse(strike);
+    drawFx(buf, dt, binHz);
     lyricsFrame();
     if ((has("glow") || has("cover")) && now - laidOutAt > 250) layoutPanels();
     coverFrame();
@@ -639,7 +596,7 @@
     COLORS.forEach((c) => el.classList.toggle(`mode-${c}`, cfg.color === c));
     PLACES.forEach((p) => el.classList.toggle(`show-${p}`, has(p)));
     el.classList.toggle("show-fx", fxOn());
-    if (!fxOn()) { canvas.width = 0; canvas.height = 0; fxDirty = false; sparks.length = 0; }
+    if (!fxOn()) { canvas.width = 0; canvas.height = 0; fxDirty = false; }
     strengthVar();
     readColors();
     if (stage || !cfg.on || !cfg.lyrics) lyricsOff();
@@ -673,20 +630,19 @@
      benutzen dieselbe Szene, data-on sagt, welche Lichter an sind. */
   const SCENE = '<span class="mls-ui"><i class="mls-side"></i><i class="mls-main"><b></b><b></b><b></b><b></b></i><i class="mls-bar"><b class="mls-cover"></b><b class="mls-play"></b><b class="mls-line"></b></i></span>' +
     ["field", "sky", "edges", "frame", "pulse", "mouse"].map((x) => `<i class="mls-l mls-${x}"></i>`).join("") +
-    '<svg class="mls-l mls-spectrum" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 40C18 40 24 30 31 25S40 15 44 12 48 4 50 4 53 8 56 12 62 20 69 25 82 40 100 40Z"/></svg>' +
-    `<i class="mls-l mls-sparks">${"<b></b>".repeat(9)}</i>`;
+    '<svg class="mls-l mls-spectrum" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M0 40C18 40 24 30 31 25S40 15 44 12 48 4 50 4 53 8 56 12 62 20 69 25 82 40 100 40Z"/></svg>';
   document.querySelectorAll(".ml-scene").forEach((x) => { x.innerHTML = SCENE; });
   const HELP = {
     glow: "Die Ränder von Seitenleiste, Inhalt und Player leuchten.", pulse: "Die ganze App hellt im Takt kurz auf.",
     cover: "Das Cover atmet und bekommt einen Lichthof.", accent: "Play-Knopf und Fortschritt glühen.",
     spectrum: "Eine Klangwelle steigt über der Player-Leiste auf.", field: "Licht steigt von unten auf, stärker beim Bass.",
     sky: "Ruhiges Polarlicht am oberen Rand.", frame: "Eine feine Lichtkante läuft um das Fenster.",
-    edges: "Licht fällt von den Seiten herein.", sparks: "Kleine Funken steigen bei jedem Schlag auf.", mouse: "Ein weiches Licht folgt dem Mauszeiger.",
+    edges: "Licht fällt von den Seiten herein.", mouse: "Ein weiches Licht folgt dem Mauszeiger.",
   };
   const MOODS = {
     soft: { places: ["glow", "accent"], strength: 45 },
     cinema: { places: ["field", "sky", "cover"], strength: 70 },
-    concert: { places: ["field", "spectrum", "sparks", "glow", "cover", "accent"], strength: 100 },
+    concert: { places: ["field", "spectrum", "glow", "cover", "accent"], strength: 100 },
     none: { places: [] },
   };
   const sameMood = (m) => m.places.length === cfg.places.length && m.places.every((x) => cfg.places.includes(x)) && (!m.strength || m.strength === cfg.strength);
@@ -776,7 +732,9 @@
   if (lyricsToggle) lyricsToggle.addEventListener("click", () => change(() => { cfg.lyrics = !cfg.lyrics; if (!cfg.lyrics) lyricsOff(); }));
   if (colorSw) colorSw.addEventListener("click", (e) => {
     const b = e.target.closest("[data-ml-color]");
-    if (b) change(() => { cfg.color = b.dataset.mlColor; });
+    if (!b) return;
+    change(() => { cfg.color = b.dataset.mlColor; });
+    window.ResonPlayerStyle?.setSettings({ color: cfg.color }); // eine Farbe fuer Licht und Linie
   });
   if (sourceSw) sourceSw.addEventListener("click", (e) => {
     const b = e.target.closest("[data-ml-source]");
@@ -800,10 +758,13 @@
 
   window.ResonMusicLight = {
     get on() { return enabled(); },
+    get hue() { return enabled() && cfg.color === "rainbow" ? Math.round(((hue % 360) + 360) % 360) : null; },
     get wantsCover() { return enabled() && cfg.color === "cover"; },
     get settings() { return { ...cfg, places: [...cfg.places] }; },
     options: { places: PLACES, color: COLORS, source: SOURCES },
-    setSettings(next) { change(() => Object.assign(cfg, next)); },
+    setSettings(next) {
+      change(() => { Object.assign(cfg, next); cfg.places = cfg.places.filter((x) => x !== "sparks"); });
+    },
     setStage(container, options) {
       cancelAnimationFrame(demoRaf);
       stage = options;
@@ -814,6 +775,9 @@
     },
     demo,
     frame,
+    // Zwischen den Lichtbildern folgt nur der Schein der Maus.
+    mouse() { if (this.mouseMoving) drawMouse(0); },
+    get mouseMoving() { return performance.now() - movedAt < 400 && enabled() && has("mouse"); },
     idle,
   };
 })();

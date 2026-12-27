@@ -109,7 +109,7 @@ function attachAddButton(coverWrap, trackData, className = "card-add-btn") {
    entering search just hides those sections and shows searchView, leaving
    `currentView` untouched so clearing the query can restore it exactly. */
 function setSearchActive(active) {
-  [emptyState, homeView, libraryView, playlistView, trashView, duplicatesView, statsView, healthView, historyView].forEach((el) => {
+  [emptyState, homeView, libraryView, playlistView, trashView, duplicatesView, statsView, healthView, historyView, friendsView, devicesView].forEach((el) => {
     if (active) el.classList.add("hidden");
   });
   searchView.classList.toggle("hidden", !active);
@@ -118,46 +118,21 @@ function setSearchActive(active) {
   }
 }
 
-function renderSearchSongs(matches) {
+const SEARCH_ROWS = 8;
+function renderSearchSongs(matches, all = false) {
   searchSongsGrid.innerHTML = "";
   searchSongsSection.classList.toggle("hidden", !matches.length);
-  if (!matches.length) return;
-  matches.forEach(({ track, plIdx, trackIdx }) => {
-    const card = document.createElement("div");
-    card.className = "card";
-
-    const coverWrap = document.createElement("div");
-    coverWrap.className = "card-cover-wrap";
-    const img = document.createElement("img");
-    img.className = "card-cover";
-    // Bilder ausserhalb des Sichtfensters erst laden, wenn man dorthin
-    // scrollt, und das Dekodieren neben dem Hauptthread laufen lassen.
-    img.loading = "lazy";
-    img.decoding = "async";
-    img.src = coverFor(track);
-    img.alt = "";
-    const playBtn = document.createElement("button");
-    playBtn.className = "card-play-btn";
-    playBtn.innerHTML = icon("play");
-    playBtn.title = t("Abspielen");
-    playBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      exitSearchAndPlay(plIdx, trackIdx);
-    });
-    coverWrap.append(img, playBtn);
-    attachAddButton(coverWrap, { source_playlist: library[plIdx].name, filename: track.file });
-
-    const title = document.createElement("div");
-    title.className = "card-title";
-    title.textContent = track.title;
-    const sub = document.createElement("div");
-    sub.className = "card-sub";
-    sub.textContent = `${track.artist || t("Unbekannter Interpret")} · ${library[plIdx].name}`;
-
-    card.append(coverWrap, title, sub);
-    card.addEventListener("click", () => exitSearchAndPlay(plIdx, trackIdx));
-    searchSongsGrid.appendChild(card);
-  });
+  // Titel der Playlist nur, wenn es mehrere gibt - sonst steht überall dasselbe.
+  matches.slice(0, all ? 200 : SEARCH_ROWS).forEach((m) => searchSongsGrid.appendChild(
+    songCard(m, exitSearchAndPlay, [m.track.artist || t("Unbekannter Interpret"), library.length > 1 && library[m.plIdx].name].filter(Boolean).join(" · "))
+  ));
+  if (all || matches.length <= SEARCH_ROWS) return;
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "song-list-more";
+  more.textContent = t("Alle {n} anzeigen", { n: matches.length });
+  more.addEventListener("click", () => renderSearchSongs(matches, true));
+  searchSongsGrid.appendChild(more);
 }
 
 function renderSearchPlaylists(matches) {
@@ -313,7 +288,8 @@ function renderOnlineResults(results) {
   searchOnlineSection.classList.toggle("hidden", !results.length);
   updateSearchNothingState();
   if (!results.length) return;
-  results.forEach((rec) => searchOnlineGrid.appendChild(buildDiscoverCard(rec)));
+  const names = cleanOnline(results);
+  results.forEach((rec, i) => searchOnlineGrid.appendChild(buildDiscoverCard(rec, names[i])));
 }
 
 async function runOnlineSearch(q, token) {
@@ -345,12 +321,22 @@ function performSearch() {
   library.forEach((pl, plIdx) => {
     if (pl.name.toLowerCase().includes(q)) matchedPlaylists.push({ pl, plIdx });
     pl.tracks.forEach((t, trackIdx) => {
-      const haystack = `${t.title} ${t.artist || ""} ${t.album || ""}`.toLowerCase();
-      if (haystack.includes(q)) matchedTracks.push({ track: t, plIdx, trackIdx });
+      const title = t.title.toLowerCase();
+      // Titel vor Interpret vor Album, Wortanfang vor mitten im Wort.
+      const rank = title.startsWith(q) ? 0 : title.includes(q) ? 1
+        : (t.artist || "").toLowerCase().includes(q) ? 2
+          : `${title} ${t.artist || ""} ${t.album || ""}`.toLowerCase().includes(q) ? 3 : -1;
+      if (rank >= 0) matchedTracks.push({ track: t, plIdx, trackIdx, rank });
     });
   });
+  matchedTracks.sort((a, b) => a.rank - b.rank);
+  const songs = new Set(); // derselbe Song in mehreren Playlists: einmal
+  const uniqueTracks = matchedTracks.filter(({ track }) => {
+    const key = `${track.artist}|${track.title}`.toLowerCase();
+    return !songs.has(key) && songs.add(key);
+  });
 
-  renderSearchSongs(matchedTracks);
+  renderSearchSongs(uniqueTracks);
   renderSearchPlaylists(matchedPlaylists);
 
   // Keep the online section visible with a loading hint while its request
@@ -375,52 +361,4 @@ function performSearch() {
 
 searchInput.addEventListener("input", performSearch);
 
-/* ===== Offline Download (WLAN/Handy) =====
-   Fetches every track's stream_url as a blob and triggers a real browser
-   download via a throwaway <a download> - works over the same WLAN once
-   the server is reachable at the PC's LAN IP (server already binds
-   0.0.0.0). Sequential with a short pause between tracks so the browser
-   doesn't treat a burst of programmatic downloads as spam and block them. */
-function safeClientFilename(name) {
-  return (name || "track").replace(/[\\/:*?"<>|]/g, "_").trim() || "track";
-}
-
-async function downloadPlaylistOffline() {
-  if (!currentPlaylist || !currentPlaylist.tracks.length) return;
-  const tracks = currentPlaylist.tracks;
-  offlineDownloadBtn.disabled = true;
-  let failed = 0;
-  for (let i = 0; i < tracks.length; i++) {
-    const track = tracks[i];
-    showToast(t('⬇️ Offline-Download {current}/{total}: „{title}"', { current: i + 1, total: tracks.length, title: track.title }));
-    try {
-      const res = await fetch(track.stream_url);
-      if (!res.ok) throw new Error("Stream fehlgeschlagen");
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      // Echte Endung der Datei - ein mp4-Video als ".mp3" gespeichert öffnet
-      // danach kein Player mehr richtig.
-      const ext = (/\.[a-z0-9]{2,4}$/i.exec(track.file || "") || [".mp3"])[0].toLowerCase();
-      a.download = `${safeClientFilename(track.title)}${ext}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      await new Promise((resolve) => setTimeout(resolve, 400));
-    } catch (err) {
-      failed += 1;
-    }
-  }
-  offlineDownloadBtn.disabled = false;
-  const okCount = tracks.length - failed;
-  showToast(
-    failed
-      ? t("{ok} Titel offline gespeichert, {failed} fehlgeschlagen", { ok: okCount, failed })
-      : t("Alle {ok} Titel offline gespeichert", { ok: okCount })
-  );
-}
-
-offlineDownloadBtn.addEventListener("click", downloadPlaylistOffline);
 

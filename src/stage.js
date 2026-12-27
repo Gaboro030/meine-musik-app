@@ -164,24 +164,8 @@
     direction = 1;
   }
 
-  /* Hintergrund aus dem Cover selbst: winzig verkleinert und weich
-     hochgezogen. Einmal gemalt statt eines grossen CSS-Weichzeichners. */
   const sky = stage.querySelector(".stage-sky");
-  function paintSky() {
-    const old = [...sky.children];
-    const fade = el => el.animate({ opacity: [1, 0] }, { duration: 900, fill: "forwards" }).finished.finally(() => el.remove());
-    if (cover.classList.contains("fallback") || !cover.naturalWidth) { old.forEach(fade); return; }
-    const tiny = document.createElement("canvas"), art = document.createElement("canvas");
-    tiny.width = 12; tiny.height = 8;
-    tiny.getContext("2d").drawImage(cover, 0, 0, 12, 8);
-    art.width = 240; art.height = 160;
-    const g = art.getContext("2d");
-    g.imageSmoothingQuality = "high";
-    if ("filter" in g) g.filter = "blur(16px) saturate(1.5)";
-    g.drawImage(tiny, -24, -16, 288, 192);
-    sky.append(art);
-    art.animate({ opacity: [0, 1] }, { duration: 900, easing: "ease-out" }).finished.finally(() => old.forEach(el => el.remove()));
-  }
+  const paintSky = () => paintCoverSky(sky, cover.classList.contains("fallback") ? null : cover);
   cover.onload = () => { if (stage.open) paintSky(); };
   cover.onerror = () => {
     cover.classList.add("fallback");
@@ -236,10 +220,13 @@
     }
     box.classList.toggle("show", on);
   }
+  // Eigene Funktion: die Woerter laufen mit voller Bildrate, der Rest nicht.
+  function words() {
+    if (lines[activeLine]) wipeLyricsWords(lines[activeLine].words, position() + offset);
+  }
   function frame(beat) {
     const now = performance.now();
     if (!beat || now - lastTick >= 65) { lastTick = now; updateTime(); }
-    if (lines[activeLine]) wipeLyricsWords(lines[activeLine].words, position() + offset);
     const movement = beat && !reduced.matches && prefs.pulse;
     // Nach Zeit statt pro Bild: sonst klingt der Schlag bei 165 FPS sofort ab.
     impulse = movement ? Math.max(beat.hit ? beat.hitLevel : 0, impulse * Math.pow(0.88, Math.min(120, now - lastFrame) / 33)) : 0;
@@ -302,6 +289,31 @@
   for (const type of ["pointermove", "pointerdown", "touchstart", "wheel", "keydown"]) {
     window.addEventListener(type, activity, { capture: true, passive: true });
   }
+  /* Selten liefert WebView2 im Vollbild keine Mausbewegungen: der Zeiger
+     wandert, aber Licht und Knöpfe bleiben stehen. Dann die Position direkt
+     beim System holen und als Bewegung nachreichen. */
+  let lastMove = 0, lastCursor = null, cursorTimer = 0;
+  window.addEventListener("pointermove", (e) => { if (e.isTrusted) lastMove = performance.now(); }, { capture: true, passive: true });
+  async function watchCursor() {
+    clearTimeout(cursorTimer);
+    const api = window.__TAURI__?.window;
+    if (!stage.open || !api?.cursorPosition || document.documentElement.classList.contains("os-android")) { lastCursor = null; return; }
+    let wait = 400;
+    try {
+      const at = await api.cursorPosition();
+      const moved = lastCursor && Math.abs(at.x - lastCursor.x) + Math.abs(at.y - lastCursor.y) > 2;
+      lastCursor = at;
+      if (moved && performance.now() - lastMove > 500) {
+        const origin = await api.getCurrentWindow().innerPosition();
+        const clientX = (at.x - origin.x) / devicePixelRatio, clientY = (at.y - origin.y) / devicePixelRatio;
+        if (clientX >= 0 && clientY >= 0 && clientX < innerWidth && clientY < innerHeight) {
+          stage.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, pointerType: "mouse", clientX, clientY }));
+          wait = 30; // solange es hakt, flüssig nachführen
+        }
+      }
+    } catch (_) { return; } // kein Zugriff: dann ohne Netz
+    if (stage.open) cursorTimer = setTimeout(watchCursor, wait);
+  }
   document.addEventListener("visibilitychange", schedule);
   window.addEventListener("focus", schedule);
   schedule();
@@ -352,6 +364,7 @@
     if (!track) light.demo();
     startSmoothProgress();
     showControls();
+    watchCursor();
     // Nicht den Schliessen-Knopf: dessen Fokusring verhinderte das Ausblenden.
     stage.focus({ preventScroll: true });
     // Das Cover fliegt aus der Player-Leiste auf die Buehne.
@@ -403,5 +416,5 @@
     }
   }, true);
   stage.addEventListener("focusin", showControls);
-  window.ResonStage = { get active() { return stage.open; }, frame, close };
+  window.ResonStage = { get active() { return stage.open; }, frame, words, close };
 })();

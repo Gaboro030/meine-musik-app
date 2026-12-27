@@ -18,14 +18,6 @@
 
   const DIENSTE = [
     {
-      name: "spotify",
-      label: "Spotify",
-      speicher: "spotifyClientId",
-      eingabe: document.getElementById("spotifyClientIdInput"),
-      knopf: document.getElementById("spotifyAuthBtn"),
-      status: document.getElementById("spotifyAuthStatus"),
-    },
-    {
       name: "google",
       label: "Google",
       speicher: "googleClientId",

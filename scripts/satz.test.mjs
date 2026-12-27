@@ -4,13 +4,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
+const speicher = {};
 function laden(datei) {
   const window = {};
-  vm.runInNewContext(readFileSync(new URL("../src/" + datei, import.meta.url), "utf8"), { window, document: { addEventListener() {} }, localStorage: { getItem: () => null } });
+  vm.runInNewContext(readFileSync(new URL("../src/" + datei, import.meta.url), "utf8"), { window, document: { addEventListener() {} }, localStorage: { getItem: (k) => speicher[k] ?? null, setItem: (k, v) => { speicher[k] = v; } } });
   return window;
 }
 const { parse } = laden("satz-playlist.js").ResonSatz;
-const { vorschlaege } = laden("aufraeumen.js").ResonAufraeumen;
+const { vorschlaege, saeubern } = laden("aufraeumen.js").ResonAufraeumen;
 const lib = { artists: ["Kanye West, Ye", "Michael Jackson", "Drake", "Beyoncé", "SZA & Drake", "The Weeknd"], albums: ["Bad", "Thriller"], playlists: ["Meins", "Chill am Abend"], avgMin: 4 };
 const P = (s) => JSON.parse(JSON.stringify(parse(s, lib)));
 const R = (s) => P(s).rules.map((r) => `${r.f} ${r.op} ${r.v}`.trim()).sort();
@@ -69,4 +70,16 @@ test("Aufraeumen: Interpret aus dem Titel, Kanalnamen, Schreibweise", () => {
 test("Aufraeumen: Fehlendes wird gemeldet, Sauberes nicht", () => {
   const v = vorschlaege([{ name: "P", tracks: [T("Song", "A", ""), T("track01", "Unbekannter Interpret"), ...kanye] }]);
   assert.deepEqual([...v].map((x) => x.fehlt), ["cover", "artist"]);
+});
+
+test("saeubern zeigt saubere Titel, behält das Original und zieht die Songtext-Verschiebung um", () => {
+  speicher.lyricsSyncOffsets = JSON.stringify({ "kanyewestvevo::kanye west - amazing (official video)": 0.6 });
+  const lib = [{ name: "P", tracks: [
+    { file: "a.mp3", title: "Kanye West - Amazing (Official Video)", artist: "KanyeWestVEVO", cover: "x" },
+    { file: "b.mp3", title: "Stronger (Remix)", artist: "Kanye West", cover: "x" },
+  ] }];
+  const [a, b] = saeubern(lib)[0].tracks;
+  assert.deepEqual([a.title, a.artist, a.rawTitle, a.rawArtist], ["Amazing", "Kanye West", "Kanye West - Amazing (Official Video)", "KanyeWestVEVO"]);
+  assert.deepEqual([b.title, b.rawTitle], ["Stronger (Remix)", undefined]);
+  assert.deepEqual(JSON.parse(speicher.lyricsSyncOffsets), { "kanye west::amazing": 0.6 });
 });

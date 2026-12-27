@@ -85,7 +85,7 @@ html[data-theme-name^="glass-"] .main-content :is(.btn-primary, .btn-secondary) 
   border-radius: 12px;
   font-weight: 600;
 }
-html[data-theme-name^="glass-"] .main-content .btn-primary { background: var(--sp-green) !important; color: #fff !important; }
+html[data-theme-name^="glass-"] .main-content .btn-primary { background: var(--sp-fill) !important; color: #fff !important; }
 html[data-theme-name^="glass-"] :is(.playlist-search-input, .playlist-sort-select) {
   background: var(--gl-fill) !important;
   border: 0 !important;
@@ -233,7 +233,7 @@ html[data-theme-name="spotify-green"] .hq-chip {
   white-space: nowrap;
 }
 html[data-theme-name="spotify-green"] .hq-chip:hover { background: var(--gf-tile-hover); }
-html[data-theme-name="spotify-green"] .hq-chip[aria-selected="true"] { background: var(--sp-green); color: #000; }
+html[data-theme-name="spotify-green"] .hq-chip[aria-selected="true"] { background: var(--sp-fill); color: #000; }
 
 /* Schnellzugriff: kompakte Kacheln, Cover links, Name daneben */
 html[data-theme-name="spotify-green"] .hq-grid {
@@ -275,7 +275,7 @@ html[data-theme-name="spotify-green"] .home-section-title { font-size: 1.4rem; f
 html[data-theme-name="spotify-green"] .card { background: transparent; border-radius: 6px; }
 html[data-theme-name="spotify-green"] .card:hover { background: var(--gf-card); }
 html[data-theme-name="spotify-green"] .card img, html[data-theme-name="spotify-green"] .card .card-cover { border-radius: 4px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); }
-html[data-theme-name="spotify-green"] .card-play-btn { background: var(--sp-green); color: #000; border-radius: 999px; box-shadow: 0 8px 16px rgba(0, 0, 0, 0.35); }
+html[data-theme-name="spotify-green"] .card-play-btn { background: var(--sp-fill); color: #000; border-radius: 999px; box-shadow: 0 8px 16px rgba(0, 0, 0, 0.35); }
 html[data-theme-name="spotify-green"] .card-play-btn:hover { scale: 1.05; background: var(--sp-green-hover); }
 
 /* Seitenleiste (PC): "Bibliothek"-Liste mit Untertitel */
@@ -287,13 +287,13 @@ html[data-theme-name="spotify-green"] .playlist-item.active .playlist-item-name 
 /* Player-Leiste (PC): duenne Linie, wird beim Ueberfahren gruen */
 @media (pointer: fine), (min-width: 901px) and (min-height: 501px) {
   html[data-theme-name="spotify-green"]:not(.progress-wave) .pb-progress-bar { background: var(--sp-text); }
-  html[data-theme-name="spotify-green"]:not(.progress-wave) .pb-progress-wrap:hover .pb-progress-bar { background: var(--sp-green); }
+  html[data-theme-name="spotify-green"]:not(.progress-wave) .pb-progress-wrap:hover .pb-progress-bar { background: var(--sp-fill); }
   html[data-theme-name="spotify-green"] .pb-play { background: var(--sp-text) !important; color: #000 !important; }
 }
 
 /* Playlist-Kopf: grosser Play-Knopf gruen */
 html[data-theme-name="spotify-green"] #playPlaylistBtn, html[data-theme-name="spotify-green"] .playlist-actions .btn-play-circle {
-  background: var(--sp-green); color: #000;
+  background: var(--sp-fill); color: #000;
 }
 
 @media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
@@ -408,7 +408,7 @@ html[data-theme-name="spotify-green"] #playPlaylistBtn, html[data-theme-name="sp
   font-weight: 700;
   cursor: pointer;
   color: #000;
-  background: var(--sp-green);
+  background: var(--sp-fill);
 }
 
 @media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
@@ -664,7 +664,7 @@ html[data-theme-name="spotify-green"] .np-ctrl-side.active::after {
   height: 4px;
   margin-left: -2px;
   border-radius: 50%;
-  background: var(--sp-green);
+  background: var(--sp-fill);
 }
 html[data-theme-name="spotify-green"] .np-ctrl:not(.np-ctrl-side):not(.np-ctrl-play) { width: 56px; height: 56px; }
 html[data-theme-name="spotify-green"] .np-ctrl:not(.np-ctrl-side):not(.np-ctrl-play) .ic { width: 32px; height: 32px; }
@@ -704,19 +704,7 @@ html[data-theme-name^="glass-"] #playAllBtn {
   font-size: 0.98rem;
 }
 html.glass-light[data-theme-name^="glass-"] #playAllBtn { color: #fff !important; }
-html[data-theme-name^="glass-"] #offlineDownloadBtn {
-  order: 0;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border-radius: 999px;
-  background: var(--gl-fill) !important;
-  font-size: 0;
-  gap: 0;
-  justify-content: center;
-}
-html[data-theme-name^="glass-"] #offlineDownloadBtn > span:not(.btn-icon-download) { display: none; }
-html[data-theme-name^="glass-"] #bulkSelectBtn { order: 1; }
+html[data-theme-name^="glass-"] #playlistMoreBtn { order: 0; width: 44px; height: 44px; border-radius: 999px; background: var(--gl-fill); }
 html[data-theme-name^="glass-"] #playAllBtn::before { background-color: currentColor !important; }
 
 /* =====================================================================
@@ -756,7 +744,7 @@ html[data-theme-name^="glass-"] #playAllBtn::before { background-color: currentC
 /* Kontinuierliche Ecken (Superellipse) - Chromium kennt corner-shape,
    aeltere WebViews runden einfach normal. */
 html[data-theme-name^="glass-"] :is(.card img, .card .card-cover, .playlist-cover, .track-thumb, .playlist-item-cover,
-  .fy-tile, .sp-card, .mood-card, .nq-cover, .pb-cover, .np-full-cover, .np-full-mini-cover, .modal, .reson-sheet-card,
+  .fy-tile, .mood-card, .nq-cover, .pb-cover, .np-full-cover, .np-full-mini-cover, .modal, .reson-sheet-card,
   .playlist-search-input, .playlist-sort-select, .setup-card, .hq-tile) {
   corner-shape: squircle;
 }
@@ -778,7 +766,7 @@ html[data-theme-name^="glass-"] .home-section-title::after {
    ===================================================================== */
 html[data-theme-name="spotify-green"] :is(.card img, .card .card-cover, .playlist-cover, .track-thumb, .nq-cover, .np-full-cover) { border-radius: 4px; }
 html[data-theme-name="spotify-green"] .playlist-cover { border-radius: 4px; box-shadow: 0 8px 40px rgba(0, 0, 0, 0.6); }
-html[data-theme-name="spotify-green"] :is(.fy-tile, .sp-card, .mood-card) { border-radius: 8px; }
+html[data-theme-name="spotify-green"] :is(.fy-tile, .mood-card) { border-radius: 8px; }
 html[data-theme-name="spotify-green"] :is(.btn-primary, .btn-secondary, .hq-chip, .playlist-search-input, .playlist-sort-select) { border-radius: 999px; }
 html[data-theme-name="spotify-green"] .btn-secondary { background: transparent; border: 1px solid #7c7c7c; color: #fff; font-weight: 700; }
 html[data-theme-name="spotify-green"] .btn-secondary:hover { border-color: #fff; scale: 1.04; }
@@ -791,7 +779,7 @@ html[data-theme-name="spotify-green"] #playAllBtn {
   margin-left: auto;
   width: 56px;
   height: 56px;
-  background: var(--sp-green) !important;
+  background: var(--sp-fill) !important;
   color: #000 !important;
 }
 html[data-theme-name="spotify-green"] #playAllBtn::before { background-color: #000 !important; }
@@ -802,28 +790,25 @@ html[data-theme-name="spotify-green"] #shuffleAllBtn.active { color: var(--sp-gr
 html[data-theme-name="spotify-green"] .hq-tile { border-radius: 4px; }
 
 /* =====================================================================
-   HANDY: STARTSEITE ALS WISCHBARE REGALE (beide Vorbilder)
+   HANDY: STARTSEITE ALS WISCHBARE REGALE (alle Themes)
    ===================================================================== */
 @media (max-width: 900px) and (pointer: coarse), (max-height: 500px) and (pointer: coarse) {
-  html:is([data-theme-name^="glass-"], [data-theme-name="spotify-green"]) #homeView :is(#dailyMixGrid, #recentGrid, #discoverGrid).card-grid {
+  html #homeView .card-grid.one-row {
     display: grid;
     grid-auto-flow: column;
     grid-template-columns: none;
     grid-template-rows: auto;
     grid-auto-columns: 42%;
-    gap: 14px;
+    gap: 4px;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
-    scroll-padding-inline: 2px;
     scrollbar-width: none;
-    padding-bottom: 4px;
-    margin-inline: -2px;
   }
-  html:is([data-theme-name^="glass-"], [data-theme-name="spotify-green"]) #homeView .card-grid::-webkit-scrollbar { display: none; }
-  html:is([data-theme-name^="glass-"], [data-theme-name="spotify-green"]) #homeView .card-grid > * { scroll-snap-align: start; }
-  /* Smart-Playlists und Stimmungen ebenfalls als Reihe */
-  html:is([data-theme-name^="glass-"], [data-theme-name="spotify-green"]) #homeView :is(.sp-cards, .mood-grid) {
+  html #homeView .card-grid::-webkit-scrollbar { display: none; }
+  html #homeView .card-grid > * { scroll-snap-align: start; }
+  /* Stimmungen ebenfalls als Reihe */
+  html #homeView .mood-grid {
     display: grid;
     grid-auto-flow: column;
     grid-template-columns: none;
@@ -833,7 +818,7 @@ html[data-theme-name="spotify-green"] .hq-tile { border-radius: 4px; }
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
   }
-  html:is([data-theme-name^="glass-"], [data-theme-name="spotify-green"]) #homeView :is(.sp-cards, .mood-grid) > * { scroll-snap-align: start; }
+  html #homeView .mood-grid > * { scroll-snap-align: start; }
   html[data-theme-name="spotify-green"] #homeView .card-grid { grid-auto-columns: 40%; }
 }
 
@@ -976,7 +961,7 @@ html[data-theme-name="spotify-green"] .np-bottom-btn.active { color: var(--sp-gr
     flex: none;
     font-weight: 800;
     font-size: 1.2rem;
-    background: var(--sp-green);
+    background: var(--sp-fill);
     color: #000;
   }
   .more-profile-text { display: flex; flex-direction: column; min-width: 0; }
